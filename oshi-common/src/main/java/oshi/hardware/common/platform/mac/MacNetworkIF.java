@@ -80,7 +80,8 @@ public abstract class MacNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Queries interface statistics via the platform-specific (JNA or FFM) {@code getifaddrs} backend.
+     * Queries interface statistics from the interface MIB via the platform-specific (JNA or FFM) {@code sysctl}
+     * backend.
      *
      * @param index the interface index, or {@code -1} for all interfaces
      * @return map of interface index to {@link IFdata}
