@@ -143,12 +143,13 @@ public final class CpuInfo {
      * Parse feature flag lines from /proc/cpuinfo.
      *
      * @param cpuInfo lines from /proc/cpuinfo
-     * @return deduplicated lines starting with "flags" or "features"
+     * @return deduplicated lines starting with "flags" (x86), "features" (ARM, s390x, LoongArch) or "isa" (RISC-V,
+     *         whose line lists the base ISA and its extensions)
      */
     static List<String> queryFeatureFlags(List<String> cpuInfo) {
         return cpuInfo.stream().filter(f -> {
             String s = f.toLowerCase(Locale.ROOT);
-            return s.startsWith("flags") || s.startsWith("features");
+            return s.startsWith("flags") || s.startsWith("features") || s.startsWith("isa");
         }).distinct().collect(Collectors.toList());
     }
 }

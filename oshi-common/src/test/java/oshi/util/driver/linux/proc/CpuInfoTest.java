@@ -11,6 +11,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -148,6 +149,15 @@ class CpuInfoTest {
     }
 
     @Test
+    void testQueryFeatureFlagsRiscV() {
+        List<String> flags = CpuInfo.queryFeatureFlags(List.of("processor\t: 0", "hart\t\t: 0",
+                "isa\t\t: rv64imafdch_zicntr_zicsr_zifencei_zihpm", "mmu\t\t: sv57", "processor\t: 1", "hart\t\t: 1",
+                "isa\t\t: rv64imafdch_zicntr_zicsr_zifencei_zihpm", "mmu\t\t: sv57"));
+        assertThat(flags, hasSize(1));
+        assertThat(flags.get(0).contains("rv64imafdch"), is(true));
+    }
+
+    @Test
     void testQueryFeatureFlagsEmpty() {
         assertThat(CpuInfo.queryFeatureFlags(Collections.emptyList()), is(empty()));
     }
@@ -173,6 +183,8 @@ class CpuInfoTest {
 
         @Test
         void testQueryFeatureFlagLines() {
+            // POWER's /proc/cpuinfo has no feature line at all, so an empty list is the right answer there
+            assumeFalse(System.getProperty("os.arch").startsWith("ppc"), "POWER publishes no feature flags line");
             List<String> flagLines = CpuInfo.queryFeatureFlags();
             assertThat(flagLines, hasSize(greaterThan(0)));
         }

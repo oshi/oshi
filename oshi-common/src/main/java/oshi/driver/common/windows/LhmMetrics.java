@@ -89,6 +89,19 @@ public final class LhmMetrics {
      *         or returned none
      */
     public static List<Reading> query(String baseUrl) {
+        return query(baseUrl, READ_TIMEOUT_MS, BODY_DEADLINE_MS);
+    }
+
+    /**
+     * Fetches and parses the {@code /metrics} endpoint with the given read limits. Package-private so a test can allow
+     * for a slow machine without changing how long a caller waits.
+     *
+     * @param baseUrl        the server's address, as for {@link #query(String)}
+     * @param readTimeoutMs  how long a blocked read may wait for data
+     * @param bodyDeadlineMs how long the whole body may take
+     * @return the readings, as for {@link #query(String)}
+     */
+    static List<Reading> query(String baseUrl, int readTimeoutMs, int bodyDeadlineMs) {
         String url = metricsUrl(baseUrl);
         HttpURLConnection conn = null;
         try {
@@ -101,7 +114,7 @@ public final class LhmMetrics {
             // The server is local, or on a host the user named; a proxy configured for the JVM is not meant for it
             conn = (HttpURLConnection) uri.toURL().openConnection(Proxy.NO_PROXY);
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            conn.setReadTimeout(READ_TIMEOUT_MS);
+            conn.setReadTimeout(readTimeoutMs);
             conn.setUseCaches(false);
             int status = conn.getResponseCode();
             if (status != HttpURLConnection.HTTP_OK) {
@@ -110,7 +123,7 @@ public final class LhmMetrics {
             }
             try (Reader reader = new InputStreamReader(conn.getInputStream(), UTF_8)) {
                 String body = readBounded(reader, MAX_BODY_CHARS,
-                        System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(BODY_DEADLINE_MS));
+                        System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(bodyDeadlineMs));
                 if (body == null) {
                     LOG.debug("LibreHardwareMonitor at {} sent more than {} characters or took too long", url,
                             MAX_BODY_CHARS);

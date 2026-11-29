@@ -17,7 +17,6 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
 
 import oshi.ffm.ForeignFunctions;
-import oshi.util.NativeLibraryUtil;
 
 /**
  * FFM bindings for the CUPS (Common Unix Printing System) library.
@@ -86,22 +85,20 @@ public final class CupsFunctions extends ForeignFunctions {
         MethodHandle hFreeDests = null;
         MethodHandle hGetOption = null;
         MethodHandle hGetDefault = null;
-        // A failed load can crash the JVM where dlerror() state is process-wide; see NativeLibraryUtil.
-        if (NativeLibraryUtil.isSafeToLoad(System.mapLibraryName("cups"))) {
-            try {
-                lookup = libraryLookup("cups");
-                hGetDests = LINKER.downcallHandle(lookup.findOrThrow("cupsGetDests"),
-                        FunctionDescriptor.of(JAVA_INT, ADDRESS));
-                hFreeDests = LINKER.downcallHandle(lookup.findOrThrow("cupsFreeDests"),
-                        FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
-                hGetOption = LINKER.downcallHandle(lookup.findOrThrow("cupsGetOption"),
-                        FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
-                hGetDefault = LINKER.downcallHandle(lookup.findOrThrow("cupsGetDefault"),
-                        FunctionDescriptor.of(ADDRESS));
-                available = true;
-            } catch (Throwable _) {
-                // libcups not available or symbol binding failed; callers should fall back to lpstat
-            }
+        // A failed load can crash the JVM where dlerror() state is process-wide; libraryLookup only tries names that
+        // NativeLibraryUtil reports present. Linux runtime packages ship only the versioned libcups.so.2.
+        try {
+            lookup = libraryLookup("cups", "libcups.so.2");
+            hGetDests = LINKER.downcallHandle(lookup.findOrThrow("cupsGetDests"),
+                    FunctionDescriptor.of(JAVA_INT, ADDRESS));
+            hFreeDests = LINKER.downcallHandle(lookup.findOrThrow("cupsFreeDests"),
+                    FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
+            hGetOption = LINKER.downcallHandle(lookup.findOrThrow("cupsGetOption"),
+                    FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
+            hGetDefault = LINKER.downcallHandle(lookup.findOrThrow("cupsGetDefault"), FunctionDescriptor.of(ADDRESS));
+            available = true;
+        } catch (Throwable _) {
+            // libcups not available or symbol binding failed; callers should fall back to lpstat
         }
         AVAILABLE = available;
         cupsGetDests = hGetDests;

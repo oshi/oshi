@@ -15,7 +15,10 @@ manually deployed using `mvn clean deploy`
 
 ### Prepare
 
-* Make sure tests pass on all configured CI operating systems.
+* Make sure tests pass on all configured CI operating systems. Two of the CI workflows do not run on
+  every push, so dispatch them against the release candidate: `gh workflow run cfarm.yaml` (Solaris
+  SPARC and s390x run only weekly otherwise) and `gh workflow run vm.yaml` (the emulated
+  architectures, weekly otherwise). The VM run takes several hours.
 * Manually run tests on any non-CI-covered OS using `mvn clean test`.
 * Review [SonarQube](https://sonarcloud.io/dashboard?id=com.github.oshi%3Aoshi-parent) for any bugs.
 * Run the javac lint sweep described under [Pre-release bug hunt](#pre-release-bug-hunt) below.

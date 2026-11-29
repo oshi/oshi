@@ -126,8 +126,10 @@ class LhmMetricsTest {
             responder.setDaemon(true);
             responder.start();
             String base = "http://127.0.0.1:" + server.getLocalPort();
-            assertThat(LhmMetrics.query(base), hasSize(5));
-            assertThat("A non-200 status reads as no data", LhmMetrics.query(base + "/denied/metrics"), is(empty()));
+            // Generous limits: a cold responder thread on an emulated CI guest can take longer than the real ones
+            assertThat(LhmMetrics.query(base, 30_000, 30_000), hasSize(5));
+            assertThat("A non-200 status reads as no data", LhmMetrics.query(base + "/denied/metrics", 30_000, 30_000),
+                    is(empty()));
             responder.join(5000L);
         }
     }

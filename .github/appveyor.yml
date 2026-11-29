@@ -37,7 +37,6 @@ skip_commits:
     - '.github/FUNDING.yml'
     - '.github/renovate.json'
     - '.github/stale.yml'
-    - '.circleci/**'
     - 'src/site/**'
 
 environment:

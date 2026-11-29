@@ -1,0 +1,146 @@
+# CI on emulated architectures and other Linux distributions, in vmactions QEMU guests
+name: VM CI
+
+# unix.yaml tests each supported BSD and Solaris on x86_64 on every push. This workflow adds the
+# other architectures those operating systems run on, plus Linux on architectures and C libraries
+# that linux.yaml's GitHub-hosted runners do not offer. Everything here except x86_64 runs under
+# QEMU's software emulation, which is many times slower than the KVM guests in unix.yaml, so it runs
+# weekly and before a release (see RELEASING.md) rather than on every push. workflow_dispatch runs it
+# against the dispatched branch.
+on:
+  workflow_dispatch:
+  schedule:
+    # Saturday, six hours after the Cfarm CI, Coverity and FFM audit runs, so they do not compete
+    # for the repository's concurrent-job allowance.
+    - cron: "0 6 * * 6"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Only the canonical repo runs on schedule; forks keep workflow_dispatch for branch tests.
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'oshi/oshi'
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-26.04
+    # The emulated guests take 15-55 minutes; this leaves room for a slow day.
+    timeout-minutes: 120
+    env:
+      # Extra JVM options for test.sh, passed into the guest by the action's envs input.
+      VM_JAVA_OPTS: ${{ matrix.java_opts }}
+    strategy:
+      fail-fast: false
+      # One matrix rather than a job per action, so that this single number caps the whole run: it
+      # leaves room in the repository's concurrent-job allowance for pushes landing meanwhile.
+      max-parallel: 6
+      matrix:
+        include:
+          # FreeBSD. No riscv64 or powerpc64: pkg.FreeBSD.org builds no packages for either, and the
+          # riscv64 repository the image uses instead skips openjdk as too large to build.
+          - name: FreeBSD 15.1 aarch64
+            vm: freebsd
+            release: "15.1"
+            arch: aarch64
+            prepare: pkg install -y curl openjdk25
+            # QEMU's emulated CPU advertises SVE, and the JIT's SVE code crashes under it.
+            java_opts: -XX:UseSVE=0
+          # OpenBSD. No riscv64 (no JDK package) or sparc64 (JDK 11 only; the tests need 17). JNA's jar
+          # has no OpenBSD aarch64 library, so test.sh uses the one in the jna package's jar.
+          - name: OpenBSD 7.9 aarch64
+            vm: openbsd
+            release: "7.9"
+            arch: aarch64
+            prepare: pkg_add curl jdk%25 jna
+          # NetBSD. No riscv64 (no JDK package) or sparc64 (JDK 8 only). pkgsrc has no JDK 25 for
+          # aarch64, and its JDK 21 links against the X11 libraries, which the image does not install. Base
+          # ftp(1) fetches the X set, since curl is not installed yet.
+          - name: NetBSD 11.1 aarch64
+            vm: netbsd
+            release: "11.1"
+            arch: aarch64
+            prepare: >-
+              ftp -o - https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.1/evbarm-aarch64/binary/sets/xbase.tar.xz
+              | tar -xJpf - -C / && pkg_add curl openjdk21
+            # QEMU's emulated CPU advertises SVE, which the NetBSD kernel does not enable for user
+            # programs, so the JVM's first SVE instruction is a SIGILL.
+            java_opts: -XX:UseSVE=0
+          # Linux on the architectures GitHub-hosted runners lack. s390x is covered natively by
+          # cfarm.yaml, and aarch64 by linux.yaml's ARM runner.
+          - name: Ubuntu 26.04 ppc64le
+            vm: ubuntu
+            release: "26.04"
+            arch: ppc64le
+            prepare: apt-get update && apt-get install -y openjdk-25-jdk-headless
+            # TLS downloads from Maven Central failed with bad_record_mac: the JIT's AES-GCM intrinsics
+            # decrypt wrongly under QEMU's emulated POWER CPU.
+            java_opts: -XX:+UnlockDiagnosticVMOptions -XX:-UseAESIntrinsics -XX:-UseAESCTRIntrinsics -XX:-UseGHASHIntrinsics
+          - name: Ubuntu 26.04 riscv64
+            vm: ubuntu
+            release: "26.04"
+            arch: riscv64
+            prepare: apt-get update && apt-get install -y openjdk-25-jdk-headless
+          - name: openEuler 24.03 loongarch64
+            vm: openeuler
+            release: "24.03-LTS-SP4"
+            arch: loongarch64
+            prepare: dnf install -y java-25-openjdk-devel
+          # Linux distributions unlike the Ubuntu runners: musl libc, and the RHEL family. These two run at
+          # full speed rather than emulated, so they stay last: GitHub starts matrix jobs roughly in order,
+          # and they finish in minutes once max-parallel frees a slot.
+          - name: Alpine 3.24 x86_64 (musl)
+            vm: alpine
+            release: "3.24"
+            arch: x86_64
+            prepare: apk add openjdk25
+          - name: Rocky Linux 10 x86_64
+            vm: rockylinux
+            release: "10"
+            arch: x86_64
+            prepare: dnf install -y java-25-openjdk-devel
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # A step's `uses` cannot come from the matrix, so there is one step per action, each run only
+      # for its own matrix entries, sharing one set of inputs.
+      - name: Test in FreeBSD
+        if: matrix.vm == 'freebsd'
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1
+        with: &vm-inputs
+          release: ${{ matrix.release }}
+          arch: ${{ matrix.arch }}
+          # No caching at all. The images here are large and each is used once a week, so caching
+          # them would only evict the setup-java Maven caches that every push depends on, from the
+          # repository's shared 10 GB cache budget.
+          disable-cache: true
+          # Nothing comes back from the guest: there is no coverage upload, and a failure's crash
+          # reports are printed into the log by test.sh.
+          copyback: false
+          envs: VM_JAVA_OPTS
+          prepare: ${{ matrix.prepare }}
+          run: sh .github/vm/test.sh
+      - name: Test in OpenBSD
+        if: matrix.vm == 'openbsd'
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1
+        with: *vm-inputs
+      - name: Test in NetBSD
+        if: matrix.vm == 'netbsd'
+        uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1
+        with: *vm-inputs
+      - name: Test in Ubuntu
+        if: matrix.vm == 'ubuntu'
+        uses: vmactions/ubuntu-vm@3b554fb5d71472e2d3829d9a11160de0d91f463b # v1
+        with: *vm-inputs
+      - name: Test in openEuler
+        if: matrix.vm == 'openeuler'
+        uses: vmactions/openeuler-vm@87b5f241a9f6c408a66662a31b69b7c6a0334aec # v1
+        with: *vm-inputs
+      - name: Test in Alpine
+        if: matrix.vm == 'alpine'
+        uses: vmactions/alpine-vm@bbc5d76bdbe2d3497bdd8c6c7f09c94aa01c785e # v1
+        with: *vm-inputs
+      - name: Test in Rocky Linux
+        if: matrix.vm == 'rockylinux'
+        uses: vmactions/rockylinux-vm@6d7fc4bb22b1e201a913e36480c2905b2bb4e171 # v1
+        with: *vm-inputs

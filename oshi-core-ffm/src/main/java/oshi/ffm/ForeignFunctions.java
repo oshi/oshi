@@ -18,6 +18,9 @@ import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
@@ -25,6 +28,7 @@ import org.slf4j.Logger;
 
 import oshi.util.ExceptionUtil;
 import oshi.util.LogLevel;
+import oshi.util.NativeLibraryUtil;
 
 /**
  * Base class providing utility methods for working with the Java Foreign Function and Memory (FFM) API.
@@ -408,6 +412,36 @@ public abstract class ForeignFunctions {
      */
     public static SymbolLookup libraryLookup(String libraryName) {
         return SymbolLookup.libraryLookup(System.mapLibraryName(libraryName), LIBRARY_ARENA);
+    }
+
+    /**
+     * Lookup an optional native library by simple name, falling back to versioned file names. The unversioned
+     * {@code lib<name>.so} is usually installed only with a library's development package, while its versioned soname
+     * is present wherever the library is, so a lookup by the unversioned name alone fails on many systems where JNA,
+     * which also tries versioned names, succeeds.
+     * <p>
+     * Each name is tried only if {@link NativeLibraryUtil#isSafeToLoad(String)} allows it, so a missing file is skipped
+     * rather than attempted on platforms where a failed load is unsafe.
+     *
+     * @param libraryName   the platform-independent library name, tried first
+     * @param versionedName the file names to try next, in order, such as {@code libsystemd.so.0}
+     * @return the symbol lookup for the first name that loads
+     * @throws IllegalArgumentException if none of the names can be loaded
+     */
+    public static SymbolLookup libraryLookup(String libraryName, String... versionedName) {
+        List<String> names = new ArrayList<>();
+        names.add(System.mapLibraryName(libraryName));
+        names.addAll(Arrays.asList(versionedName));
+        for (String name : names) {
+            if (NativeLibraryUtil.isSafeToLoad(name)) {
+                try {
+                    return SymbolLookup.libraryLookup(name, LIBRARY_ARENA);
+                } catch (IllegalArgumentException _) {
+                    // try the next name
+                }
+            }
+        }
+        throw new IllegalArgumentException("Cannot open library " + libraryName + "; tried " + names);
     }
 
     // ---- dlopen/dlsym escape hatch ----

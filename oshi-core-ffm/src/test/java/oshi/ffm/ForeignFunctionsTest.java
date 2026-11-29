@@ -7,21 +7,27 @@ package oshi.ffm;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static oshi.util.LogLevel.DEBUG;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.StructLayout;
+import java.lang.foreign.SymbolLookup;
+import java.nio.file.Paths;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledForJreRange;
 import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.JRE;
+import org.junit.jupiter.api.condition.OS;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -220,5 +226,22 @@ class ForeignFunctionsTest {
     void testNativeTypeSizesAreResolved() {
         assertThat(ForeignFunctions.NATIVE_LONG_SIZE, is(greaterThan(0L)));
         assertThat(ForeignFunctions.NATIVE_SIZE_T_SIZE, is(greaterThan(0L)));
+    }
+
+    @Test
+    void testLibraryLookupThrowsWhenNoNameLoads() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> ForeignFunctions.libraryLookup("oshi-no-such-library", "liboshi-no-such-library.so.9"));
+        assertThat(e.getMessage(), containsString("liboshi-no-such-library.so.9"));
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    void testLibraryLookupFallsBackToLaterName() {
+        // The first name never exists, so this succeeds only by reaching the second: the running JVM's own library,
+        // which exists on every Linux whatever its C library
+        String libjvm = Paths.get(System.getProperty("java.home"), "lib", "server", "libjvm.so").toString();
+        SymbolLookup lookup = ForeignFunctions.libraryLookup("oshi-no-such-library", libjvm);
+        assertThat(lookup.find("JNI_CreateJavaVM").isPresent(), is(true));
     }
 }
