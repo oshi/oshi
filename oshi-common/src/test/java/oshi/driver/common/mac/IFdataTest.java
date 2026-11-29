@@ -97,6 +97,18 @@ class IFdataTest {
     }
 
     @Test
+    void testQueryLargestIndexTerminates() {
+        List<Integer> rowsRead = new ArrayList<>();
+        Map<Integer, IFdata> data = IFdata.queryIFdata(Integer.MAX_VALUE, () -> fail("One index needs no row count"),
+                row -> {
+                    rowsRead.add(row);
+                    return null;
+                });
+        assertThat(rowsRead, contains(Integer.MAX_VALUE));
+        assertThat(data, is(anEmptyMap()));
+    }
+
+    @Test
     void testQueryAllIndicesSkipsMissingRows() {
         Map<Integer, IFdata> data = IFdata.queryIFdata(-1, () -> 3, row -> row == 2 ? null : ifMibData("en" + row));
         assertThat(data.keySet(), containsInAnyOrder(1, 3));

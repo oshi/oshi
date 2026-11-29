@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
+import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -224,14 +225,14 @@ public class IFdata {
             IntFunction<byte @Nullable []> rowReader) {
         Map<Integer, IFdata> data = new HashMap<>();
         long now = System.currentTimeMillis();
-        int first = index < 0 ? 1 : index;
-        int last = index < 0 ? rowCount.getAsInt() : index;
-        for (int row = first; row <= last; row++) {
+        // A closed range ends at its bound even when that is the largest int, where a counting loop would wrap
+        IntStream rows = index < 0 ? IntStream.rangeClosed(1, rowCount.getAsInt()) : IntStream.of(index);
+        rows.forEach(row -> {
             IFdata ifData = parseIfMibData(rowReader.apply(row), now);
             if (ifData != null) {
                 data.put(row, ifData);
             }
-        }
+        });
         return data;
     }
 
