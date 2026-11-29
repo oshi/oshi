@@ -432,10 +432,10 @@ Windows/macOS path from a different host:
   byte-order sensitive should cover both orders.
 - Say plainly in the PR description what you could not verify. "Compiles; untested on AIX" is a
   useful and welcome statement.
-- CI covers the rest: GitHub Actions for Windows/macOS/Linux, vmactions VMs for the BSDs and
-  Solaris (`unix.yaml` on x86_64; `vm.yaml` on emulated aarch64, riscv64, powerpc64, sparc64,
-  ppc64le and loongarch64, plus musl and RHEL-family Linux), and the GCC compile farm
-  (`cfarm.yaml`) for AIX, SPARC and big-endian s390x Linux. Some of those run only on push to
+- CI covers the rest: GitHub Actions for Windows/macOS/Linux; vmactions VMs for the BSDs and
+  illumos on x86_64 (`unix.yaml`), and for FreeBSD, OpenBSD and NetBSD on emulated aarch64,
+  Linux on emulated ppc64le, riscv64 and loongarch64, and musl and RHEL-family Linux (`vm.yaml`);
+  and the GCC compile farm (`cfarm.yaml`) for AIX, Solaris SPARC and big-endian s390x Linux. Some of those run only on push to
   master, weekly (`vm.yaml`, SPARC and s390x), or via `workflow_dispatch`, not on PRs.
 
 ## Writing tests for hardware that may not exist
