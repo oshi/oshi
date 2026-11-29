@@ -54,6 +54,7 @@ java -version
 # The BSDs read some process details from procfs, which their images do not mount.
 case "$(uname -s)" in
   NetBSD | FreeBSD) mount -t procfs procfs /proc 2>/dev/null || true ;;
+  *) ;;
 esac
 
 # native-comparison compiles and runs the oshi.comparison tests, which check that the JNA and FFM

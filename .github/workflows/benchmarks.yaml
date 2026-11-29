@@ -66,11 +66,11 @@ jobs:
           RELEASES=https://repo1.maven.org/maven2/com/github/oshi/oshi-benchmark
           SNAPSHOTS=https://central.sonatype.com/repository/maven-snapshots/com/github/oshi/oshi-benchmark
           if [ "$VERSION" = latest ]; then
-            VERSION=$(curl -fsSL "$RELEASES/maven-metadata.xml" | sed -n 's:.*<release>\(.*\)</release>.*:\1:p')
+            VERSION=$(curl --proto =https -fsSL "$RELEASES/maven-metadata.xml" | sed -n 's:.*<release>\(.*\)</release>.*:\1:p')
           fi
           if echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT$'; then
             # A snapshot's jar is named for its timestamped build, listed in the version's metadata
-            BUILD=$(curl -fsSL "$SNAPSHOTS/$VERSION/maven-metadata.xml" \
+            BUILD=$(curl --proto =https -fsSL "$SNAPSHOTS/$VERSION/maven-metadata.xml" \
               | sed -n '/<extension>jar</{n;s:.*<value>\(.*\)</value>.*:\1:p;}' | head -1)
             URL="$SNAPSHOTS/$VERSION/oshi-benchmark-$BUILD.jar"
           elif echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -80,7 +80,7 @@ jobs:
             exit 1
           fi
           echo "Resolved oshi-benchmark $VERSION: $URL"
-          curl -fsSL -o oshi-benchmark.jar "$URL"
+          curl --proto =https -fsSL -o oshi-benchmark.jar "$URL"
           # Releases before 7.8.1 published only the benchmark classes, not a runnable uber-jar
           if ! unzip -p oshi-benchmark.jar META-INF/MANIFEST.MF | grep -q 'Main-Class: org.openjdk.jmh.Main'; then
             echo "::error::oshi-benchmark $VERSION is not a runnable JMH jar; use 7.8.1 or later"
@@ -104,7 +104,7 @@ jobs:
           java-version: 25
           distribution: 'temurin'
       - name: Download benchmark jar
-        run: curl -fsSL -o oshi-benchmark.jar "$JAR_URL"
+        run: curl --proto =https -fsSL -o oshi-benchmark.jar "$JAR_URL"
       # Longer settings than the VM jobs below: native runners give stable numbers, so this on-demand run
       # invests ~30 min for accuracy. -prof gc adds per-op allocation (bytes/op) for the memory columns.
       - name: Run JMH benchmarks
@@ -128,7 +128,7 @@ jobs:
           java-version: 25
           distribution: 'temurin'
       - name: Download benchmark jar
-        run: curl -fsSL -o oshi-benchmark.jar "$JAR_URL"
+        run: curl --proto =https -fsSL -o oshi-benchmark.jar "$JAR_URL"
       - name: Run JMH benchmarks
         run: java -jar oshi-benchmark.jar $JMH_ARGS ${BENCHMARKS:+"$BENCHMARKS"}
       - name: Report monitoring footprint
@@ -153,7 +153,7 @@ jobs:
           java-version: 25
           distribution: 'temurin'
       - name: Download benchmark jar
-        run: curl -fsSL -o oshi-benchmark.jar "$JAR_URL"
+        run: curl --proto =https -fsSL -o oshi-benchmark.jar "$JAR_URL"
       - name: Run JMH benchmarks
         run: java -jar oshi-benchmark.jar $JMH_ARGS ${BENCHMARKS:+"$BENCHMARKS"}
       - name: Report monitoring footprint
@@ -171,7 +171,7 @@ jobs:
       JMH_ARGS: ${{ inputs.vm-args }}
     steps:
       - name: Download benchmark jar
-        run: curl -fsSL -o oshi-benchmark.jar "$JAR_URL"
+        run: curl --proto =https -fsSL -o oshi-benchmark.jar "$JAR_URL"
       - name: Benchmark on FreeBSD
         uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1
         with:
@@ -197,7 +197,7 @@ jobs:
       JMH_ARGS: ${{ inputs.vm-args }}
     steps:
       - name: Download benchmark jar
-        run: curl -fsSL -o oshi-benchmark.jar "$JAR_URL"
+        run: curl --proto =https -fsSL -o oshi-benchmark.jar "$JAR_URL"
       - name: Benchmark on OpenBSD
         uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1
         with:
@@ -225,7 +225,7 @@ jobs:
       JMH_ARGS: ${{ inputs.vm-args }}
     steps:
       - name: Download benchmark jar
-        run: curl -fsSL -o oshi-benchmark.jar "$JAR_URL"
+        run: curl --proto =https -fsSL -o oshi-benchmark.jar "$JAR_URL"
       - name: Benchmark on NetBSD
         uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1
         with:
@@ -322,7 +322,7 @@ jobs:
       JMH_ARGS: ${{ inputs.vm-args }}
     steps:
       - name: Download benchmark jar
-        run: curl -fsSL -o oshi-benchmark.jar "$JAR_URL"
+        run: curl --proto =https -fsSL -o oshi-benchmark.jar "$JAR_URL"
       - name: Benchmark on OpenIndiana
         uses: vmactions/openindiana-vm@b0669479e0325a25198dc7ed2a4b6089e98f91b3 # v1
         with:
