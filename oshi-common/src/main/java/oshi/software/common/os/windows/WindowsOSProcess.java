@@ -56,7 +56,7 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
     protected static final boolean USE_PROCSTATE_SUSPENDED = GlobalConfig
             .get(GlobalConfig.OSHI_OS_WINDOWS_PROCSTATE_SUSPENDED, false);
 
-    private final OperatingSystem os;
+    private final WindowsOperatingSystem os;
 
     private final Supplier<Pair<String, String>> userInfo = memoize(this::queryUserInfo);
     private final Supplier<Pair<String, String>> groupInfo = memoize(this::queryGroupInfo);
@@ -82,7 +82,7 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
      * @param processWtsMap the processWtsMap
      * @param threadMap     the threadMap, or {@code null} if the thread details have not been queried
      */
-    protected WindowsOSProcess(int pid, OperatingSystem os, Map<Integer, ProcessPerfCounterBlock> processMap,
+    protected WindowsOSProcess(int pid, WindowsOperatingSystem os, Map<Integer, ProcessPerfCounterBlock> processMap,
             Map<Integer, WtsInfo> processWtsMap, @Nullable Map<Integer, ThreadPerfCounterBlock> threadMap) {
         super(pid);
         this.os = os;
@@ -189,7 +189,7 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
         String procName = threads.getB();
         return threads.getA().entrySet().stream().parallel()
                 .filter(entry -> entry.getValue().getOwningProcessID() == this.getProcessID())
-                .map(entry -> createOSThread(getProcessID(), entry.getKey(), procName, entry.getValue()))
+                .map(entry -> new WindowsOSThread(this.os, getProcessID(), entry.getKey(), procName, entry.getValue()))
                 .collect(Collectors.toList());
     }
 
@@ -232,21 +232,32 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
             procName = this.name;
         }
         if (threads == null) {
-            threads = queryMatchingThreads(Collections.singleton(this.getProcessID()), procName);
+            // One read of every thread on the system, shared with the other processes a caller asks about
+            threads = this.os.resolveThreadMap(Collections.singleton(this.getProcessID()));
         }
-        return new Pair<>(threads == null ? Collections.emptyMap() : threads, procName);
+        return new Pair<>(threads, procName);
     }
 
     /**
-     * Creates a platform-specific OS thread instance.
-     *
-     * @param pid      the owning process ID
-     * @param tid      the thread ID
-     * @param procName the process name
-     * @param pcb      the thread performance counter block
-     * @return a new OSThread instance
+     * {@inheritDoc}
+     * <p>
+     * Reads this process's counters from the performance data the operating system object caches briefly for every
+     * process, as {@link OperatingSystem#getProcess(int)} does, so a caller updating many processes shares one read of
+     * it.
      */
-    protected abstract OSThread createOSThread(int pid, int tid, String procName, ThreadPerfCounterBlock pcb);
+    @Override
+    public boolean updateAttributes() {
+        int pid = getProcessID();
+        Set<Integer> pids = Collections.singleton(pid);
+        WtsInfo wts = this.os.queryProcessWtsMap(pids).get(pid);
+        // The performance data is cached, so it can still name a process that has exited; the WTS query is fresh
+        ProcessPerfCounterBlock pcb = wts == null ? null : this.os.resolveProcessMap(pids).get(pid);
+        // When this build does not query threads, hand back the existing map so the writer republishes it unchanged
+        // rather than discarding it
+        Map<Integer, ThreadPerfCounterBlock> threadMap = USE_PROCSTATE_SUSPENDED ? this.os.resolveThreadMap(pids)
+                : getTcb();
+        return updateAttributes(pcb, wts, threadMap);
+    }
 
     /**
      * Updates process attributes from performance counter and WTS data, then performs native-specific updates.
@@ -332,17 +343,6 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
     protected @Nullable Map<Integer, ThreadPerfCounterBlock> getTcb() {
         return this.tcb.get();
     }
-
-    /**
-     * Queries thread performance data matching the given process IDs.
-     *
-     * @param pids     the set of process IDs to match
-     * @param procName the process name, supplied by the caller rather than read from this process, so a refresh can
-     *                 query threads against the name it just fetched without publishing it first
-     * @return a map of thread ID to thread performance counter block
-     */
-    protected abstract @Nullable Map<Integer, ThreadPerfCounterBlock> queryMatchingThreads(Set<Integer> pids,
-            String procName);
 
     /**
      * Queries the command line for this process.

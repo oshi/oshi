@@ -22,7 +22,6 @@ import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -64,7 +63,6 @@ import oshi.software.os.OSProcess;
 import oshi.software.os.OSService;
 import oshi.software.os.OSService.State;
 import oshi.software.os.OSSession;
-import oshi.software.os.OSThread;
 
 @ThreadSafe
 public class WindowsOperatingSystemFFM extends WindowsOperatingSystem {
@@ -249,14 +247,6 @@ public class WindowsOperatingSystemFFM extends WindowsOperatingSystem {
     }
 
     @Override
-    public OSThread getCurrentThread() {
-        final int tid = getThreadId();
-        OSProcess proc = getCurrentProcess();
-        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
-                .orElseGet(() -> new WindowsOSThreadFFM(proc.getProcessID(), tid, null, null));
-    }
-
-    @Override
     protected @Nullable Map<Integer, ProcessPerfCounterBlock> buildProcessMapFromRegistry(
             @Nullable Collection<Integer> pids) {
         return ProcessPerformanceData.buildProcessMapFromRegistry(PerfCounterQueryExecutorFFM.INSTANCE, pids);
@@ -305,19 +295,6 @@ public class WindowsOperatingSystemFFM extends WindowsOperatingSystem {
             }
         }
         return jvmBitness;
-    }
-
-    /**
-     * Unlike the JNA backend, which takes a live ToolHelp32 snapshot, this derives each process's parent from the
-     * cached performance counter data rather than enumerating every process a second time.
-     */
-    @Override
-    protected Map<Integer, Integer> queryParentPidMap() {
-        Map<Integer, Integer> parentPidMap = new HashMap<>();
-        for (Map.Entry<Integer, ProcessPerfCounterBlock> entry : getCachedProcessMap().entrySet()) {
-            parentPidMap.put(entry.getKey(), entry.getValue().getParentProcessID());
-        }
-        return parentPidMap;
     }
 
     private static final boolean X86 = isCurrentX86();

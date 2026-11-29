@@ -36,7 +36,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -44,14 +43,10 @@ import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.windows.registry.ProcessPerfCounterBlock;
-import oshi.driver.common.windows.registry.ProcessPerformanceData;
 import oshi.driver.common.windows.registry.ThreadPerfCounterBlock;
-import oshi.driver.common.windows.registry.ThreadPerformanceData;
 import oshi.driver.common.windows.registry.WtsInfo;
 import oshi.driver.common.windows.wmi.Win32Process.CommandLineProperty;
 import oshi.driver.common.windows.wmi.WmiUtil;
-import oshi.driver.windows.perfmon.PerfCounterQueryExecutorFFM;
-import oshi.driver.windows.registry.ProcessWtsDataFFM;
 import oshi.driver.windows.wmi.Win32ProcessCachedFFM;
 import oshi.driver.windows.wmi.Win32ProcessFFM;
 import oshi.ffm.NativeHandle;
@@ -62,7 +57,6 @@ import oshi.ffm.platform.windows.Shell32FFM;
 import oshi.ffm.platform.windows.VersionHelpersFFM;
 import oshi.ffm.platform.windows.WinErrorFFM;
 import oshi.software.common.os.windows.WindowsOSProcess;
-import oshi.software.os.OSThread;
 import oshi.util.Constants;
 import oshi.util.ParseUtil;
 import oshi.util.tuples.Pair;
@@ -101,27 +95,6 @@ public class WindowsOSProcessFFM extends WindowsOSProcess {
     }
 
     @Override
-    public boolean updateAttributes() {
-        Set<Integer> pids = Collections.singleton(this.getProcessID());
-        // Get data from the registry if possible
-        Map<Integer, ProcessPerfCounterBlock> pcbMap = ProcessPerformanceData
-                .buildProcessMapFromRegistry(PerfCounterQueryExecutorFFM.INSTANCE, pids);
-        // otherwise performance counters with WMI backup
-        if (pcbMap == null || pcbMap.isEmpty()) {
-            pcbMap = ProcessPerformanceData.buildProcessMapFromPerfCounters(PerfCounterQueryExecutorFFM.INSTANCE, pids);
-        }
-        ProcessPerfCounterBlock pcb = pcbMap == null ? null : pcbMap.get(this.getProcessID());
-        // Query threads against the name just fetched, rather than publishing it to the field first so the callee
-        // can read it back. When this build does not query them, hand back the existing map so the writer republishes
-        // it unchanged rather than discarding it.
-        Map<Integer, ThreadPerfCounterBlock> threadMap = USE_PROCSTATE_SUSPENDED
-                ? queryMatchingThreads(pids, pcb == null ? getName() : pcb.getName())
-                : getTcb();
-        Map<Integer, WtsInfo> wts = ProcessWtsDataFFM.queryProcessWtsMap(pids);
-        return updateAttributes(pcb, wts == null ? null : wts.get(this.getProcessID()), threadMap);
-    }
-
-    @Override
     protected synchronized boolean updateAttributes(@Nullable ProcessPerfCounterBlock pcb, @Nullable WtsInfo wts,
             @Nullable Map<Integer, ThreadPerfCounterBlock> threadMap) {
         if (!super.updateAttributes(pcb, wts, threadMap)) {
@@ -150,22 +123,6 @@ public class WindowsOSProcessFFM extends WindowsOSProcess {
         }
 
         return !getState().equals(State.INVALID);
-    }
-
-    @Override
-    protected OSThread createOSThread(int pid, int tid, String procName, ThreadPerfCounterBlock pcb) {
-        return new WindowsOSThreadFFM(pid, tid, procName, pcb);
-    }
-
-    @Override
-    protected @Nullable Map<Integer, ThreadPerfCounterBlock> queryMatchingThreads(Set<Integer> pids, String procName) {
-        Map<Integer, ThreadPerfCounterBlock> threads = ThreadPerformanceData
-                .buildThreadMapFromRegistry(PerfCounterQueryExecutorFFM.INSTANCE, pids);
-        if (threads == null || threads.isEmpty()) {
-            threads = ThreadPerformanceData.buildThreadMapFromPerfCounters(PerfCounterQueryExecutorFFM.INSTANCE, pids,
-                    procName, -1);
-        }
-        return threads;
     }
 
     @Override

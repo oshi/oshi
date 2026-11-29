@@ -13,6 +13,8 @@ import static oshi.software.os.OSProcess.State.STOPPED;
 import static oshi.software.os.OSProcess.State.SUSPENDED;
 import static oshi.software.os.OSProcess.State.WAITING;
 
+import java.util.Collections;
+
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
@@ -20,32 +22,42 @@ import oshi.driver.common.windows.registry.ThreadPerfCounterBlock;
 import oshi.software.common.AbstractOSThread;
 
 /**
- * Common base class for Windows OS thread implementations.
+ * OSThread implementation for Windows, shared by the JNA and FFM backends: a thread's data comes from the performance
+ * counter block the operating system object reads for it.
  */
 @ThreadSafe
-public abstract class WindowsOSThread extends AbstractOSThread {
+public class WindowsOSThread extends AbstractOSThread {
+
+    private final WindowsOperatingSystem os;
 
     /**
      * Constructor.
      *
+     * @param os       the operating system, whose cached thread data refreshes this thread
      * @param pid      the pid
      * @param tid      the tid
      * @param procName the procName
      * @param pcb      the pcb
      */
-    protected WindowsOSThread(int pid, int tid, @Nullable String procName, @Nullable ThreadPerfCounterBlock pcb) {
+    public WindowsOSThread(WindowsOperatingSystem os, int pid, int tid, @Nullable String procName,
+            @Nullable ThreadPerfCounterBlock pcb) {
         super(pid);
+        this.os = os;
         this.threadId = tid;
         updateAttributes(procName, pcb);
     }
 
     /**
-     * Returns the process name prefix used for thread name construction.
-     *
-     * @return the process name (portion before "/" in the thread name)
+     * {@inheritDoc}
+     * <p>
+     * Reads this thread's counters from the performance data the operating system object caches briefly for every
+     * thread, so a caller updating each thread of a process shares one read of it.
      */
-    protected String getProcName() {
-        return this.name == null ? "" : this.name.split("/", -1)[0];
+    @Override
+    public boolean updateAttributes() {
+        ThreadPerfCounterBlock pcb = this.os.resolveThreadMap(Collections.singleton(getOwningProcessId()))
+                .get(getThreadId());
+        return updateAttributes(getProcName(), pcb);
     }
 
     /**
@@ -55,7 +67,7 @@ public abstract class WindowsOSThread extends AbstractOSThread {
      * @param pcb      the thread performance counter block, or null if unavailable
      * @return true if the thread is valid after the update
      */
-    protected synchronized boolean updateAttributes(@Nullable String procName, @Nullable ThreadPerfCounterBlock pcb) {
+    private synchronized boolean updateAttributes(@Nullable String procName, @Nullable ThreadPerfCounterBlock pcb) {
         if (pcb == null) {
             this.state = INVALID;
             return false;
@@ -98,5 +110,14 @@ public abstract class WindowsOSThread extends AbstractOSThread {
         upTime = System.currentTimeMillis() - pcb.getStartTime();
         priority = pcb.getPriority();
         return true;
+    }
+
+    /**
+     * Returns the process name prefix used for thread name construction.
+     *
+     * @return the process name (portion before "/" in the thread name)
+     */
+    private String getProcName() {
+        return this.name == null ? "" : this.name.split("/", -1)[0];
     }
 }

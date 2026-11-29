@@ -12,7 +12,6 @@ import static oshi.util.Memoizer.memoize;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -29,7 +28,6 @@ import com.sun.jna.platform.win32.Advapi32Util.EventLogIterator;
 import com.sun.jna.platform.win32.Advapi32Util.EventLogRecord;
 import com.sun.jna.platform.win32.Kernel32;
 import com.sun.jna.platform.win32.Psapi;
-import com.sun.jna.platform.win32.Tlhelp32;
 import com.sun.jna.platform.win32.VersionHelpers;
 import com.sun.jna.platform.win32.W32ServiceManager;
 import com.sun.jna.platform.win32.Win32Exception;
@@ -60,7 +58,6 @@ import oshi.driver.windows.wmi.Win32OperatingSystemJNA;
 import oshi.driver.windows.wmi.Win32ProcessorJNA;
 import oshi.jna.ByRef.CloseableHANDLEByReference;
 import oshi.jna.ByRef.CloseableIntByReference;
-import oshi.jna.ByRef.CloseablePROCESSENTRY32ByReference;
 import oshi.jna.Struct.CloseablePerformanceInformation;
 import oshi.jna.Struct.CloseableSystemInfo;
 import oshi.software.common.os.windows.WindowsOperatingSystem;
@@ -73,7 +70,6 @@ import oshi.software.os.OSProcess;
 import oshi.software.os.OSService;
 import oshi.software.os.OSService.State;
 import oshi.software.os.OSSession;
-import oshi.software.os.OSThread;
 import oshi.util.GlobalConfig;
 
 /**
@@ -180,25 +176,6 @@ public class WindowsOperatingSystemJNA extends WindowsOperatingSystem {
     }
 
     @Override
-    protected Map<Integer, Integer> queryParentPidMap() {
-        Map<Integer, Integer> parentPidMap = new HashMap<>();
-        // Get processes from ToolHelp API for parent PID
-        try (CloseablePROCESSENTRY32ByReference processEntry = new CloseablePROCESSENTRY32ByReference()) {
-            WinNT.HANDLE snapshot = Kernel32.INSTANCE.CreateToolhelp32Snapshot(Tlhelp32.TH32CS_SNAPPROCESS,
-                    new DWORD(0));
-            try {
-                while (Kernel32.INSTANCE.Process32Next(snapshot, processEntry)) {
-                    parentPidMap.put(processEntry.th32ProcessID.intValue(),
-                            processEntry.th32ParentProcessID.intValue());
-                }
-            } finally {
-                Kernel32.INSTANCE.CloseHandle(snapshot);
-            }
-        }
-        return parentPidMap;
-    }
-
-    @Override
     public int getProcessId() {
         return Kernel32.INSTANCE.GetCurrentProcessId();
     }
@@ -217,14 +194,6 @@ public class WindowsOperatingSystemJNA extends WindowsOperatingSystem {
     @Override
     public int getThreadId() {
         return Kernel32.INSTANCE.GetCurrentThreadId();
-    }
-
-    @Override
-    public OSThread getCurrentThread() {
-        OSProcess proc = getCurrentProcess();
-        final int tid = getThreadId();
-        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
-                .orElse(new WindowsOSThreadJNA(proc.getProcessID(), tid, null, null));
     }
 
     @Override
