@@ -93,10 +93,10 @@ public final class NvmlFunctions extends ForeignFunctions {
         MethodHandle hGetClock = null;
         MethodHandle hGetFan = null;
         try {
-            String libName = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")
-                    ? "nvml"
-                    : "nvidia-ml";
-            SymbolLookup nvml = libraryLookup(libName);
+            // The driver installs the versioned libnvidia-ml.so.1; the unversioned name comes from development packages
+            SymbolLookup nvml = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")
+                    ? libraryLookup("nvml")
+                    : libraryLookup("nvidia-ml", "libnvidia-ml.so.1");
 
             hInit = LINKER.downcallHandle(nvml.findOrThrow("nvmlInit_v2"), FunctionDescriptor.of(JAVA_INT));
             hShutdown = LINKER.downcallHandle(nvml.findOrThrow("nvmlShutdown"), FunctionDescriptor.of(JAVA_INT));

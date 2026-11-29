@@ -60,6 +60,13 @@ class DmidecodeTest {
     }
 
     @Test
+    void testQueryUUIDPlaceholder() {
+        // dmidecode's text for an all-ones UUID, seen on a QEMU guest, and for an all-zero one
+        assertThat(Dmidecode.queryUUID(List.of("System Information", "\tUUID: Not Settable")), is(nullValue()));
+        assertThat(Dmidecode.queryUUID(List.of("System Information", "\tUUID: Not Present")), is(nullValue()));
+    }
+
+    @Test
     void testQueryBiosNameRev() {
         Pair<@Nullable String, @Nullable String> result = Dmidecode.queryBiosNameRev(BIOS_OUTPUT);
         assertThat(result.getA(), is("SMBIOS 2.7"));

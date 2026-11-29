@@ -970,7 +970,7 @@ class NativeComparisonTest {
             for (OSSession j : jnaSessions) {
                 String key = j.getUserName() + "|" + j.getTerminalDevice();
                 OSSession f = ffmByKey.get(key);
-                assertThat(f).as("session %s", key).isNotNull();
+                assertThat(f).as("session %s; jna=%s ffm=%s", key, jnaSessions, ffmSessions).isNotNull();
                 assertThat(f.getHost()).as("session[%s].host", key).isEqualTo(j.getHost());
                 // Login times should be within 1 second of each other
                 assertThat(Math.abs(f.getLoginTime() - j.getLoginTime())).as("session[%s].loginTime", key)

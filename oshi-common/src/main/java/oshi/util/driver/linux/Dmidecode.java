@@ -98,13 +98,15 @@ public final class Dmidecode {
      * Parse the UUID from dmidecode output.
      *
      * @param lines output of {@code dmidecode -t system}
-     * @return The UUID if available, null otherwise
+     * @return The UUID if available, null otherwise, including when dmidecode prints a placeholder such as
+     *         {@code Not Settable} (all bits set) or {@code Not Present} (all zero) in place of one
      */
     static @Nullable String queryUUID(List<String> lines) {
         String marker = "UUID:";
         for (String checkLine : lines) {
             if (checkLine.contains(marker)) {
-                return ParseUtil.getTextAfterString(checkLine, marker).trim();
+                String uuid = ParseUtil.getTextAfterString(checkLine, marker).trim();
+                return ParseUtil.parseUuidOrDefault(uuid, "").isEmpty() ? null : uuid;
             }
         }
         return null;

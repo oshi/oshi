@@ -18,6 +18,8 @@ Supported Platforms
 - Linux (Android)
 - UNIX (AIX, DragonFly BSD, FreeBSD, NetBSD, OpenBSD, Solaris (illumos))
 
+Tested on x86-64, AArch64 (Linux, macOS, FreeBSD, OpenBSD, NetBSD), POWER (AIX, Linux ppc64le), RISC-V, LoongArch, s390x and SPARC (Solaris)
+
 Supported Features
 ------------------
 * Computer System and firmware, baseboard
@@ -192,12 +194,12 @@ Please see [SECURITY.md](https://github.com/oshi/oshi/blob/master/.github/SECURI
 Continuous Integration Test Status
 ----------------------------------
 [![AppVeyor Build Status](https://img.shields.io/appveyor/ci/dbwiddis/oshi/master.svg?logo=appveyor&amp;logoColor=white)](https://ci.appveyor.com/project/dbwiddis/oshi)
-[![Android CI](https://dl.circleci.com/status-badge/img/gh/oshi/oshi/tree/master.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/oshi/oshi/tree/master)
 [![Windows CI](https://github.com/oshi/oshi/workflows/Windows%20CI/badge.svg)](https://github.com/oshi/oshi/actions?query=workflow%3A%22Windows+CI%22)
 [![macOS CI](https://github.com/oshi/oshi/workflows/macOS%20CI/badge.svg)](https://github.com/oshi/oshi/actions?query=workflow%3A%22macOS+CI%22)
 [![Linux CI](https://github.com/oshi/oshi/workflows/Linux%20CI/badge.svg)](https://github.com/oshi/oshi/actions?query=workflow%3A%22Linux+CI%22)
 [![Unix CI](https://github.com/oshi/oshi/workflows/Unix%20CI/badge.svg)](https://github.com/oshi/oshi/actions?query=workflow%3A%22Unix+CI%22)
 [![Cfarm CI](https://github.com/oshi/oshi/workflows/Cfarm%20CI/badge.svg)](https://github.com/oshi/oshi/actions?query=workflow%3A%22Cfarm+CI%22)
+[![VM CI](https://github.com/oshi/oshi/workflows/VM%20CI/badge.svg)](https://github.com/oshi/oshi/actions?query=workflow%3A%22VM+CI%22)
 [![SonarQube Bugs](https://sonarcloud.io/api/project_badges/measure?project=oshi_oshi&amp;metric=bugs)](https://sonarcloud.io/dashboard?id=oshi_oshi)
 [![SonarQube Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=oshi_oshi&amp;metric=vulnerabilities)](https://sonarcloud.io/dashboard?id=oshi_oshi)
 [![SonarQube Maintainability](https://sonarcloud.io/api/project_badges/measure?project=oshi_oshi&amp;metric=sqale_rating)](https://sonarcloud.io/dashboard?id=oshi_oshi)
@@ -231,7 +233,7 @@ Acknowledgments
 ---------------
 Many thanks to the following companies for providing free support of Open Source projects including OSHI:
 * [SonarCloud](https://sonarcloud.io/about) for a range of code quality tools
-* [GitHub Actions](https://github.com/features/actions), [AppVeyor](https://www.appveyor.com/), and [CircleCI](https://circleci.com/) for continuous integration testing
+* [GitHub Actions](https://github.com/features/actions) and [AppVeyor](https://www.appveyor.com/) for continuous integration testing
 * [CodeRabbit](https://www.coderabbit.ai/) for automated AI code review
 * The [Claude for Open Source](https://claude.com/contact-sales/claude-for-oss) program for AI assistance used to broaden operating system coverage, accelerate the Foreign Function & Memory implementation, and audit the codebase for bugs that had gone unnoticed for over a decade
 * The [jProfiler Java Profiler](https://www.ej-technologies.com/products/jprofiler/overview.html) used to eliminate CPU bottlenecks

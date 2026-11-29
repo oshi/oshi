@@ -46,7 +46,7 @@ public final class SystemdFunctions extends ForeignFunctions {
         MethodHandle hGetRemoteHost = null;
         MethodHandle hFree = null;
         try {
-            SymbolLookup systemd = libraryLookup("systemd");
+            SymbolLookup systemd = libraryLookup("systemd", "libsystemd.so.0");
             SymbolLookup libc = LINKER.defaultLookup();
 
             // int sd_get_sessions(char ***sessions)
