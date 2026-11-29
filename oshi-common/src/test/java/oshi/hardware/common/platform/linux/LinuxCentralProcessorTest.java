@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -173,6 +174,22 @@ class LinuxCentralProcessorTest {
         StubLinuxCentralProcessor cpu = new StubLinuxCentralProcessor(new double[0], 0);
         assertThrows(IllegalArgumentException.class, () -> cpu.getSystemLoadAverage(0));
         assertThrows(IllegalArgumentException.class, () -> cpu.getSystemLoadAverage(4));
+    }
+
+    // -------------------------------------------------------------------------
+    // frequency queries
+    // -------------------------------------------------------------------------
+
+    @Test
+    @EnabledOnOs(OS.LINUX) // constructing a LinuxCentralProcessor initializes Linux-only SysPath
+    void testFrequencyQueriesEnumerateCpusOnce() {
+        StubLinuxCentralProcessor cpu = new StubLinuxCentralProcessor(new double[0], 0);
+        int afterTopology = StubLinuxCentralProcessor.cpuEnumerations.get();
+        cpu.queryCurrentFreq();
+        cpu.queryMaxFreqFromUdev();
+        cpu.queryCurrentFreq();
+        assertThat("The CPUs' sysfs paths should be enumerated once for all frequency queries",
+                StubLinuxCentralProcessor.cpuEnumerations.get(), is(afterTopology + 1));
     }
 
     // -------------------------------------------------------------------------
@@ -941,6 +958,9 @@ class LinuxCentralProcessorTest {
      */
     static class StubLinuxCentralProcessor extends LinuxCentralProcessor {
 
+        // Counted from the superclass constructor on, which runs before an instance initializer would
+        private static final AtomicInteger cpuEnumerations = new AtomicInteger();
+
         private final double[] loadavgValues;
         private final int loadavgRetval;
 
@@ -952,6 +972,7 @@ class LinuxCentralProcessorTest {
 
         @Override
         protected @Nullable List<String> enumerateCpuSyspathsViaUdev() {
+            cpuEnumerations.incrementAndGet();
             return null;
         }
 

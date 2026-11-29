@@ -4,6 +4,8 @@
  */
 package oshi.hardware.common.platform.linux;
 
+import static oshi.util.Memoizer.defaultExpiration;
+import static oshi.util.Memoizer.memoize;
 import static oshi.util.linux.ProcPath.CPUINFO;
 import static oshi.util.linux.ProcPath.LOADAVG;
 import static oshi.util.linux.ProcPath.MODEL;
@@ -23,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
@@ -44,6 +47,7 @@ import oshi.util.driver.linux.Lshw;
 import oshi.util.driver.linux.proc.Auxv;
 import oshi.util.driver.linux.proc.CpuInfo;
 import oshi.util.driver.linux.proc.CpuStat;
+import oshi.util.linux.ProcPath;
 import oshi.util.linux.SysPath;
 import oshi.util.tuples.Quartet;
 import oshi.util.tuples.Triplet;
@@ -61,6 +65,18 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
     private static final Pattern CPUINFO_CACHE_KEY = Pattern.compile("cache\\d+");
 
     private final long hz;
+
+    // The kernel generates all of /proc/stat whichever line is wanted, so one read serves the system and
+    // per-processor ticks, the context switches and the interrupts when a caller polls more than one of them
+    private final Supplier<List<String>> procStat = memoize(LinuxCentralProcessor::readProcStat, defaultExpiration());
+
+    // The topology is fixed once it is read, so the CPUs' sysfs paths are enumerated once for the frequency queries
+    // rather than on each of them. Reading the topology itself calls cpuSyspaths() directly: it runs from the
+    // superclass constructor, before this field is assigned.
+    private final Supplier<List<String>> cpuFreqSyspaths = memoize(this::cpuSyspaths);
+
+    // The rated capacity lshw reports does not change, and lshw is slow
+    private final Supplier<Long> lshwCpuCapacity = memoize(Lshw::queryCpuCapacity);
 
     /**
      * LinuxCentralProcessor.
@@ -806,10 +822,10 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
 
     @Override
     public long[] querySystemCpuLoadTicks() {
-        long[] ticks = CpuStat.getSystemCpuLoadTicks();
+        long[] ticks = CpuStat.parseSystemCpuLoadTicks(procStat.get());
         // In rare cases, /proc/stat reading fails. If so, try again.
         if (LongStream.of(ticks).sum() == 0) {
-            ticks = CpuStat.getSystemCpuLoadTicks();
+            ticks = CpuStat.parseSystemCpuLoadTicks(readProcStat());
         }
         for (int i = 0; i < ticks.length; i++) {
             ticks[i] = ticks[i] * 1000L / hz;
@@ -847,7 +863,7 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
      */
     protected boolean queryCurrentFreqFromUdev(long[] freqs) {
         long max = 0L;
-        for (String syspath : cpuSyspaths()) {
+        for (String syspath : cpuFreqSyspaths.get()) {
             int cpuIdx = ParseUtil.getFirstIntValue(syspath);
             if (cpuIdx >= 0 && cpuIdx < freqs.length) {
                 freqs[cpuIdx] = FileUtil.getLongFromFile(syspath + "/cpufreq/scaling_cur_freq");
@@ -871,7 +887,7 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
     @Override
     public long queryMaxFreq() {
         long policyMax = queryMaxFreqFromUdev();
-        long lshwMax = Lshw.queryCpuCapacity();
+        long lshwMax = lshwCpuCapacity.get();
         // A live getCurrentFreq() reading used to be folded in here as a last resort, but a maximum derived from a
         // fluctuating measurement is not reproducible: it left getMaxFreq() reporting whatever the CPU happened to be
         // clocked at the first time it was asked, which on a host with no cpufreq sysfs and no lshw is all it
@@ -897,7 +913,7 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
      * @return the maximum frequency in Hz
      */
     protected long queryMaxFreqFromUdev() {
-        List<String> syspaths = cpuSyspaths();
+        List<String> syspaths = cpuFreqSyspaths.get();
         if (!syspaths.isEmpty()) {
             String syspath = syspaths.get(0);
             return queryMaxFreqFromCpuFreqPath(syspath.substring(0, syspath.lastIndexOf('/')) + "/cpufreq");
@@ -971,12 +987,12 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
 
     @Override
     public long[][] queryProcessorCpuLoadTicks() {
-        long[][] ticks = CpuStat.getProcessorCpuLoadTicks(getLogicalProcessorCount());
+        long[][] ticks = CpuStat.parseProcessorCpuLoadTicks(procStat.get(), getLogicalProcessorCount());
         // In rare cases, /proc/stat reading fails. If so, try again.
         // In theory we should check all of them, but on failure we can expect all 0's
         // so we only need to check for processor 0
         if (LongStream.of(ticks[0]).sum() == 0) {
-            ticks = CpuStat.getProcessorCpuLoadTicks(getLogicalProcessorCount());
+            ticks = CpuStat.parseProcessorCpuLoadTicks(readProcStat(), getLogicalProcessorCount());
         }
         for (int i = 0; i < ticks.length; i++) {
             for (int j = 0; j < ticks[i].length; j++) {
@@ -1088,11 +1104,15 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
 
     @Override
     public long queryContextSwitches() {
-        return CpuStat.getContextSwitches();
+        return CpuStat.parseContextSwitches(procStat.get());
     }
 
     @Override
     public long queryInterrupts() {
-        return CpuStat.getInterrupts();
+        return CpuStat.parseInterrupts(procStat.get());
+    }
+
+    private static List<String> readProcStat() {
+        return FileUtil.readFile(ProcPath.STAT);
     }
 }

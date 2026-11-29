@@ -56,8 +56,6 @@ public class LinuxOSThread extends AbstractOSThread {
     @SuppressWarnings("EnumOrdinal")
     @Override
     public synchronized boolean updateAttributes() {
-        this.name = FileUtil.getStringFromFile(
-                String.format(Locale.ROOT, ProcPath.TASK_COMM, this.getOwningProcessId(), this.threadId));
         Map<String, String> status = FileUtil.getKeyValueMapFromFile(
                 String.format(Locale.ROOT, ProcPath.TASK_STATUS, this.getOwningProcessId(), this.threadId), ":");
         String stat = FileUtil.getStringFromFile(
@@ -66,6 +64,9 @@ public class LinuxOSThread extends AbstractOSThread {
             this.state = State.INVALID;
             return false;
         }
+        // Both files carry the thread's name and state, so its comm file need not be read as well
+        LinuxOSProcess.getMissingDetails(status, stat);
+        this.name = status.getOrDefault("Name", "");
         long now = System.currentTimeMillis();
         long[] statArray = ParseUtil.parseStringToLongArray(stat, PROC_TASK_STAT_ORDERS,
                 ProcessStat.PROC_PID_STAT_LENGTH, ' ');
