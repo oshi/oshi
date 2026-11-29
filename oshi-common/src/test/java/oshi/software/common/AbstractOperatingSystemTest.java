@@ -55,6 +55,18 @@ class AbstractOperatingSystemTest {
 
     private static AbstractOperatingSystem createOS(List<OSProcess> allProcesses,
             @Nullable Supplier<List<ApplicationInfo>> installedApps) {
+        return createOS(allProcesses, installedApps, new AtomicInteger(), false);
+    }
+
+    /**
+     * @param treeQueries        counts calls to the child and descendant queries, or, when the defaults are inherited,
+     *                           to {@code queryAllProcesses}
+     * @param inheritTreeQueries whether the child and descendant queries are the inherited defaults rather than stubs
+     *                           returning every process
+     */
+    private static AbstractOperatingSystem createOS(List<OSProcess> allProcesses,
+            @Nullable Supplier<List<ApplicationInfo>> installedApps, AtomicInteger treeQueries,
+            boolean inheritTreeQueries) {
         return new AbstractOperatingSystem() {
             @Override
             protected List<ApplicationInfo> queryInstalledApps() {
@@ -78,16 +90,27 @@ class AbstractOperatingSystemTest {
 
             @Override
             protected List<OSProcess> queryAllProcesses() {
+                if (inheritTreeQueries) {
+                    treeQueries.incrementAndGet();
+                }
                 return allProcesses;
             }
 
             @Override
             protected List<OSProcess> queryChildProcesses(int parentPid) {
+                if (inheritTreeQueries) {
+                    return super.queryChildProcesses(parentPid);
+                }
+                treeQueries.incrementAndGet();
                 return allProcesses;
             }
 
             @Override
             protected List<OSProcess> queryDescendantProcesses(int parentPid) {
+                if (inheritTreeQueries) {
+                    return super.queryDescendantProcesses(parentPid);
+                }
+                treeQueries.incrementAndGet();
                 return allProcesses;
             }
 
@@ -217,12 +240,59 @@ class AbstractOperatingSystemTest {
         assertThat(descendants, containsInAnyOrder(1, 2, 3, 4));
     }
 
+    @Test
+    void testChildAndDescendantProcessesQueryOnceAndDropEarlierStarts() {
+        // Parent 1 started at 100. Process 2 started after it; process 3 before it, so its parent ID was reused.
+        List<OSProcess> procs = List.of(new StubProcess(1, 100L), new StubProcess(2, 200L), new StubProcess(3, 50L));
+        AtomicInteger treeQueries = new AtomicInteger();
+        AbstractOperatingSystem os = createOS(procs, null, treeQueries, false);
+
+        List<OSProcess> children = os.getChildProcesses(1, null, null, 0);
+        assertThat(children, hasSize(1));
+        assertThat(children.get(0).getProcessID(), is(2));
+        assertThat("one snapshot serves both the parent's start time and the result", treeQueries.get(), is(1));
+
+        List<OSProcess> descendants = os.getDescendantProcesses(1, null, null, 0);
+        assertThat(descendants, hasSize(1));
+        assertThat(descendants.get(0).getProcessID(), is(2));
+        assertThat(treeQueries.get(), is(2));
+    }
+
+    @Test
+    void testDefaultTreeQueriesSelectFromOneEnumeration() {
+        // 1 -> 2 -> 4, 1 -> 3, and 5 unrelated, all started after 1
+        List<OSProcess> procs = List.of(new StubProcess(1, 0, 100L), new StubProcess(2, 1, 200L),
+                new StubProcess(3, 1, 300L), new StubProcess(4, 2, 400L), new StubProcess(5, 0, 500L));
+        AtomicInteger enumerations = new AtomicInteger();
+        AbstractOperatingSystem os = createOS(procs, null, enumerations, true);
+
+        assertThat(os.getChildProcesses(1, null, null, 0).stream().map(OSProcess::getProcessID).toList(),
+                containsInAnyOrder(2, 3));
+        assertThat(enumerations.get(), is(1));
+        assertThat(os.getDescendantProcesses(1, null, null, 0).stream().map(OSProcess::getProcessID).toList(),
+                containsInAnyOrder(2, 3, 4));
+        assertThat(enumerations.get(), is(2));
+        assertThat(os.getChildProcesses(4, null, null, 0), is(empty()));
+    }
+
     /** Minimal stub for process filtering/sorting tests. Package-private so other tests could reuse. */
     static class StubProcess implements OSProcess {
         private final int pid;
+        private final int ppid;
+        private final long startTime;
 
         StubProcess(int pid) {
+            this(pid, 0L);
+        }
+
+        StubProcess(int pid, long startTime) {
+            this(pid, 0, startTime);
+        }
+
+        StubProcess(int pid, int ppid, long startTime) {
             this.pid = pid;
+            this.ppid = ppid;
+            this.startTime = startTime;
         }
 
         @Override
@@ -232,7 +302,7 @@ class AbstractOperatingSystemTest {
 
         @Override
         public int getParentProcessID() {
-            return 0;
+            return ppid;
         }
 
         @Override
@@ -327,7 +397,7 @@ class AbstractOperatingSystemTest {
 
         @Override
         public long getStartTime() {
-            return 0;
+            return startTime;
         }
 
         @Override

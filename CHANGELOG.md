@@ -8,6 +8,7 @@
 
 * [#3932](https://github.com/oshi/oshi/pull/3932): `NetworkIF.updateAttributes()` on AIX reads the interface status from the interface flags instead of running `ifconfig` for each interface - [@dbwiddis](https://github.com/dbwiddis).
 * [#3933](https://github.com/oshi/oshi/pull/3933): Fixed `ComputerSystem.getHardwareUUID()` on Linux returning dmidecode's `Not Settable` placeholder, `CentralProcessor.getFeatureFlags()` being empty on RISC-V Linux, and the FFM implementation's systemd sessions, CUPS printers and NVIDIA GPU statistics on Linux systems without those libraries' development packages - [@dbwiddis](https://github.com/dbwiddis).
+* [#3934](https://github.com/oshi/oshi/pull/3934): `OperatingSystem.getProcesses()` on NetBSD and OpenBSD no longer runs a command per process to count its threads, and `getChildProcesses()` and `getDescendantProcesses()` query the process list once rather than twice on every platform - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27)
 

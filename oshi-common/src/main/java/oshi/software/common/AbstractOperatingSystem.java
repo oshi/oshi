@@ -127,50 +127,65 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
     @Override
     public List<OSProcess> getChildProcesses(int parentPid, @Nullable Predicate<OSProcess> filter,
             @Nullable Comparator<OSProcess> sort, int limit) {
-        // Get this pid and its children
-        List<OSProcess> childProcs = queryChildProcesses(parentPid);
-        // Extract the parent from the list
-        OSProcess parent = childProcs.stream().filter(p -> p.getProcessID() == parentPid).findAny().orElse(null);
-        // Get the parent's start time
-        long parentStartTime = parent == null ? 0 : parent.getStartTime();
-        // Get children after parent
-        return queryChildProcesses(parentPid).stream().filter(filter == null ? ALL_PROCESSES : filter)
-                .filter(p -> p.getProcessID() != parentPid && p.getStartTime() >= parentStartTime)
-                .sorted(sort == null ? NO_SORTING : sort).limit(limit > 0 ? limit : Long.MAX_VALUE)
-                .collect(Collectors.toList());
+        return startedAfterParent(queryChildProcesses(parentPid), parentPid, filter, sort, limit);
     }
 
     /**
-     * Queries the children of a process.
+     * Queries the children of a process. The default enumerates every process with {@link #queryAllProcesses()} and
+     * keeps the parent and its children; a platform with a cheaper source of parent process IDs overrides it.
      *
      * @param parentPid the parent process ID
      * @return a list of child processes (including the parent itself)
      */
-    protected abstract List<OSProcess> queryChildProcesses(int parentPid);
+    protected List<OSProcess> queryChildProcesses(int parentPid) {
+        return queryProcessTree(parentPid, false);
+    }
 
     @Override
     public List<OSProcess> getDescendantProcesses(int parentPid, @Nullable Predicate<OSProcess> filter,
             @Nullable Comparator<OSProcess> sort, int limit) {
-        // Get this pid and its descendants
-        List<OSProcess> descendantProcs = queryDescendantProcesses(parentPid);
-        // Extract the parent from the list
-        OSProcess parent = descendantProcs.stream().filter(p -> p.getProcessID() == parentPid).findAny().orElse(null);
-        // Get the parent's start time
-        long parentStartTime = parent == null ? 0 : parent.getStartTime();
-        // Get descendants after parent
-        return queryDescendantProcesses(parentPid).stream().filter(filter == null ? ALL_PROCESSES : filter)
+        return startedAfterParent(queryDescendantProcesses(parentPid), parentPid, filter, sort, limit);
+    }
+
+    /**
+     * Selects the processes in a list returned by {@link #queryChildProcesses(int)} or
+     * {@link #queryDescendantProcesses(int)} that started after the parent, which that list also holds. A process
+     * started before the parent names a parent ID that was later reused, as Windows does not reparent an orphan, so it
+     * is not that process's child.
+     *
+     * @param procs     the processes and their parent
+     * @param parentPid the parent process ID
+     * @param filter    an optional filter, as for {@link #getChildProcesses(int, Predicate, Comparator, int)}
+     * @param sort      an optional sort
+     * @param limit     the maximum number to return, or 0 for all
+     * @return the selected processes, without the parent
+     */
+    private static List<OSProcess> startedAfterParent(List<OSProcess> procs, int parentPid,
+            @Nullable Predicate<OSProcess> filter, @Nullable Comparator<OSProcess> sort, int limit) {
+        long parentStartTime = procs.stream().filter(p -> p.getProcessID() == parentPid).findAny()
+                .map(OSProcess::getStartTime).orElse(0L);
+        return procs.stream().filter(filter == null ? ALL_PROCESSES : filter)
                 .filter(p -> p.getProcessID() != parentPid && p.getStartTime() >= parentStartTime)
                 .sorted(sort == null ? NO_SORTING : sort).limit(limit > 0 ? limit : Long.MAX_VALUE)
                 .collect(Collectors.toList());
     }
 
     /**
-     * Queries the descendants of a process.
+     * Queries the descendants of a process. The default enumerates every process with {@link #queryAllProcesses()} and
+     * keeps the parent and its descendants; a platform with a cheaper source of parent process IDs overrides it.
      *
      * @param parentPid the parent process ID
      * @return a list of descendant processes (including the parent itself)
      */
-    protected abstract List<OSProcess> queryDescendantProcesses(int parentPid);
+    protected List<OSProcess> queryDescendantProcesses(int parentPid) {
+        return queryProcessTree(parentPid, true);
+    }
+
+    private List<OSProcess> queryProcessTree(int parentPid, boolean allDescendants) {
+        List<OSProcess> allProcs = queryAllProcesses();
+        Set<Integer> treePids = getChildrenOrDescendants(allProcs, parentPid, allDescendants);
+        return allProcs.stream().filter(p -> treePids.contains(p.getProcessID())).collect(Collectors.toList());
+    }
 
     /**
      * Utility method for subclasses to take a full process list as input and return the children or descendants of a

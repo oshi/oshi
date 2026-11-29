@@ -12,6 +12,7 @@ import static oshi.software.common.os.unix.bsd.BsdPsKeyword.GROUP;
 import static oshi.software.common.os.unix.bsd.BsdPsKeyword.MAJFLT;
 import static oshi.software.common.os.unix.bsd.BsdPsKeyword.MINFLT;
 import static oshi.software.common.os.unix.bsd.BsdPsKeyword.NIVCSW;
+import static oshi.software.common.os.unix.bsd.BsdPsKeyword.NLWP;
 import static oshi.software.common.os.unix.bsd.BsdPsKeyword.NVCSW;
 import static oshi.software.common.os.unix.bsd.BsdPsKeyword.PID;
 import static oshi.software.common.os.unix.bsd.BsdPsKeyword.PPID;
@@ -65,7 +66,7 @@ public class NetBsdOSProcess extends BsdOSProcess {
      * the column list and parsing stay in lockstep. {@code ARGS} must remain last.
      */
     public static final List<BsdPsKeyword> PS_KEYWORDS = Collections.unmodifiableList(Arrays.asList(STATE, PID, PPID,
-            USER, UID, GROUP, GID, PRI, VSZ, RSS, ETIME, CPUTIME, MAJFLT, MINFLT, NVCSW, NIVCSW, ARGS));
+            USER, UID, GROUP, GID, NLWP, PRI, VSZ, RSS, ETIME, CPUTIME, MAJFLT, MINFLT, NVCSW, NIVCSW, ARGS));
 
     public static final String PS_COMMAND_ARGS = PS_KEYWORDS.stream().map(Enum::name)
             .map(name -> name.toLowerCase(Locale.ROOT)).collect(Collectors.joining(","));
@@ -381,17 +382,6 @@ public class NetBsdOSProcess extends BsdOSProcess {
                         thread.trim(), ' '))
                 .filter(hasColumnsArgs).map(threadMap -> new NetBsdOSThread(getProcessID(), threadMap))
                 .filter(VALID_THREAD).collect(Collectors.toList());
-    }
-
-    @Override
-    protected void updateThreadCount() {
-        // Use nlwp keyword to get LWP count for this process
-        List<String> nlwpList = ExecutingCommand.runNative("ps -o nlwp -p " + getProcessID());
-        if (nlwpList.size() > 1) {
-            this.threadCount = ParseUtil.parseIntOrDefault(nlwpList.get(1).trim(), 1);
-        } else {
-            this.threadCount = 1;
-        }
     }
 
     @Override

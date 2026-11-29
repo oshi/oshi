@@ -196,8 +196,8 @@ public abstract class BsdOSProcess extends AbstractOSProcess {
         // These are in KB, multiply
         this.virtualSize = ParseUtil.parseLongOrDefault(psMap.get(BsdPsKeyword.VSZ), 0) * 1024;
         this.residentSetSize = ParseUtil.parseLongOrDefault(psMap.get(BsdPsKeyword.RSS), 0) * 1024;
-        // Thread count comes from the nlwp column where present; platforms that omit it (OpenBSD,
-        // NetBSD) populate it via a separate ps query.
+        // Thread count comes from the nlwp column where present. OpenBSD's ps has none; its process list supplies
+        // the column from one thread listing, and a single process falls back to a separate ps query.
         if (psMap.containsKey(BsdPsKeyword.NLWP)) {
             this.threadCount = ParseUtil.parseIntOrDefault(psMap.get(BsdPsKeyword.NLWP), 0);
         } else {
@@ -483,8 +483,8 @@ public abstract class BsdOSProcess extends AbstractOSProcess {
 
     /**
      * Populates {@link #threadCount} for platforms whose {@code ps} output lacks an {@code nlwp} column. The default is
-     * a no-op (the count is taken from the {@code nlwp} column); OpenBSD and NetBSD override this with a separate
-     * {@code ps} query.
+     * a no-op (the count is taken from the {@code nlwp} column); OpenBSD, whose {@code ps} has none, overrides this
+     * with a separate {@code ps} query.
      */
     protected void updateThreadCount() {
         // Default no-op; overridden where ps lacks an nlwp column
