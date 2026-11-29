@@ -5,6 +5,8 @@
 package oshi.software.common.os.unix.openbsd;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -70,12 +72,20 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
             return procs;
         }
 
+        // ps has no nlwp column, so one thread listing supplies every process's count; without it, each process would
+        // run its own ps to count its threads. A process missing from the listing falls back to that query.
+        Map<String, String> threadCounts = pid < 0 ? countThreadsByPid(ExecutingCommand.runNative("ps -axHo pid"))
+                : Collections.emptyMap();
         // remove header row
         procList.remove(0);
         // Fill list
         for (String proc : procList) {
             Map<BsdPsKeyword, String> psMap = ParseUtil.stringToEnumMap(BsdPsKeyword.class,
                     OpenBsdOSProcess.PS_KEYWORDS, proc.trim(), ' ');
+            String threads = threadCounts.get(ParseUtil.getStringValueOrEmpty(psMap.get(BsdPsKeyword.PID)));
+            if (threads != null) {
+                psMap.put(BsdPsKeyword.NLWP, threads);
+            }
             // Check if last (thus all) value populated
             if (psMap.containsKey(BsdPsKeyword.ARGS)) {
                 procs.add(createProcess(pid < 0 ? ParseUtil.parseIntOrDefault(psMap.get(BsdPsKeyword.PID), 0) : pid,
@@ -83,6 +93,26 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
             }
         }
         return procs;
+    }
+
+    /**
+     * Counts the threads of each process in {@code ps -axHo pid} output, which lists one row per thread.
+     * Package-private for testing.
+     *
+     * @param psThreads the output, header first
+     * @return the number of threads of each process ID, as text, the form a {@code ps} column takes
+     */
+    static Map<String, String> countThreadsByPid(List<String> psThreads) {
+        Map<String, Integer> counts = new HashMap<>();
+        for (String line : psThreads.subList(Math.min(1, psThreads.size()), psThreads.size())) {
+            String pid = line.trim();
+            if (!pid.isEmpty()) {
+                counts.merge(pid, 1, Integer::sum);
+            }
+        }
+        Map<String, String> result = new HashMap<>();
+        counts.forEach((p, n) -> result.put(p, Integer.toString(n)));
+        return result;
     }
 
     @Override

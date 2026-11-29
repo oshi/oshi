@@ -55,6 +55,11 @@ class AbstractOperatingSystemTest {
 
     private static AbstractOperatingSystem createOS(List<OSProcess> allProcesses,
             @Nullable Supplier<List<ApplicationInfo>> installedApps) {
+        return createOS(allProcesses, installedApps, new AtomicInteger());
+    }
+
+    private static AbstractOperatingSystem createOS(List<OSProcess> allProcesses,
+            @Nullable Supplier<List<ApplicationInfo>> installedApps, AtomicInteger treeQueries) {
         return new AbstractOperatingSystem() {
             @Override
             protected List<ApplicationInfo> queryInstalledApps() {
@@ -83,11 +88,13 @@ class AbstractOperatingSystemTest {
 
             @Override
             protected List<OSProcess> queryChildProcesses(int parentPid) {
+                treeQueries.incrementAndGet();
                 return allProcesses;
             }
 
             @Override
             protected List<OSProcess> queryDescendantProcesses(int parentPid) {
+                treeQueries.incrementAndGet();
                 return allProcesses;
             }
 
@@ -217,12 +224,36 @@ class AbstractOperatingSystemTest {
         assertThat(descendants, containsInAnyOrder(1, 2, 3, 4));
     }
 
+    @Test
+    void testChildAndDescendantProcessesQueryOnceAndDropEarlierStarts() {
+        // Parent 1 started at 100. Process 2 started after it; process 3 before it, so its parent ID was reused.
+        List<OSProcess> procs = List.of(new StubProcess(1, 100L), new StubProcess(2, 200L), new StubProcess(3, 50L));
+        AtomicInteger treeQueries = new AtomicInteger();
+        AbstractOperatingSystem os = createOS(procs, null, treeQueries);
+
+        List<OSProcess> children = os.getChildProcesses(1, null, null, 0);
+        assertThat(children, hasSize(1));
+        assertThat(children.get(0).getProcessID(), is(2));
+        assertThat("one snapshot serves both the parent's start time and the result", treeQueries.get(), is(1));
+
+        List<OSProcess> descendants = os.getDescendantProcesses(1, null, null, 0);
+        assertThat(descendants, hasSize(1));
+        assertThat(descendants.get(0).getProcessID(), is(2));
+        assertThat(treeQueries.get(), is(2));
+    }
+
     /** Minimal stub for process filtering/sorting tests. Package-private so other tests could reuse. */
     static class StubProcess implements OSProcess {
         private final int pid;
+        private final long startTime;
 
         StubProcess(int pid) {
+            this(pid, 0L);
+        }
+
+        StubProcess(int pid, long startTime) {
             this.pid = pid;
+            this.startTime = startTime;
         }
 
         @Override
@@ -327,7 +358,7 @@ class AbstractOperatingSystemTest {
 
         @Override
         public long getStartTime() {
-            return 0;
+            return startTime;
         }
 
         @Override
