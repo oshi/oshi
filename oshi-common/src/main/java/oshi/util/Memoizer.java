@@ -5,6 +5,7 @@
 package oshi.util;
 
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
@@ -102,5 +103,38 @@ public final class Memoizer {
      */
     public static <T extends @Nullable Object> Supplier<T> memoize(Supplier<T> original) {
         return memoize(original, -1L);
+    }
+
+    /**
+     * Store a supplier in a delegate function to be computed until it supplies a valid value, which is then retained
+     * indefinitely. Until then each value is retained for the retry time, so a source that is failing is asked again
+     * only that often. Use this for a value that does not change once it has been read, where a failed read is worth
+     * repeating.
+     *
+     * @param <T>        The type of object supplied
+     * @param original   The {@link Supplier} to memoize
+     * @param valid      Tests whether a supplied value is one to retain indefinitely
+     * @param retryNanos Time in nanoseconds to retain a value that is not valid before computing it again
+     * @return A memoized version of the supplier
+     */
+    public static <T extends Object> Supplier<T> memoizeOnceValid(Supplier<T> original, Predicate<T> valid,
+            long retryNanos) {
+        Supplier<T> retrying = memoize(original, retryNanos);
+        return new Supplier<T>() {
+            @SuppressWarnings("java:S3077") // holder is swapped wholesale, never mutated in place
+            private volatile @Nullable T kept;
+
+            @Override
+            public T get() {
+                T t = kept;
+                if (t == null) {
+                    t = retrying.get();
+                    if (valid.test(t)) {
+                        kept = t;
+                    }
+                }
+                return t;
+            }
+        };
     }
 }

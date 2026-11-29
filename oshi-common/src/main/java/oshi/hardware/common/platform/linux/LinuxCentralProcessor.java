@@ -6,6 +6,7 @@ package oshi.hardware.common.platform.linux;
 
 import static oshi.util.Memoizer.defaultExpiration;
 import static oshi.util.Memoizer.memoize;
+import static oshi.util.Memoizer.memoizeOnceValid;
 import static oshi.util.linux.ProcPath.CPUINFO;
 import static oshi.util.linux.ProcPath.LOADAVG;
 import static oshi.util.linux.ProcPath.MODEL;
@@ -25,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -71,12 +73,15 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
     private final Supplier<List<String>> procStat = memoize(LinuxCentralProcessor::readProcStat, defaultExpiration());
 
     // The topology is fixed once it is read, so the CPUs' sysfs paths are enumerated once for the frequency queries
-    // rather than on each of them. Reading the topology itself calls cpuSyspaths() directly: it runs from the
-    // superclass constructor, before this field is assigned.
-    private final Supplier<List<String>> cpuFreqSyspaths = memoize(this::cpuSyspaths);
+    // rather than on each of them; an enumeration that found none is tried again. Reading the topology itself calls
+    // cpuSyspaths() directly: it runs from the superclass constructor, before this field is assigned.
+    private final Supplier<List<String>> cpuFreqSyspaths = memoizeOnceValid(this::cpuSyspaths,
+            syspaths -> !syspaths.isEmpty(), defaultExpiration());
 
-    // The rated capacity lshw reports does not change, and lshw is slow
-    private final Supplier<Long> lshwCpuCapacity = memoize(Lshw::queryCpuCapacity);
+    // The rated capacity lshw reports does not change, and lshw is slow, so it runs until it reports one, and no more
+    // than once a minute until then
+    private final Supplier<Long> lshwCpuCapacity = memoizeOnceValid(Lshw::queryCpuCapacity, capacity -> capacity > 0L,
+            TimeUnit.MINUTES.toNanos(1));
 
     /**
      * LinuxCentralProcessor.

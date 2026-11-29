@@ -40,8 +40,9 @@ public class LinuxOperatingSystemNF extends LinuxOperatingSystem {
         PAGE_SIZE = Auxv.pageSize(auxv);
     }
 
-    // The process ID does not change, and every process in a listing is compared with it
-    private final Supplier<Integer> processId = Memoizer.memoize(LinuxOperatingSystemNF::queryProcessId);
+    // The process ID does not change, and every process in a listing is compared with it. A failed read is 0.
+    private final Supplier<Integer> processId = Memoizer.memoizeOnceValid(LinuxOperatingSystemNF::queryProcessId,
+            pid -> pid > 0, Memoizer.defaultExpiration());
 
     /**
      * Gets Jiffies per second.

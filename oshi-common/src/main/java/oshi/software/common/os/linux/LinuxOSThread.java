@@ -64,9 +64,10 @@ public class LinuxOSThread extends AbstractOSThread {
             this.state = State.INVALID;
             return false;
         }
-        // Both files carry the thread's name and state, so its comm file need not be read as well
+        // Both files carry the thread's name and state, so its comm file need not be read as well. The name is taken
+        // from stat, which holds it as comm does; status escapes a backslash or newline in it.
         LinuxOSProcess.getMissingDetails(status, stat);
-        this.name = status.getOrDefault("Name", "");
+        this.name = parseStatName(stat, status.getOrDefault("Name", ""));
         long now = System.currentTimeMillis();
         long[] statArray = ParseUtil.parseStringToLongArray(stat, PROC_TASK_STAT_ORDERS,
                 ProcessStat.PROC_PID_STAT_LENGTH, ' ');
@@ -94,6 +95,20 @@ public class LinuxOSThread extends AbstractOSThread {
         this.upTime = now - startTime;
         this.priority = (int) statArray[ThreadPidStat.PRIORITY.ordinal()];
         return true;
+    }
+
+    /**
+     * Gets the name in a {@code stat} line, which is everything between the first opening and the last closing
+     * parenthesis: a name may itself hold parentheses and spaces.
+     *
+     * @param stat     the contents of a {@code stat} file
+     * @param fallback the name to use if the line holds none
+     * @return the name
+     */
+    static String parseStatName(String stat, String fallback) {
+        int nameStart = stat.indexOf('(');
+        int nameEnd = stat.lastIndexOf(')');
+        return nameStart >= 0 && nameStart < nameEnd ? stat.substring(nameStart + 1, nameEnd) : fallback;
     }
 
     /**
