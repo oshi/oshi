@@ -135,7 +135,8 @@ class AbstractNetworkParamsTest {
         String hostName = "";
         long deadline = System.nanoTime() + 10_000_000_000L;
         while (!"fixture-host".equals(hostName) && System.nanoTime() - deadline < 0) {
-            Thread.sleep(Memoizer.defaultExpiration() / 1_000_000L + 50L);
+            // A negative period is a supported setting meaning never refresh; it contributes no wait
+            Thread.sleep(Math.max(Memoizer.defaultExpiration(), 0L) / 1_000_000L + 50L);
             hostName = params.getHostName();
         }
         assertThat(hostName, is("fixture-host"));

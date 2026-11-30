@@ -305,9 +305,9 @@ public final class GlobalConfig {
     public static final String OSHI_OS_UNIX_WHOCOMMAND = "oshi.os.unix.whocommand";
     /**
      * The longest time in milliseconds that {@code NetworkParams.getHostName()} and {@code getDomainName()} wait for
-     * the name service, on platforms that find the host name by resolving the local host. A resolver that does not
-     * answer would otherwise block the caller for as long as it takes to give up; past this time both report an empty
-     * string. Default is {@code 5000}.
+     * the name service, on platforms that find the host name by resolving the local host. A resolver that answers does
+     * so in a few milliseconds; one that does not would otherwise block the caller until it gives up, about 10 seconds
+     * with its default timeout and retry. Past this time both report an empty string. Default is {@code 500}.
      */
     public static final String OSHI_OS_HOSTNAME_LOOKUP_TIMEOUT = "oshi.os.hostname.lookup.timeout";
     /**

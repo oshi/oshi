@@ -13,7 +13,7 @@ class NetBsdOperatingSystemTest {
 
     @Test
     void testParseProcessIdLink() {
-        // procfs's curproc link names the reading process's directory, relative or absolute
+        // procfs's self link names the reading process's directory, relative or absolute
         assertThat(NetBsdOperatingSystem.parseProcessIdLink("4321"), is(4321));
         assertThat(NetBsdOperatingSystem.parseProcessIdLink("/proc/4321"), is(4321));
         assertThat(NetBsdOperatingSystem.parseProcessIdLink(null), is(0));

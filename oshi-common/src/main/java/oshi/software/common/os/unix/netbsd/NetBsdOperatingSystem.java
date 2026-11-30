@@ -41,7 +41,8 @@ import oshi.util.tuples.Pair;
 @ThreadSafe
 public class NetBsdOperatingSystem extends BsdOperatingSystem {
 
-    private static final String CURPROC = "/proc/curproc";
+    // NetBSD's procfs answers both self and curproc with the reading process's ID, with or without its Linux mode
+    private static final String PROC_SELF = "/proc/self";
 
     // The ID does not change; a failed read is 0 and is tried again
     private static final Supplier<Integer> PROCESS_ID = Memoizer.memoizeOnceValid(NetBsdOperatingSystem::queryProcessId,
@@ -126,7 +127,7 @@ public class NetBsdOperatingSystem extends BsdOperatingSystem {
     }
 
     private static int queryProcessId() {
-        int pid = parseProcessIdLink(FileUtil.readSymlinkTarget(new File(CURPROC)));
+        int pid = parseProcessIdLink(FileUtil.readSymlinkTarget(new File(PROC_SELF)));
         if (pid > 0) {
             return pid;
         }
@@ -136,7 +137,7 @@ public class NetBsdOperatingSystem extends BsdOperatingSystem {
     }
 
     /**
-     * Parses the target of procfs's {@code curproc} link, which names the directory of the process reading it.
+     * Parses the target of procfs's {@code self} link, which names the directory of the process reading it.
      *
      * @param target the link's target, or {@code null} if it could not be read
      * @return the process ID, or 0 if there is none

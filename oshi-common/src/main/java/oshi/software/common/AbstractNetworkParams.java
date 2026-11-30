@@ -91,7 +91,7 @@ public abstract class AbstractNetworkParams implements NetworkParams {
      * @return the timeout in milliseconds
      */
     protected long lookupTimeoutMillis() {
-        return GlobalConfig.get(GlobalConfig.OSHI_OS_HOSTNAME_LOOKUP_TIMEOUT, 5000);
+        return GlobalConfig.get(GlobalConfig.OSHI_OS_HOSTNAME_LOOKUP_TIMEOUT, 500);
     }
 
     /**
