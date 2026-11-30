@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 import oshi.hardware.CentralProcessor.LogicalProcessor;
 import oshi.hardware.CentralProcessor.ProcessorCache;
 import oshi.hardware.CentralProcessor.ProcessorIdentifier;
+import oshi.util.linux.SysPath;
 import oshi.util.tuples.Quartet;
 import oshi.util.tuples.Triplet;
 
@@ -173,6 +175,32 @@ class LinuxCentralProcessorTest {
         StubLinuxCentralProcessor cpu = new StubLinuxCentralProcessor(new double[0], 0);
         assertThrows(IllegalArgumentException.class, () -> cpu.getSystemLoadAverage(0));
         assertThrows(IllegalArgumentException.class, () -> cpu.getSystemLoadAverage(4));
+    }
+
+    // -------------------------------------------------------------------------
+    // frequency queries
+    // -------------------------------------------------------------------------
+
+    @Test
+    @EnabledOnOs(OS.LINUX) // constructing a LinuxCentralProcessor initializes Linux-only SysPath
+    void testFrequencyQueriesEnumerateCpusOnce() {
+        // A fixed path, so the count does not depend on what this host's sysfs holds: an enumeration that finds
+        // no CPUs is rightly tried again
+        AtomicInteger enumerations = new AtomicInteger();
+        LinuxCentralProcessor cpu = new StubLinuxCentralProcessor(new double[0], 0) {
+            @Override
+            protected @Nullable List<String> enumerateCpuSyspathsViaUdev() {
+                enumerations.incrementAndGet();
+                return Collections.singletonList(SysPath.CPU + "cpu0");
+            }
+        };
+        // Reading the topology in the constructor enumerated them once already
+        enumerations.set(0);
+        cpu.queryCurrentFreq();
+        cpu.queryMaxFreqFromUdev();
+        cpu.queryCurrentFreq();
+        assertThat("The CPUs' sysfs paths should be enumerated once for all frequency queries", enumerations.get(),
+                is(1));
     }
 
     // -------------------------------------------------------------------------

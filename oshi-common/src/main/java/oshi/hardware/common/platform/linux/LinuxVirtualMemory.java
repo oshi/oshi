@@ -26,9 +26,6 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
 
     private final LinuxGlobalMemory global;
 
-    private final Supplier<Triplet<Long, Long, Long>> usedTotalCommitLim = memoize(LinuxVirtualMemory::queryMemInfo,
-            defaultExpiration());
-
     private final Supplier<Pair<Long, Long>> inOut = memoize(LinuxVirtualMemory::queryVmStat, defaultExpiration());
 
     /**
@@ -42,17 +39,17 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
 
     @Override
     public long getSwapUsed() {
-        return usedTotalCommitLim.get().getA();
+        return global.swapUsedTotalCommitLimit().getA();
     }
 
     @Override
     public long getSwapTotal() {
-        return usedTotalCommitLim.get().getB();
+        return global.swapUsedTotalCommitLimit().getB();
     }
 
     @Override
     public long getVirtualMax() {
-        return usedTotalCommitLim.get().getC();
+        return global.swapUsedTotalCommitLimit().getC();
     }
 
     @Override
@@ -70,10 +67,6 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
         return inOut.get().getB();
     }
 
-    private static Triplet<Long, Long, Long> queryMemInfo() {
-        return parseMemInfo(FileUtil.readFile(ProcPath.MEMINFO));
-    }
-
     /**
      * Parses {@code /proc/meminfo} into a triplet of swap (used, total, commitLimit) bytes. Package-private for
      * testing.
@@ -87,6 +80,10 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
         long commitLimit = 0L;
 
         for (String checkLine : procMemInfo) {
+            // Three of some fifty lines are wanted, so the rest are not worth splitting
+            if (!checkLine.startsWith("Swap") && !checkLine.startsWith("CommitLimit:")) {
+                continue;
+            }
             String[] memorySplit = ParseUtil.whitespaces.split(checkLine, 2);
             if (memorySplit.length > 1) {
                 switch (memorySplit[0]) {
@@ -122,6 +119,10 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
         long swapPagesIn = 0L;
         long swapPagesOut = 0L;
         for (String checkLine : procVmStat) {
+            // Two of nearly two hundred lines are wanted, so the rest are not worth splitting
+            if (!checkLine.startsWith("pswp")) {
+                continue;
+            }
             String[] memorySplit = ParseUtil.whitespaces.split(checkLine, -1);
             if (memorySplit.length > 1) {
                 switch (memorySplit[0]) {

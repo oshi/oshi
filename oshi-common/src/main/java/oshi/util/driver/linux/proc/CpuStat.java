@@ -31,12 +31,12 @@ public final class CpuStat {
     }
 
     /**
-     * Parses the overall CPU ticks from the first line of {@code /proc/stat}. Package-private for testing.
+     * Parses the overall CPU ticks from the first line of {@code /proc/stat}.
      *
      * @param procStat the first line(s) of {@code /proc/stat}
      * @return array of CPU ticks
      */
-    static long[] parseSystemCpuLoadTicks(List<String> procStat) {
+    public static long[] parseSystemCpuLoadTicks(List<String> procStat) {
         long[] ticks = new long[TickType.values().length];
         // /proc/stat expected format
         // first line is overall user,nice,system,idle,iowait,irq, etc.
@@ -76,13 +76,13 @@ public final class CpuStat {
     }
 
     /**
-     * Parses the per-processor CPU ticks from {@code /proc/stat} lines. Package-private for testing.
+     * Parses the per-processor CPU ticks from {@code /proc/stat} lines.
      *
      * @param procStat              the lines of {@code /proc/stat}
      * @param logicalProcessorCount the number of logical processors
      * @return array of CPU ticks for each processor
      */
-    static long[][] parseProcessorCpuLoadTicks(List<String> procStat, int logicalProcessorCount) {
+    public static long[][] parseProcessorCpuLoadTicks(List<String> procStat, int logicalProcessorCount) {
         long[][] ticks = new long[logicalProcessorCount][TickType.values().length];
         // /proc/stat expected format
         // first line is overall user,nice,system,idle, etc.
@@ -127,13 +127,12 @@ public final class CpuStat {
     }
 
     /**
-     * Parses the number of context switches from the {@code ctxt} line of {@code /proc/stat}. Package-private for
-     * testing.
+     * Parses the number of context switches from the {@code ctxt} line of {@code /proc/stat}.
      *
      * @param procStat the lines of {@code /proc/stat}
      * @return the number of context switches, or 0 if unavailable
      */
-    static long parseContextSwitches(List<String> procStat) {
+    public static long parseContextSwitches(List<String> procStat) {
         for (String stat : procStat) {
             if (stat.startsWith("ctxt ")) {
                 String[] ctxtArr = ParseUtil.whitespaces.split(stat, -1);
@@ -156,12 +155,12 @@ public final class CpuStat {
     }
 
     /**
-     * Parses the number of interrupts from the {@code intr} line of {@code /proc/stat}. Package-private for testing.
+     * Parses the number of interrupts from the {@code intr} line of {@code /proc/stat}.
      *
      * @param procStat the lines of {@code /proc/stat}
      * @return the number of interrupts, or 0 if unavailable
      */
-    static long parseInterrupts(List<String> procStat) {
+    public static long parseInterrupts(List<String> procStat) {
         for (String stat : procStat) {
             if (stat.startsWith("intr ")) {
                 String[] intrArr = ParseUtil.whitespaces.split(stat, -1);
@@ -183,7 +182,7 @@ public final class CpuStat {
     }
 
     /**
-     * Parses the boot time from the {@code btime} line of {@code /proc/stat}. Package-private for testing.
+     * Parses the boot time from the {@code btime} line of {@code /proc/stat}.
      *
      * @param procStat the lines of {@code /proc/stat}
      * @return the boot time in seconds since the epoch, or 0 if unavailable

@@ -7,6 +7,7 @@ package oshi.software.common.os.linux.nativefree;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -18,6 +19,7 @@ import oshi.software.os.OSProcess;
 import oshi.software.os.OSProcess.State;
 import oshi.util.ExceptionUtil;
 import oshi.util.FileUtil;
+import oshi.util.Memoizer;
 import oshi.util.ParseUtil;
 import oshi.util.driver.linux.proc.Auxv;
 import oshi.util.linux.ProcPath;
@@ -37,6 +39,10 @@ public class LinuxOperatingSystemNF extends LinuxOperatingSystem {
         USER_HZ = Auxv.userHz(auxv);
         PAGE_SIZE = Auxv.pageSize(auxv);
     }
+
+    // The process ID does not change, and every process in a listing is compared with it. A failed read is 0.
+    private final Supplier<Integer> processId = Memoizer.memoizeOnceValid(LinuxOperatingSystemNF::queryProcessId,
+            pid -> pid > 0, Memoizer.defaultExpiration());
 
     /**
      * Gets Jiffies per second.
@@ -92,6 +98,10 @@ public class LinuxOperatingSystemNF extends LinuxOperatingSystem {
 
     @Override
     public int getProcessId() {
+        return processId.get();
+    }
+
+    private static int queryProcessId() {
         // First field of /proc/self/stat is the PID
         String stat = FileUtil.getStringFromFile(ProcPath.SELF_STAT);
         int space = stat.indexOf(' ');

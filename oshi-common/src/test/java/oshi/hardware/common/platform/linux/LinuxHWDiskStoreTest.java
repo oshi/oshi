@@ -5,6 +5,7 @@
 package oshi.hardware.common.platform.linux;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
 
 import java.io.IOException;
@@ -20,6 +21,10 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import oshi.hardware.HWPartition;
+import oshi.util.FileUtil;
+import oshi.util.ParseUtil;
+import oshi.util.linux.DevPath;
+import oshi.util.linux.ProcPath;
 
 @EnabledOnOs(OS.LINUX)
 class LinuxHWDiskStoreTest {
@@ -171,14 +176,65 @@ class LinuxHWDiskStoreTest {
         assertThat(store.getPartitions().isEmpty(), is(true));
     }
 
+    /**
+     * Writes a {@code stat} file with the given leading fields, padded with zeros to the field count of this kernel's
+     * {@code /proc/diskstats}, which is the count the parser expects, or to the 11 fields it assumes without one.
+     */
+    private void writeStat(String sysfsName, long... fields) throws IOException {
+        String diskstats = FileUtil.getStringFromFile(ProcPath.DISKSTATS);
+        int length = diskstats.isEmpty() ? 11 : ParseUtil.countStringToLongArray(diskstats, ' ');
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < Math.max(length, fields.length); i++) {
+            sb.append(' ').append(i < fields.length ? fields[i] : 0L);
+        }
+        Path dir = Files.createDirectories(tempDir.resolve(sysfsName));
+        Files.writeString(dir.resolve("stat"), sb.append('\n').toString());
+    }
+
+    @Test
+    void testUpdateAttributesReadsStat() throws IOException {
+        // reads, merged, sectors read, ms reading, writes, merged, sectors written, ms writing, in flight, ms active
+        writeStat("sda", 100, 1, 2000, 30, 50, 2, 4000, 60, 3, 700);
+        LinuxHWDiskStore disk = new TestLinuxHWDiskStore(DevPath.NODE_ROOT + "sda");
+        assertThat(disk.updateAttributes(tempDir.toString() + "/"), is(true));
+        assertThat(disk.getReads(), is(100L));
+        assertThat(disk.getReadBytes(), is(2000L * 512));
+        assertThat(disk.getWrites(), is(50L));
+        assertThat(disk.getWriteBytes(), is(4000L * 512));
+        assertThat(disk.getCurrentQueueLength(), is(3L));
+        assertThat(disk.getTransferTime(), is(700L));
+        assertThat(disk.getTimeStamp(), is(greaterThan(0L)));
+    }
+
+    @Test
+    void testUpdateAttributesEncodesSlashInName() throws IOException {
+        writeStat("cciss!c0d0", 7);
+        LinuxHWDiskStore disk = new TestLinuxHWDiskStore(DevPath.NODE_ROOT + "cciss/c0d0");
+        assertThat(disk.updateAttributes(tempDir.toString() + "/"), is(true));
+        assertThat(disk.getReads(), is(7L));
+    }
+
+    @Test
+    void testUpdateAttributesUsesSysPath() {
+        // A disk with no sysfs entry exercises the public method on any host, including one with no disks
+        LinuxHWDiskStore missing = new TestLinuxHWDiskStore(DevPath.NODE_ROOT + "oshi-no-such-disk");
+        assertThat(missing.updateAttributes(), is(false));
+    }
+
+    @Test
+    void testUpdateAttributesMissingDisk() {
+        LinuxHWDiskStore disk = new TestLinuxHWDiskStore(DevPath.NODE_ROOT + "nvme0n1");
+        assertThat(disk.updateAttributes(tempDir.toString() + "/"), is(false));
+        assertThat(disk.getTimeStamp(), is(0L));
+    }
+
     private static final class TestLinuxHWDiskStore extends LinuxHWDiskStore {
         private TestLinuxHWDiskStore() {
-            super("/dev/dm-0", "model", "serial", 4096L, "Virtual");
+            this("/dev/dm-0");
         }
 
-        @Override
-        public boolean updateAttributes() {
-            return false;
+        private TestLinuxHWDiskStore(String name) {
+            super(name, "model", "serial", 4096L, "Virtual");
         }
     }
 }
