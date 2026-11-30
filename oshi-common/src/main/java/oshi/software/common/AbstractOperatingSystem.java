@@ -10,9 +10,11 @@ import static oshi.util.Memoizer.installedAppsExpiration;
 import static oshi.util.Memoizer.memoize;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -214,6 +216,14 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
      */
     protected static Set<Integer> getChildrenOrDescendants(Map<Integer, Integer> parentPidMap, int parentPid,
             boolean allDescendants) {
+        // Index each parent's children once, rather than scanning every process for each member of the tree
+        Map<Integer, List<Integer>> childrenMap = new HashMap<>();
+        for (Entry<Integer, Integer> entry : parentPidMap.entrySet()) {
+            // A process that names itself as its parent, as the idle process does on some platforms, is no child
+            if (!entry.getKey().equals(entry.getValue())) {
+                childrenMap.computeIfAbsent(entry.getValue(), k -> new ArrayList<>()).add(entry.getKey());
+            }
+        }
         // Set to hold results
         Set<Integer> descendantPids = new HashSet<>();
         descendantPids.add(parentPid);
@@ -222,20 +232,13 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
         queue.add(parentPid);
         // Add children, repeating if recursive
         do {
-            for (int pid : getChildren(parentPidMap, queue.poll())) {
-                if (!descendantPids.contains(pid)) {
-                    descendantPids.add(pid);
+            for (int pid : childrenMap.getOrDefault(queue.poll(), Collections.emptyList())) {
+                if (descendantPids.add(pid)) {
                     queue.add(pid);
                 }
             }
         } while (allDescendants && !queue.isEmpty());
         return descendantPids;
-    }
-
-    private static Set<Integer> getChildren(Map<Integer, Integer> parentPidMap, int parentPid) {
-        return parentPidMap.entrySet().stream()
-                .filter(e -> e.getValue().equals(parentPid) && !e.getKey().equals(parentPid)).map(Entry::getKey)
-                .collect(Collectors.toSet());
     }
 
     @Override

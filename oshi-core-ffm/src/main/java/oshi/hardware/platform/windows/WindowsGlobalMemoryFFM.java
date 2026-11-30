@@ -24,7 +24,7 @@ import oshi.ffm.platform.windows.PsapiFFM;
 import oshi.ffm.platform.windows.VersionHelpersFFM;
 import oshi.hardware.VirtualMemory;
 import oshi.hardware.common.platform.windows.WindowsGlobalMemory;
-import oshi.util.tuples.Triplet;
+import oshi.util.tuples.Quintet;
 
 /**
  * Memory obtained by Performance Info using FFM.
@@ -37,24 +37,23 @@ final class WindowsGlobalMemoryFFM extends WindowsGlobalMemory {
     private static final boolean IS_WINDOWS10_OR_GREATER = VersionHelpersFFM.IsWindows10OrGreater();
 
     @Override
-    protected Triplet<Long, Long, Long> readPerfInfo() {
+    protected Quintet<Long, Long, Long, Long, Long> readPerfInfo() {
         return callInArenaOrDefault(arena -> {
             MemorySegment perfInfo = arena.allocate(PsapiFFM.PERFORMANCE_INFORMATION_LAYOUT);
             int size = (int) PsapiFFM.PERFORMANCE_INFORMATION_LAYOUT.byteSize();
             if (!PsapiFFM.GetPerformanceInfo(perfInfo, size)) {
                 LOG.error("Failed to get Performance Info. Error code: {}", Kernel32FFM.GetLastError().orElse(-1));
-                return new Triplet<>(0L, 0L, 4096L);
+                return new Quintet<>(4096L, 0L, 0L, 0L, 0L);
             }
-            long pageSize = perfInfo.get(ValueLayout.JAVA_LONG, PsapiFFM.PERFORMANCE_INFORMATION_LAYOUT
-                    .byteOffset(MemoryLayout.PathElement.groupElement("PageSize")));
-            long physAvail = perfInfo.get(ValueLayout.JAVA_LONG, PsapiFFM.PERFORMANCE_INFORMATION_LAYOUT
-                    .byteOffset(MemoryLayout.PathElement.groupElement("PhysicalAvailable")));
-            long physTotal = perfInfo.get(ValueLayout.JAVA_LONG, PsapiFFM.PERFORMANCE_INFORMATION_LAYOUT
-                    .byteOffset(MemoryLayout.PathElement.groupElement("PhysicalTotal")));
-            long memAvailable = pageSize * physAvail;
-            long memTotal = pageSize * physTotal;
-            return new Triplet<>(memAvailable, memTotal, pageSize);
-        }, LOG, ERROR, "Failed to get Performance Info", new Triplet<>(0L, 0L, 4096L));
+            return new Quintet<>(perfInfoField(perfInfo, "PageSize"), perfInfoField(perfInfo, "PhysicalAvailable"),
+                    perfInfoField(perfInfo, "PhysicalTotal"), perfInfoField(perfInfo, "CommitLimit"),
+                    perfInfoField(perfInfo, "CommitTotal"));
+        }, LOG, ERROR, "Failed to get Performance Info", new Quintet<>(4096L, 0L, 0L, 0L, 0L));
+    }
+
+    private static long perfInfoField(MemorySegment perfInfo, String name) {
+        return perfInfo.get(ValueLayout.JAVA_LONG,
+                PsapiFFM.PERFORMANCE_INFORMATION_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement(name)));
     }
 
     @Override

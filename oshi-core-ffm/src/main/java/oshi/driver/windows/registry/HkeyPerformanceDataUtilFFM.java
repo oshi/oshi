@@ -150,7 +150,9 @@ public final class HkeyPerformanceDataUtilFFM extends HkeyPerformanceDataUtil {
             }
             // Grow buffer as needed to fit the data
             while (ret == ERROR_MORE_DATA) {
-                maxPerfBufferSize += 8192;
+                // Each attempt collects the whole object again, so double the buffer rather than creep towards a size
+                // that may be hundreds of kilobytes away
+                maxPerfBufferSize *= 2;
                 lpcbData.set(JAVA_INT, 0, maxPerfBufferSize);
                 pPerfData = arena.allocate(maxPerfBufferSize);
                 ret = RegQueryValueEx(MemorySegment.ofAddress(WinRegFFM.HKEY_PERFORMANCE_DATA), lpValueName,

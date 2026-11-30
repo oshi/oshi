@@ -19,7 +19,7 @@ import oshi.driver.common.windows.wmi.WmiUtil;
 import oshi.hardware.PhysicalMemory;
 import oshi.hardware.VirtualMemory;
 import oshi.hardware.common.AbstractGlobalMemory;
-import oshi.util.tuples.Triplet;
+import oshi.util.tuples.Quintet;
 
 /**
  * Common Windows global memory logic shared between JNA and FFM implementations. Subclasses supply the native queries
@@ -33,23 +33,27 @@ public abstract class WindowsGlobalMemory extends AbstractGlobalMemory {
     protected WindowsGlobalMemory() {
     }
 
-    private final Supplier<Triplet<Long, Long, Long>> availTotalSize = memoize(this::readPerfInfo, defaultExpiration());
+    // One GetPerformanceInfo call serves this class and its virtual memory, which a caller usually polls together
+    private final Supplier<Quintet<Long, Long, Long, Long, Long>> perfInfo = memoize(this::readPerfInfo,
+            defaultExpiration());
 
     private final Supplier<VirtualMemory> vm = memoize(this::createVirtualMemory);
 
     @Override
     public long getAvailable() {
-        return availTotalSize.get().getA();
+        Quintet<Long, Long, Long, Long, Long> info = perfInfo.get();
+        return info.getA() * info.getB();
     }
 
     @Override
     public long getTotal() {
-        return availTotalSize.get().getB();
+        Quintet<Long, Long, Long, Long, Long> info = perfInfo.get();
+        return info.getA() * info.getC();
     }
 
     @Override
     public long getPageSize() {
-        return availTotalSize.get().getC();
+        return perfInfo.get().getA();
     }
 
     @Override
@@ -93,11 +97,21 @@ public abstract class WindowsGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Queries performance info for the available, total, and page-size values.
+     * Gets the memory fields this class last read with {@code GetPerformanceInfo}, for its virtual memory to share.
      *
-     * @return a triplet of (available bytes, total bytes, page size)
+     * @return the fields, as {@link #readPerfInfo()} returns them
      */
-    protected abstract Triplet<Long, Long, Long> readPerfInfo();
+    Quintet<Long, Long, Long, Long, Long> perfInfo() {
+        return perfInfo.get();
+    }
+
+    /**
+     * Reads the memory fields of {@code PERFORMANCE_INFORMATION} with one {@code GetPerformanceInfo} call.
+     *
+     * @return the page size in bytes, followed by the physical memory available, the physical memory total, the commit
+     *         limit and the commit total, each in pages. If the call fails, a page size of 4096 and zeros.
+     */
+    protected abstract Quintet<Long, Long, Long, Long, Long> readPerfInfo();
 
     /**
      * Creates the backend-specific virtual memory instance.
