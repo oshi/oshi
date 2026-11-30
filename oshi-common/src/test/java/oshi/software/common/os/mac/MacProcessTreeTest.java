@@ -42,6 +42,9 @@ class MacProcessTreeTest {
      */
     private static final class FixtureOperatingSystem extends MacOperatingSystem {
         private final Map<Integer, Integer> parents = new TreeMap<>();
+        // The parent that started a process, which the kernel's child listing matches, where it differs from the
+        // current parent, as for a process a debugger traces
+        private final Map<Integer, Integer> originalParents = new TreeMap<>();
         private final AtomicInteger allListings = new AtomicInteger();
         private final AtomicInteger childListings = new AtomicInteger();
         private final AtomicInteger nameLookups = new AtomicInteger();
@@ -59,8 +62,9 @@ class MacProcessTreeTest {
             }
             assertThat(type, is(PROC_PPID_ONLY));
             childListings.incrementAndGet();
-            return parents.entrySet().stream().filter(e -> e.getValue() == typeinfo).mapToInt(Map.Entry::getKey)
-                    .toArray();
+            return parents.entrySet().stream()
+                    .filter(e -> originalParents.getOrDefault(e.getKey(), e.getValue()) == typeinfo)
+                    .mapToInt(Map.Entry::getKey).toArray();
         }
 
         @Override
@@ -128,6 +132,11 @@ class MacProcessTreeTest {
     private static final class FixtureProcess extends MacOSProcess {
         private final FixtureOperatingSystem fixture;
 
+        private void setIds(String uid, String gid) {
+            this.userID = uid;
+            this.groupID = gid;
+        }
+
         private FixtureProcess(int pid, int parent, FixtureOperatingSystem os) {
             super(pid, 26, 0, os);
             this.fixture = os;
@@ -167,7 +176,7 @@ class MacProcessTreeTest {
         @Override
         protected String queryUserName(int uid) {
             fixture.nameLookups.incrementAndGet();
-            return uid == 501 ? "fixture" : "";
+            return uid == 501 ? "fixture" : uid == 0 ? "root" : "";
         }
 
         @Override
@@ -233,6 +242,27 @@ class MacProcessTreeTest {
         assertThat(descendants.get(198), is(200));
         assertThat("A large tree should fall back to one listing of every process", os.allListings.get(), is(1));
         assertThat(os.childListings.get(), is(64));
+    }
+
+    @Test
+    void testTracedProcessIsNotListedUnderTheParentThatStartedIt() {
+        // Process 7 was started by 1 and is now traced by 6, which its parent ID names
+        FixtureOperatingSystem os = smallSystem().process(7, 6);
+        os.originalParents.put(7, 1);
+        assertThat(pids(os.getChildProcesses(1, null, null, 0)), contains(2, 3));
+        assertThat(pids(os.getDescendantProcesses(1, null, null, 0)), contains(2, 3, 4, 5));
+    }
+
+    @Test
+    void testNamesFollowAChangeOfId() {
+        FixtureOperatingSystem os = smallSystem();
+        OSProcess process = os.getProcess(2);
+        assertNotNull(process);
+        assertThat(process.getUser(), is("fixture"));
+        // A refresh finds the process running as another user, as after setuid
+        ((FixtureProcess) process).setIds("0", "0");
+        assertThat(process.getUser(), is("root"));
+        assertThat(process.getGroup(), is("0"));
     }
 
     @Test

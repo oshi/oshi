@@ -121,8 +121,10 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
      */
     @Override
     protected List<OSProcess> queryChildProcesses(int parentPid) {
-        return queryProcesses(
-                IntStream.concat(IntStream.of(parentPid), Arrays.stream(queryPids(PROC_PPID_ONLY, parentPid))));
+        return inTree(
+                queryProcesses(
+                        IntStream.concat(IntStream.of(parentPid), Arrays.stream(queryPids(PROC_PPID_ONLY, parentPid)))),
+                parentPid, false);
     }
 
     /**
@@ -147,7 +149,22 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
                 }
             }
         }
-        return queryProcesses(treePids.stream().mapToInt(Integer::intValue));
+        return inTree(queryProcesses(treePids.stream().mapToInt(Integer::intValue)), parentPid, true);
+    }
+
+    /**
+     * Keeps the processes whose current parent IDs place them in the tree. The kernel's listing of a process's children
+     * matches the parent that started each one, which for a traced process differs from the debugger its parent ID now
+     * names, so the listing is a set of candidates rather than the answer.
+     *
+     * @param candidates     the processes listed, and the parent
+     * @param parentPid      the parent process ID
+     * @param allDescendants whether to keep all descendants rather than only children
+     * @return the candidates that are in the tree, including the parent
+     */
+    private static List<OSProcess> inTree(List<OSProcess> candidates, int parentPid, boolean allDescendants) {
+        Set<Integer> treePids = getChildrenOrDescendants(candidates, parentPid, allDescendants);
+        return candidates.stream().filter(p -> treePids.contains(p.getProcessID())).collect(Collectors.toList());
     }
 
     private List<OSProcess> queryProcesses(IntStream pids) {

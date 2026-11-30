@@ -97,6 +97,8 @@ public class MacOSProcessFFM extends MacOSProcess {
     private static final Logger LOG = LoggerFactory.getLogger(MacOSProcessFFM.class);
 
     private static final int ARGMAX = sysctl("kern.argmax", 0);
+    // Room beyond the size a probe reports, so a read that fills the buffer is known to be possibly truncated
+    private static final long ARGS_SLACK = 4096L;
     private static final long TICKS_PER_MS;
     static {
         // default to 1 tick per nanosecond
@@ -145,13 +147,16 @@ public class MacOSProcessFFM extends MacOSProcess {
             // and a few kilobytes are typical
             if (0 == MacSystemFunctions.sysctl(callState, mibSeg, mib.length, MemorySegment.NULL, sizeSeg,
                     MemorySegment.NULL, 0L) && sizeSeg.get(JAVA_LONG, 0) > 0) {
-                // If the arguments outgrew that between the two calls, the limit always holds them
+                // The kernel truncates rather than fails when the buffer is short, so leave room beyond the probe and
+            // treat a buffer it filled as possibly truncated: arguments that grew between the calls are read again at the
+            // limit, which always holds them
                 long needed = sizeSeg.get(JAVA_LONG, 0);
-                for (long capacity : new long[] { needed, Math.max(needed, ARGMAX) }) {
+                for (long capacity : new long[] { Math.min(needed + ARGS_SLACK, ARGMAX),
+                        Math.max(needed, ARGMAX) }) {
                     MemorySegment procargs = arena.allocate(capacity);
                     sizeSeg.set(JAVA_LONG, 0, capacity);
                     if (0 == MacSystemFunctions.sysctl(callState, mibSeg, mib.length, procargs, sizeSeg,
-                            MemorySegment.NULL, 0L)) {
+                            MemorySegment.NULL, 0L) && (sizeSeg.get(JAVA_LONG, 0) < capacity || capacity >= ARGMAX)) {
                         int len = (int) sizeSeg.get(JAVA_LONG, 0);
                         return parseProcArgs(procargs.asSlice(0, len).toArray(JAVA_BYTE), len);
                     }
