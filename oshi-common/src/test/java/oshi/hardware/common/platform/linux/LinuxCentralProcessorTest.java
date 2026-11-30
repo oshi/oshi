@@ -33,6 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 import oshi.hardware.CentralProcessor.LogicalProcessor;
 import oshi.hardware.CentralProcessor.ProcessorCache;
 import oshi.hardware.CentralProcessor.ProcessorIdentifier;
+import oshi.util.linux.SysPath;
 import oshi.util.tuples.Quartet;
 import oshi.util.tuples.Triplet;
 
@@ -183,13 +184,23 @@ class LinuxCentralProcessorTest {
     @Test
     @EnabledOnOs(OS.LINUX) // constructing a LinuxCentralProcessor initializes Linux-only SysPath
     void testFrequencyQueriesEnumerateCpusOnce() {
-        StubLinuxCentralProcessor cpu = new StubLinuxCentralProcessor(new double[0], 0);
-        int afterTopology = StubLinuxCentralProcessor.cpuEnumerations.get();
+        // A fixed path, so the count does not depend on what this host's sysfs holds: an enumeration that finds
+        // no CPUs is rightly tried again
+        AtomicInteger enumerations = new AtomicInteger();
+        LinuxCentralProcessor cpu = new StubLinuxCentralProcessor(new double[0], 0) {
+            @Override
+            protected @Nullable List<String> enumerateCpuSyspathsViaUdev() {
+                enumerations.incrementAndGet();
+                return Collections.singletonList(SysPath.CPU + "cpu0");
+            }
+        };
+        // Reading the topology in the constructor enumerated them once already
+        enumerations.set(0);
         cpu.queryCurrentFreq();
         cpu.queryMaxFreqFromUdev();
         cpu.queryCurrentFreq();
-        assertThat("The CPUs' sysfs paths should be enumerated once for all frequency queries",
-                StubLinuxCentralProcessor.cpuEnumerations.get(), is(afterTopology + 1));
+        assertThat("The CPUs' sysfs paths should be enumerated once for all frequency queries", enumerations.get(),
+                is(1));
     }
 
     // -------------------------------------------------------------------------
@@ -958,9 +969,6 @@ class LinuxCentralProcessorTest {
      */
     static class StubLinuxCentralProcessor extends LinuxCentralProcessor {
 
-        // Counted from the superclass constructor on, which runs before an instance initializer would
-        private static final AtomicInteger cpuEnumerations = new AtomicInteger();
-
         private final double[] loadavgValues;
         private final int loadavgRetval;
 
@@ -972,7 +980,6 @@ class LinuxCentralProcessorTest {
 
         @Override
         protected @Nullable List<String> enumerateCpuSyspathsViaUdev() {
-            cpuEnumerations.incrementAndGet();
             return null;
         }
 
