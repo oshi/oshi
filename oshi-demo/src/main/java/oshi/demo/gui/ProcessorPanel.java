@@ -7,9 +7,6 @@ package oshi.demo.gui;
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.Date;
 
 import javax.swing.JPanel;
 import javax.swing.Timer;
@@ -59,16 +56,17 @@ public class ProcessorPanel extends OshiJPanel { // NOSONAR java:S110
         GridBagConstraints procConstraints = (GridBagConstraints) sysConstraints.clone();
         procConstraints.gridx = 1;
 
-        Date date = Date.from(LocalDateTime.now(ZoneId.systemDefault()).atZone(ZoneId.systemDefault()).toInstant());
+        // A new Second is the current second; both charts share it so their samples line up
+        Second timeBase = new Second();
         DynamicTimeSeriesCollection sysData = new DynamicTimeSeriesCollection(1, 60, new Second());
-        sysData.setTimeBase(new Second(date));
+        sysData.setTimeBase(timeBase);
         sysData.addSeries(floatArrayPercent(cpuData(processor)), 0, "All cpus");
         JFreeChart systemCpu = ChartFactory.createTimeSeriesChart("System CPU Usage", "Time", "% CPU", sysData, true,
                 true, false);
 
         double[] procUsage = procData(processor);
         DynamicTimeSeriesCollection procData = new DynamicTimeSeriesCollection(procUsage.length, 60, new Second());
-        procData.setTimeBase(new Second(date));
+        procData.setTimeBase(timeBase);
         for (int i = 0; i < procUsage.length; i++) {
             procData.addSeries(floatArrayPercent(procUsage[i]), i, "cpu" + i);
         }

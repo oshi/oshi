@@ -230,6 +230,11 @@ the data.
   `parseHyphenatedIntList`, `parseDHMSOrDefault`, and so on. They fail soft on the malformed input
   that real system output regularly produces.
 - `org.slf4j.event.**` is banned; use `oshi.util.LogLevel`. OSHI supports hosts pinning slf4j 1.7.
+- `java.lang.management.RuntimeMXBean` is banned, in tests too. Its `getName()` builds
+  `pid@hostname` by resolving the local host name, which stalls on a host whose name service does
+  not answer. Get the process ID from the native backend or procfs in main code, and from
+  `oshi.util.TestProcessUtil` in tests.
+- `java.util.Date` is banned; use `java.time`.
 - `oshi-common` may not reference `com.sun.jna.**`, `java.lang.foreign.**`, or any
   `System.load`/`loadLibrary`. It must stay pure JDK.
 - `oshi-core-ffm` may not reference `com.sun.jna.**`.
