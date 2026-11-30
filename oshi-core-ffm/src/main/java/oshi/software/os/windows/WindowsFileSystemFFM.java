@@ -8,10 +8,13 @@ import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.JAVA_CHAR;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static oshi.ffm.ForeignFunctions.callInArenaLongOrDefault;
 import static oshi.ffm.platform.windows.WindowsForeignFunctions.readWideString;
 import static oshi.ffm.platform.windows.WindowsForeignFunctions.toWideString;
+import static oshi.util.LogLevel.ERROR;
 
 import java.lang.foreign.Arena;
+import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,15 +24,16 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
-import oshi.driver.common.windows.perfmon.ProcessInformation.HandleCountProperty;
 import oshi.driver.common.windows.wmi.Win32LogicalDisk.LogicalDiskProperty;
 import oshi.driver.common.windows.wmi.WmiUtil;
-import oshi.driver.windows.perfmon.ProcessInformationFFM;
 import oshi.driver.windows.wmi.Win32LogicalDiskFFM;
 import oshi.ffm.NativeHandle;
 import oshi.ffm.platform.windows.Kernel32FFM;
+import oshi.ffm.platform.windows.PsapiFFM;
 import oshi.ffm.platform.windows.WinErrorFFM;
 import oshi.software.common.os.windows.WindowsFileSystem;
 import oshi.software.os.OSFileStore;
@@ -37,6 +41,8 @@ import oshi.util.ParseUtil;
 
 @ThreadSafe
 public class WindowsFileSystemFFM extends WindowsFileSystem {
+
+    private static final Logger LOG = LoggerFactory.getLogger(WindowsFileSystemFFM.class);
 
     private static final int BUFSIZE = 255;
 
@@ -264,7 +270,16 @@ public class WindowsFileSystemFFM extends WindowsFileSystem {
     }
 
     @Override
-    protected Map<HandleCountProperty, Long> queryHandles() {
-        return ProcessInformationFFM.queryHandles();
+    protected long queryHandleCount() {
+        return callInArenaLongOrDefault(arena -> {
+            MemorySegment perfInfo = arena.allocate(PsapiFFM.PERFORMANCE_INFORMATION_LAYOUT);
+            int size = (int) PsapiFFM.PERFORMANCE_INFORMATION_LAYOUT.byteSize();
+            if (!PsapiFFM.GetPerformanceInfo(perfInfo, size)) {
+                LOG.error("Failed to get Performance Info. Error code: {}", Kernel32FFM.GetLastError().orElse(-1));
+                return 0L;
+            }
+            return Integer.toUnsignedLong(perfInfo.get(JAVA_INT, PsapiFFM.PERFORMANCE_INFORMATION_LAYOUT
+                    .byteOffset(MemoryLayout.PathElement.groupElement("HandleCount"))));
+        }, LOG, ERROR, "Failed to get Performance Info", 0L);
     }
 }

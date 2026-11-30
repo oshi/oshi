@@ -11,21 +11,23 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.sun.jna.Native;
 import com.sun.jna.platform.win32.Kernel32;
+import com.sun.jna.platform.win32.Psapi;
 import com.sun.jna.platform.win32.WinBase;
 import com.sun.jna.platform.win32.WinError;
 import com.sun.jna.platform.win32.WinNT;
 
 import oshi.annotation.concurrent.ThreadSafe;
-import oshi.driver.common.windows.perfmon.ProcessInformation.HandleCountProperty;
 import oshi.driver.common.windows.wmi.Win32LogicalDisk.LogicalDiskProperty;
 import oshi.driver.common.windows.wmi.WmiResult;
 import oshi.driver.common.windows.wmi.WmiUtil;
-import oshi.driver.windows.perfmon.ProcessInformationJNA;
 import oshi.driver.windows.wmi.Win32LogicalDiskJNA;
 import oshi.jna.ByRef.CloseableIntByReference;
+import oshi.jna.Struct.CloseablePerformanceInformation;
 import oshi.software.common.os.windows.WindowsFileSystem;
 import oshi.software.os.OSFileStore;
 import oshi.util.ParseUtil;
@@ -37,6 +39,8 @@ import oshi.util.ParseUtil;
  */
 @ThreadSafe
 public class WindowsFileSystemJNA extends WindowsFileSystem {
+
+    private static final Logger LOG = LoggerFactory.getLogger(WindowsFileSystemJNA.class);
 
     private static final int BUFSIZE = 255;
 
@@ -236,7 +240,13 @@ public class WindowsFileSystemJNA extends WindowsFileSystem {
     }
 
     @Override
-    protected Map<HandleCountProperty, Long> queryHandles() {
-        return ProcessInformationJNA.queryHandles();
+    protected long queryHandleCount() {
+        try (CloseablePerformanceInformation perfInfo = new CloseablePerformanceInformation()) {
+            if (!Psapi.INSTANCE.GetPerformanceInfo(perfInfo, perfInfo.size())) {
+                LOG.error("Failed to get Performance Info. Error code: {}", Kernel32.INSTANCE.GetLastError());
+                return 0L;
+            }
+            return Integer.toUnsignedLong(perfInfo.HandleCount.intValue());
+        }
     }
 }
