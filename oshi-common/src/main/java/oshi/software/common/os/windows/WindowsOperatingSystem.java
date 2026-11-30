@@ -11,6 +11,7 @@ import static oshi.util.Memoizer.memoize;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,7 @@ import oshi.driver.common.windows.wmi.WmiResult;
 import oshi.driver.common.windows.wmi.WmiUtil;
 import oshi.software.common.AbstractOperatingSystem;
 import oshi.software.os.OSProcess;
+import oshi.software.os.OSThread;
 import oshi.util.Constants;
 import oshi.util.GlobalConfig;
 import oshi.util.tuples.Pair;
@@ -57,7 +59,7 @@ public abstract class WindowsOperatingSystem extends AbstractOperatingSystem {
     private final Supplier<@Nullable Map<Integer, ProcessPerfCounterBlock>> processMapFromPerfCounters = memoize(
             () -> buildProcessMapFromPerfCounters(null), defaultExpiration());
     /*
-     * Cache full thread stats queries. Only used if USE_PROCSTATE_SUSPENDED is set true.
+     * Cache full thread stats queries.
      */
     private final Supplier<@Nullable Map<Integer, ThreadPerfCounterBlock>> threadMapFromRegistry = memoize(
             () -> buildThreadMapFromRegistry(null), defaultExpiration());
@@ -109,11 +111,18 @@ public abstract class WindowsOperatingSystem extends AbstractOperatingSystem {
     protected abstract Map<Integer, WtsInfo> queryProcessWtsMap(@Nullable Collection<Integer> pids);
 
     /**
-     * Maps every process ID to the ID of its parent.
+     * Maps every process ID to the ID of its parent, from the cached performance data. The child and descendant queries
+     * keep only processes in that data, so a second enumeration for the parent IDs would add nothing.
      *
      * @return A map of process ID to parent process ID
      */
-    protected abstract Map<Integer, Integer> queryParentPidMap();
+    protected Map<Integer, Integer> queryParentPidMap() {
+        Map<Integer, Integer> parentPidMap = new HashMap<>();
+        for (Map.Entry<Integer, ProcessPerfCounterBlock> entry : getCachedProcessMap().entrySet()) {
+            parentPidMap.put(entry.getKey(), entry.getValue().getParentProcessID());
+        }
+        return parentPidMap;
+    }
 
     /**
      * Creates a backend-specific process object from data already fetched for the whole process list.
@@ -142,6 +151,14 @@ public abstract class WindowsOperatingSystem extends AbstractOperatingSystem {
     public @Nullable OSProcess getProcess(int pid) {
         List<OSProcess> procList = processMapToList(Collections.singletonList(pid));
         return procList.isEmpty() ? null : procList.get(0);
+    }
+
+    @Override
+    public OSThread getCurrentThread() {
+        final int tid = getThreadId();
+        OSProcess proc = getCurrentProcess();
+        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
+                .orElseGet(() -> new WindowsOSThread(this, proc.getProcessID(), tid, null, null));
     }
 
     @Override
@@ -174,17 +191,25 @@ public abstract class WindowsOperatingSystem extends AbstractOperatingSystem {
         return processMap == null ? Collections.emptyMap() : processMap;
     }
 
+    /**
+     * Fetches the cached performance data for every thread on the system, from the registry if it is available and from
+     * performance counters otherwise. A caller asking about each process or thread in turn shares one read.
+     *
+     * @return A map of thread ID to performance counter block, empty if neither source returned data
+     */
+    Map<Integer, ThreadPerfCounterBlock> getCachedThreadMap() {
+        // Get data from the registry if possible
+        Map<Integer, ThreadPerfCounterBlock> threadMap = threadMapFromRegistry.get();
+        // otherwise performance counters with WMI backup
+        if (threadMap == null || threadMap.isEmpty()) {
+            threadMap = threadMapFromPerfCounters.get();
+        }
+        return threadMap == null ? Collections.emptyMap() : threadMap;
+    }
+
     private List<OSProcess> processMapToList(@Nullable Collection<Integer> pids) {
         Map<Integer, ProcessPerfCounterBlock> processMap = resolveProcessMap(pids);
-        Map<Integer, ThreadPerfCounterBlock> threadMap = null;
-        if (USE_PROCSTATE_SUSPENDED) {
-            // Get data from the registry if possible
-            threadMap = threadMapFromRegistry.get();
-            // otherwise performance counters with WMI backup
-            if (threadMap == null || threadMap.isEmpty()) {
-                threadMap = (pids == null) ? threadMapFromPerfCounters.get() : buildThreadMapFromPerfCounters(pids);
-            }
-        }
+        Map<Integer, ThreadPerfCounterBlock> threadMap = USE_PROCSTATE_SUSPENDED ? getCachedThreadMap() : null;
 
         Map<Integer, WtsInfo> processWtsMap = queryProcessWtsMap(pids);
 

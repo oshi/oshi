@@ -1012,7 +1012,10 @@ class NativeComparisonTest {
         assertThat(ffmThread).isNotNull();
         assertThat(ffmThread.getThreadId()).isEqualTo(jnaThread.getThreadId());
         assertThat(ffmThread.getOwningProcessId()).isEqualTo(jnaThread.getOwningProcessId());
-        assertThat(ffmThread.getName()).isEqualTo(jnaThread.getName());
+        // A Windows thread's name ends with its index among its process's threads at the moment of the read, which
+        // shifts when a thread starts or exits between the two reads
+        assertThat(ffmThread.getName().replaceFirst("/\\d+$", ""))
+                .isEqualTo(jnaThread.getName().replaceFirst("/\\d+$", ""));
     }
 
     // ---- OS: Desktop Windows ----
