@@ -5,6 +5,7 @@
 package oshi.hardware.platform.mac;
 
 import java.net.NetworkInterface;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -26,13 +27,18 @@ import oshi.jna.platform.mac.SystemConfiguration.SCNetworkInterfaceRef;
 @ThreadSafe
 public final class MacNetworkIfJNA extends MacNetworkIF {
 
-    public MacNetworkIfJNA(NetworkInterface netint, Map<Integer, IFdata> data) throws InstantiationException {
-        super(netint, queryIfDisplayName(netint));
+    public MacNetworkIfJNA(NetworkInterface netint, Map<Integer, IFdata> data, Map<String, String> displayNames)
+            throws InstantiationException {
+        super(netint, displayNames.getOrDefault(netint.getName(), netint.getName()));
         updateNetworkStats(data);
     }
 
-    private static String queryIfDisplayName(NetworkInterface netint) {
-        String name = netint.getName();
+    /**
+     * Maps the BSD name of each interface System Configuration knows to its localized display name. One listing serves
+     * every interface.
+     */
+    private static Map<String, String> queryIfDisplayNames() {
+        Map<String, String> displayNames = new HashMap<>();
         CFArrayRef ifArray = SystemConfiguration.INSTANCE.SCNetworkInterfaceCopyAll();
         if (ifArray != null) {
             try {
@@ -41,19 +47,18 @@ public final class MacNetworkIfJNA extends MacNetworkIF {
                     Pointer pNetIf = ifArray.getValueAtIndex(i);
                     SCNetworkInterfaceRef scNetIf = new SCNetworkInterfaceRef(pNetIf);
                     CFStringRef cfName = SystemConfiguration.INSTANCE.SCNetworkInterfaceGetBSDName(scNetIf);
-                    if (cfName != null && name.equals(cfName.stringValue())) {
-                        CFStringRef cfDisplayName = SystemConfiguration.INSTANCE
-                                .SCNetworkInterfaceGetLocalizedDisplayName(scNetIf);
-                        if (cfDisplayName != null) {
-                            return cfDisplayName.stringValue();
-                        }
+                    CFStringRef cfDisplayName = SystemConfiguration.INSTANCE
+                            .SCNetworkInterfaceGetLocalizedDisplayName(scNetIf);
+                    if (cfName != null && cfDisplayName != null) {
+                        // The first entry for a name wins, as when each interface searched the list for itself
+                        displayNames.putIfAbsent(cfName.stringValue(), cfDisplayName.stringValue());
                     }
                 }
             } finally {
                 ifArray.release();
             }
         }
-        return name;
+        return displayNames;
     }
 
     /**
@@ -64,7 +69,8 @@ public final class MacNetworkIfJNA extends MacNetworkIF {
      */
     public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
         Map<Integer, IFdata> data = NetStat.queryIFdata(-1);
-        return getNetworks(includeLocalInterfaces, ni -> new MacNetworkIfJNA(ni, data));
+        Map<String, String> displayNames = queryIfDisplayNames();
+        return getNetworks(includeLocalInterfaces, ni -> new MacNetworkIfJNA(ni, data, displayNames));
     }
 
     @Override

@@ -19,8 +19,12 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+
+import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.mac.ThreadInfo;
@@ -65,10 +69,13 @@ public abstract class MacOSProcess extends AbstractOSProcess {
     private final Supplier<Pair<List<String>, Map<String, String>>> argsEnviron = memoize(
             this::queryArgsAndEnvironment);
 
-    protected volatile String currentWorkingDirectory = "";
-    protected volatile String user = "";
+    // The names are looked up when asked for: a process listing reads thousands of IDs, most from a handful of
+    // users and groups, and few callers read every process's names
+    // Each name is kept with the ID it was looked up for, so a refresh that finds a different ID looks it up again
+    private final AtomicReference<@Nullable Pair<String, String>> user = new AtomicReference<>();
+    private final AtomicReference<@Nullable Pair<String, String>> group = new AtomicReference<>();
+
     protected volatile String userID = "";
-    protected volatile String group = "";
     protected volatile String groupID = "";
     protected volatile long residentSetSize;
     protected volatile long memoryFootprint;
@@ -118,12 +125,12 @@ public abstract class MacOSProcess extends AbstractOSProcess {
 
     @Override
     public String getCurrentWorkingDirectory() {
-        return this.currentWorkingDirectory;
+        return queryCurrentWorkingDirectory();
     }
 
     @Override
     public String getUser() {
-        return this.user;
+        return nameForId(this.user, this.userID, this::queryUserName);
     }
 
     @Override
@@ -133,7 +140,27 @@ public abstract class MacOSProcess extends AbstractOSProcess {
 
     @Override
     public String getGroup() {
-        return this.group;
+        return nameForId(this.group, this.groupID, this::queryGroupName);
+    }
+
+    /**
+     * Gets the name for an ID, looking it up unless the name cached was looked up for the same ID.
+     *
+     * @param cache  the ID and name last looked up
+     * @param id     the current ID
+     * @param lookup looks up the name for a numeric ID, returning an empty string if there is none
+     * @return the name, or the ID if it has none
+     */
+    private static String nameForId(AtomicReference<@Nullable Pair<String, String>> cache, String id,
+            IntFunction<String> lookup) {
+        Pair<String, String> cached = cache.get();
+        if (cached != null && cached.getA().equals(id)) {
+            return cached.getB();
+        }
+        String name = lookup.apply(ParseUtil.parseIntOrDefault(id, -1));
+        String result = name.isEmpty() ? id : name;
+        cache.set(new Pair<>(id, result));
+        return result;
     }
 
     @Override
@@ -328,4 +355,27 @@ public abstract class MacOSProcess extends AbstractOSProcess {
      * @return the logical processor count
      */
     protected abstract int queryLogicalProcessorCount();
+
+    /**
+     * Looks up a user's name with {@code getpwuid}.
+     *
+     * @param uid the user ID
+     * @return the user name, or an empty string if there is none
+     */
+    protected abstract String queryUserName(int uid);
+
+    /**
+     * Looks up a group's name with {@code getgrgid}.
+     *
+     * @param gid the group ID
+     * @return the group name, or an empty string if there is none
+     */
+    protected abstract String queryGroupName(int gid);
+
+    /**
+     * Queries this process's current working directory.
+     *
+     * @return the directory, or an empty string if it cannot be read
+     */
+    protected abstract String queryCurrentWorkingDirectory();
 }

@@ -23,10 +23,7 @@ import static oshi.util.LogLevel.WARN;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -78,7 +75,7 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
     }
 
     public MacOperatingSystemFFM() {
-        super(SysctlUtilFFM.sysctl("kern.maxproc", 0x1000));
+        super();
     }
 
     @Override
@@ -101,20 +98,18 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
         return WhoFFM.queryUtxent();
     }
 
-    // numberOfProcesses is a live process count (thousands at most), can't overflow int when scaled by INT_SIZE
+    // capacity is a process count (thousands at most), can't overflow int when scaled by INT_SIZE
     @SuppressWarnings("NarrowCalculation")
     @Override
-    public List<OSProcess> queryAllProcesses() {
+    protected int[] queryPids(int type, int typeinfo) {
+        // A null buffer returns a padded estimate of the space needed, not a count; fill a buffer to count
         return callInArenaOrDefault(arena -> {
-            // Calculate size needed, add a small buffer
-            int numberOfProcesses = proc_listpids(PROC_ALL_PIDS, 0, MemorySegment.NULL, 0) / INT_SIZE;
-            MemorySegment pidSegment = arena.allocate(JAVA_INT, numberOfProcesses + 10);
-            numberOfProcesses = proc_listpids(PROC_ALL_PIDS, 0, pidSegment, numberOfProcesses * INT_SIZE) / INT_SIZE;
-            // Use only the segment containing pids
-            return Arrays.stream(pidSegment.asSlice(0, numberOfProcesses * INT_SIZE).toArray(ValueLayout.JAVA_INT))
-                    .distinct().parallel().mapToObj(this::getProcess).filter(Objects::nonNull)
-                    .filter(ProcessFiltering.VALID_PROCESS).toList();
-        }, LOG, WARN, "Failed to query processes", Collections.emptyList());
+            int capacity = proc_listpids(type, typeinfo, MemorySegment.NULL, 0) / INT_SIZE + 10;
+            MemorySegment pidSegment = arena.allocate(JAVA_INT, capacity);
+            int count = Math.max(0,
+                    Math.min(proc_listpids(type, typeinfo, pidSegment, capacity * INT_SIZE) / INT_SIZE, capacity));
+            return pidSegment.asSlice(0, (long) count * INT_SIZE).toArray(JAVA_INT);
+        }, LOG, WARN, "Failed to query processes", new int[0]);
     }
 
     @Override
@@ -126,16 +121,6 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
     @Override
     public int getProcessId() {
         return getIntOrDefault(() -> getpid(), 0, LOG, "Failed to get current pid");
-    }
-
-    @Override
-    public int getProcessCount() {
-        // A null buffer returns a padded estimate of the space needed, not a count; fill a buffer to count
-        return callInArenaIntOrDefault(arena -> {
-            int capacity = proc_listpids(PROC_ALL_PIDS, 0, MemorySegment.NULL, 0) / INT_SIZE + 10;
-            MemorySegment pidSegment = arena.allocate(JAVA_INT, capacity);
-            return Math.min(proc_listpids(PROC_ALL_PIDS, 0, pidSegment, capacity * INT_SIZE) / INT_SIZE, capacity);
-        }, LOG, WARN, "Failed to query processes", 0);
     }
 
     @Override
