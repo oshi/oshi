@@ -143,6 +143,8 @@ public abstract class AbstractNetworkParams implements NetworkParams {
          *                      result for good
          * @return the result, or {@code null} if the lookup failed or did not finish in time
          */
+        // The stored task is compared by identity: is it still the one this caller waited on
+        @SuppressWarnings("ReferenceEquality")
         private @Nullable T get(Callable<@Nullable T> lookup, long timeoutMillis, long ttlNanos) {
             FutureTask<@Nullable T> task;
             synchronized (this) {
