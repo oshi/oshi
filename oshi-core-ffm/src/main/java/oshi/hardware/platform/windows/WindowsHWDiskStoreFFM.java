@@ -61,9 +61,11 @@ public final class WindowsHWDiskStoreFFM extends WindowsHWDiskStore {
         super(name, model, serial, size, diskType, backingStores);
     }
 
+    private static final Supplier<DiskStats> DISK_STATS = diskStatsSnapshot(PhysicalDiskFFM::queryDiskCounters);
+
     @Override
-    protected DiskStats queryReadWriteStats(String index) {
-        return populateDiskStats(index, PhysicalDiskFFM.queryDiskCounters());
+    protected DiskStats queryReadWriteStats() {
+        return DISK_STATS.get();
     }
 
     /**
@@ -76,7 +78,8 @@ public final class WindowsHWDiskStoreFFM extends WindowsHWDiskStore {
         boolean comInit = false;
         try {
             comInit = h.initCOM();
-            DiskStats stats = populateDiskStats(null, PhysicalDiskFFM.queryDiskCounters());
+            // The same snapshot updates use, so a disk's first update cannot read an older one than it was built from
+            DiskStats stats = DISK_STATS.get();
             PartitionMaps maps = queryPartitionMaps(h);
 
             WmiResult<DiskDriveProperty> vals = Win32DiskDrive.queryDiskDrive(h);
