@@ -81,7 +81,8 @@ public final class WindowsHWDiskStoreJNA extends WindowsHWDiskStore {
         boolean comInit = false;
         try {
             comInit = h.initCOM();
-            DiskStats stats = populateDiskStats(null, PhysicalDiskJNA.queryDiskCounters());
+            // The same snapshot updates use, so a disk's first update cannot read an older one than it was built from
+            DiskStats stats = DISK_STATS.get();
             PartitionMaps maps = queryPartitionMaps(h);
 
             WmiResult<DiskDriveProperty> vals = Win32DiskDrive.queryDiskDrive(h);
