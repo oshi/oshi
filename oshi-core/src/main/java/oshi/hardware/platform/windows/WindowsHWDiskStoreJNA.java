@@ -4,6 +4,9 @@
  */
 package oshi.hardware.platform.windows;
 
+import static oshi.util.Memoizer.defaultExpiration;
+import static oshi.util.Memoizer.memoize;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -59,9 +62,13 @@ public final class WindowsHWDiskStoreJNA extends WindowsHWDiskStore {
         super(name, model, serial, size, diskType, backingStores);
     }
 
+    // One query returns the counters of every disk, so disks updated one after another share it
+    private static final Supplier<DiskStats> DISK_STATS = memoize(
+            () -> populateDiskStats(null, PhysicalDiskJNA.queryDiskCounters()), defaultExpiration());
+
     @Override
-    protected DiskStats queryReadWriteStats(String index) {
-        return populateDiskStats(index, PhysicalDiskJNA.queryDiskCounters());
+    protected DiskStats queryReadWriteStats() {
+        return DISK_STATS.get();
     }
 
     /**

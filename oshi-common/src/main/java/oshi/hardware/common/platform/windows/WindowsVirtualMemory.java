@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.hardware.common.AbstractVirtualMemory;
 import oshi.util.tuples.Pair;
-import oshi.util.tuples.Triplet;
+import oshi.util.tuples.Quintet;
 
 /**
  * Common Windows virtual memory logic shared between JNA and FFM implementations. Subclasses supply the native queries
@@ -25,9 +25,6 @@ public abstract class WindowsVirtualMemory extends AbstractVirtualMemory {
     private final WindowsGlobalMemory global;
 
     private final Supplier<Long> used = memoize(this::querySwapUsed, defaultExpiration());
-
-    private final Supplier<Triplet<Long, Long, Long>> totalVmaxVused = memoize(this::querySwapTotalVirtMaxVirtUsed,
-            defaultExpiration());
 
     private final Supplier<Pair<Long, Long>> swapInOut = memoize(this::queryPageSwaps, defaultExpiration());
 
@@ -47,17 +44,21 @@ public abstract class WindowsVirtualMemory extends AbstractVirtualMemory {
 
     @Override
     public long getSwapTotal() {
-        return this.global.getPageSize() * totalVmaxVused.get().getA();
+        // The paging files hold what the commit limit allows beyond physical memory
+        Quintet<Long, Long, Long, Long, Long> info = this.global.perfInfo();
+        return info.getA() * (info.getD() - info.getC());
     }
 
     @Override
     public long getVirtualMax() {
-        return this.global.getPageSize() * totalVmaxVused.get().getB();
+        Quintet<Long, Long, Long, Long, Long> info = this.global.perfInfo();
+        return info.getA() * info.getD();
     }
 
     @Override
     public long getVirtualInUse() {
-        return this.global.getPageSize() * totalVmaxVused.get().getC();
+        Quintet<Long, Long, Long, Long, Long> info = this.global.perfInfo();
+        return info.getA() * info.getE();
     }
 
     @Override
@@ -76,13 +77,6 @@ public abstract class WindowsVirtualMemory extends AbstractVirtualMemory {
      * @return the swap used, in pages
      */
     protected abstract long querySwapUsed();
-
-    /**
-     * Queries performance info for the swap total, virtual max, and virtual in-use values.
-     *
-     * @return a triplet of (swap total, virtual max, virtual in use), in pages
-     */
-    protected abstract Triplet<Long, Long, Long> querySwapTotalVirtMaxVirtUsed();
 
     /**
      * Queries the page swap-in and swap-out rates.

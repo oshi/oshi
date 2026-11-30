@@ -126,7 +126,9 @@ public final class HkeyPerformanceDataUtilJNA extends HkeyPerformanceDataUtil {
                 return null;
             }
             while (ret == WinError.ERROR_MORE_DATA) {
-                maxPerfBufferSize += 8192;
+                // Each attempt collects the whole object again, so double the buffer rather than creep towards a size
+                // that may be hundreds of kilobytes away
+                maxPerfBufferSize *= 2;
                 lpcbData.setValue(maxPerfBufferSize);
                 pPerfData.close();
                 pPerfData = new Memory(maxPerfBufferSize);

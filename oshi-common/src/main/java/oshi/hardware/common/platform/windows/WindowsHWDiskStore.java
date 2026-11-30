@@ -257,7 +257,7 @@ public abstract class WindowsHWDiskStore extends AbstractHWDiskStore {
             LOG.warn("Couldn't match index for {}", getName());
             return false;
         }
-        DiskStats stats = queryReadWriteStats(index);
+        DiskStats stats = queryReadWriteStats();
         if (stats.getReadMap().containsKey(index)) {
             setDiskStats(stats, index);
             return true;
@@ -267,13 +267,13 @@ public abstract class WindowsHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * Queries performance counter data for disk read/write stats.
+     * Queries performance counter data for the read/write stats of every disk. One query returns them all, so an
+     * implementation caches it briefly for the disks a caller updates together.
      *
-     * @param index The disk index to query, or null for all disks
      * @return A non-null {@link DiskStats} object; its maps (e.g. {@link DiskStats#getReadMap()}) are never null but
-     *         may be empty if no counters matched the given index
+     *         may be empty if the query failed
      */
-    protected abstract DiskStats queryReadWriteStats(String index);
+    protected abstract DiskStats queryReadWriteStats();
 
     /**
      * Populates a DiskStats object from performance counter data.

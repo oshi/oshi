@@ -19,7 +19,7 @@ import oshi.driver.windows.wmi.Win32PhysicalMemoryJNA;
 import oshi.hardware.VirtualMemory;
 import oshi.hardware.common.platform.windows.WindowsGlobalMemory;
 import oshi.jna.Struct.CloseablePerformanceInformation;
-import oshi.util.tuples.Triplet;
+import oshi.util.tuples.Quintet;
 
 /**
  * Memory obtained by Performance Info.
@@ -35,16 +35,15 @@ class WindowsGlobalMemoryJNA extends WindowsGlobalMemory {
     private static final boolean IS_WINDOWS10_OR_GREATER = VersionHelpers.IsWindows10OrGreater();
 
     @Override
-    protected Triplet<Long, Long, Long> readPerfInfo() {
+    protected Quintet<Long, Long, Long, Long, Long> readPerfInfo() {
         try (CloseablePerformanceInformation performanceInfo = new CloseablePerformanceInformation()) {
             if (!Psapi.INSTANCE.GetPerformanceInfo(performanceInfo, performanceInfo.size())) {
                 LOG.error("Failed to get Performance Info. Error code: {}", Kernel32.INSTANCE.GetLastError());
-                return new Triplet<>(0L, 0L, 4096L);
+                return new Quintet<>(4096L, 0L, 0L, 0L, 0L);
             }
-            long pageSize = performanceInfo.PageSize.longValue();
-            long memAvailable = pageSize * performanceInfo.PhysicalAvailable.longValue();
-            long memTotal = pageSize * performanceInfo.PhysicalTotal.longValue();
-            return new Triplet<>(memAvailable, memTotal, pageSize);
+            return new Quintet<>(performanceInfo.PageSize.longValue(), performanceInfo.PhysicalAvailable.longValue(),
+                    performanceInfo.PhysicalTotal.longValue(), performanceInfo.CommitLimit.longValue(),
+                    performanceInfo.CommitTotal.longValue());
         }
     }
 

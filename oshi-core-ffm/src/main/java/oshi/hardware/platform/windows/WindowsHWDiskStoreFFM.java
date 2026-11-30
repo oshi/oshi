@@ -7,6 +7,8 @@ package oshi.hardware.platform.windows;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_CHAR;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static oshi.util.Memoizer.defaultExpiration;
+import static oshi.util.Memoizer.memoize;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -61,9 +63,13 @@ public final class WindowsHWDiskStoreFFM extends WindowsHWDiskStore {
         super(name, model, serial, size, diskType, backingStores);
     }
 
+    // One query returns the counters of every disk, so disks updated one after another share it
+    private static final Supplier<DiskStats> DISK_STATS = memoize(
+            () -> populateDiskStats(null, PhysicalDiskFFM.queryDiskCounters()), defaultExpiration());
+
     @Override
-    protected DiskStats queryReadWriteStats(String index) {
-        return populateDiskStats(index, PhysicalDiskFFM.queryDiskCounters());
+    protected DiskStats queryReadWriteStats() {
+        return DISK_STATS.get();
     }
 
     /**

@@ -37,6 +37,9 @@ public final class ProcessWtsData {
 
     private static final Logger LOG = LoggerFactory.getLogger(ProcessWtsData.class);
 
+    // WTS_PROCESS_INFO_EX starts with two DWORDs, SessionId and then ProcessId
+    private static final long PROCESS_ID_OFFSET = 4L;
+
     private static final boolean IS_WINDOWS7_OR_GREATER = VersionHelpers.IsWindows7OrGreater();
 
     private ProcessWtsData() {
@@ -71,10 +74,14 @@ public final class ProcessWtsData {
             // extract the pointed-to pointer and create array
             Pointer pProcessInfo = ppProcessInfo.getValue();
             try {
-                final WTS_PROCESS_INFO_EX processInfoRef = new WTS_PROCESS_INFO_EX(pProcessInfo);
-                WTS_PROCESS_INFO_EX[] processInfo = (WTS_PROCESS_INFO_EX[]) processInfoRef.toArray(pCount.getValue());
-                for (WTS_PROCESS_INFO_EX info : processInfo) {
-                    if (pids == null || pids.contains(info.ProcessId)) {
+                int count = pCount.getValue();
+                long structSize = count > 0 ? new WTS_PROCESS_INFO_EX(pProcessInfo).size() : 0L;
+                for (int i = 0; i < count; i++) {
+                    Pointer pInfo = pProcessInfo.share(i * structSize);
+                    // Read the process ID alone first: marshalling a whole structure, with its name and SID, is
+                    // then done only for the processes asked for rather than for every process on the system
+                    if (pids == null || pids.contains(pInfo.getInt(PROCESS_ID_OFFSET))) {
+                        WTS_PROCESS_INFO_EX info = new WTS_PROCESS_INFO_EX(pInfo);
                         wtsMap.put(info.ProcessId,
                                 new WtsInfo(info.pProcessName, "", info.NumberOfThreads,
                                         info.PagefileUsage & 0xffff_ffffL, info.KernelTime.getValue() / 10_000L,

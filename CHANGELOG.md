@@ -11,6 +11,7 @@
 * [#3934](https://github.com/oshi/oshi/pull/3934): `OperatingSystem.getProcesses()` on NetBSD and OpenBSD no longer runs a command per process to count its threads, and `getChildProcesses()` and `getDescendantProcesses()` query the process list once rather than twice on every platform - [@dbwiddis](https://github.com/dbwiddis).
 * [#3936](https://github.com/oshi/oshi/pull/3936): Fixed `NetworkIF` byte counters on macOS wrapping at 4 GiB, and `NetworkIF.updateAttributes()` there now reads its own interface rather than every interface - [@dbwiddis](https://github.com/dbwiddis).
 * [#3937](https://github.com/oshi/oshi/pull/3937): On Linux, `HWDiskStore.updateAttributes()` reads the disk's own statistics rather than enumerating every block device, `CentralProcessor.getCurrentFreq()` no longer scans for processors with udev on every call, and the processor tick, context switch and interrupt getters, and the memory and swap getters, share one read of `/proc/stat` or `/proc/meminfo` when polled together - [@dbwiddis](https://github.com/dbwiddis).
+* [#3940](https://github.com/oshi/oshi/pull/3940): On Windows, `HWDiskStore.updateAttributes()` shares one query of every disk's counters between the disks updated together, `GlobalMemory` and `VirtualMemory` share one `GetPerformanceInfo` call, and the first read of process or thread performance data no longer repeats while its buffer grows a few kilobytes at a time - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27)
 
