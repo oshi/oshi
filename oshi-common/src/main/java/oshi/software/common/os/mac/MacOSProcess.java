@@ -65,10 +65,12 @@ public abstract class MacOSProcess extends AbstractOSProcess {
     private final Supplier<Pair<List<String>, Map<String, String>>> argsEnviron = memoize(
             this::queryArgsAndEnvironment);
 
-    protected volatile String currentWorkingDirectory = "";
-    protected volatile String user = "";
+    // The names are looked up when asked for: a process listing reads thousands of IDs, most from a handful of
+    // users and groups, and few callers read every process's names
+    private final Supplier<String> user = memoize(this::queryUser);
+    private final Supplier<String> group = memoize(this::queryGroup);
+
     protected volatile String userID = "";
-    protected volatile String group = "";
     protected volatile String groupID = "";
     protected volatile long residentSetSize;
     protected volatile long memoryFootprint;
@@ -118,12 +120,18 @@ public abstract class MacOSProcess extends AbstractOSProcess {
 
     @Override
     public String getCurrentWorkingDirectory() {
-        return this.currentWorkingDirectory;
+        return queryCurrentWorkingDirectory();
     }
 
     @Override
     public String getUser() {
-        return this.user;
+        return this.user.get();
+    }
+
+    private String queryUser() {
+        String id = this.userID;
+        String name = queryUserName(ParseUtil.parseIntOrDefault(id, -1));
+        return name.isEmpty() ? id : name;
     }
 
     @Override
@@ -133,7 +141,13 @@ public abstract class MacOSProcess extends AbstractOSProcess {
 
     @Override
     public String getGroup() {
-        return this.group;
+        return this.group.get();
+    }
+
+    private String queryGroup() {
+        String id = this.groupID;
+        String name = queryGroupName(ParseUtil.parseIntOrDefault(id, -1));
+        return name.isEmpty() ? id : name;
     }
 
     @Override
@@ -328,4 +342,27 @@ public abstract class MacOSProcess extends AbstractOSProcess {
      * @return the logical processor count
      */
     protected abstract int queryLogicalProcessorCount();
+
+    /**
+     * Looks up a user's name with {@code getpwuid}.
+     *
+     * @param uid the user ID
+     * @return the user name, or an empty string if there is none
+     */
+    protected abstract String queryUserName(int uid);
+
+    /**
+     * Looks up a group's name with {@code getgrgid}.
+     *
+     * @param gid the group ID
+     * @return the group name, or an empty string if there is none
+     */
+    protected abstract String queryGroupName(int gid);
+
+    /**
+     * Queries this process's current working directory.
+     *
+     * @return the directory, or an empty string if it cannot be read
+     */
+    protected abstract String queryCurrentWorkingDirectory();
 }

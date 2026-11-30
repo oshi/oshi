@@ -11,6 +11,7 @@ import static oshi.util.ExceptionUtil.getOrDefault;
 
 import java.lang.foreign.MemorySegment;
 import java.net.NetworkInterface;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -33,17 +34,22 @@ public final class MacNetworkIfFFM extends MacNetworkIF {
 
     private static final Logger LOG = LoggerFactory.getLogger(MacNetworkIfFFM.class);
 
-    public MacNetworkIfFFM(NetworkInterface netint, Map<Integer, IFdata> data) throws InstantiationException {
-        super(netint, queryIfDisplayName(netint));
+    public MacNetworkIfFFM(NetworkInterface netint, Map<Integer, IFdata> data, Map<String, String> displayNames)
+            throws InstantiationException {
+        super(netint, displayNames.getOrDefault(netint.getName(), netint.getName()));
         updateNetworkStats(data);
     }
 
-    private static String queryIfDisplayName(NetworkInterface netint) {
-        String name = netint.getName();
+    /**
+     * Maps the BSD name of each interface System Configuration knows to its localized display name. One listing serves
+     * every interface.
+     */
+    private static Map<String, String> queryIfDisplayNames() {
+        Map<String, String> displayNames = new HashMap<>();
         return getOrDefault(() -> {
             MemorySegment ifArray = SCNetworkInterfaceCopyAll();
             if (ifArray.equals(MemorySegment.NULL)) {
-                return name;
+                return displayNames;
             }
             CFArrayRef cfArray = new CFArrayRef(ifArray);
             try (cfArray) {
@@ -51,21 +57,22 @@ public final class MacNetworkIfFFM extends MacNetworkIF {
                 for (int i = 0; i < count; i++) {
                     MemorySegment pNetIf = cfArray.getValueAtIndex(i);
                     MemorySegment cfNameSeg = SCNetworkInterfaceGetBSDName(pNetIf);
-                    if (!cfNameSeg.equals(MemorySegment.NULL) && name.equals(CFStringRef.stringValue(cfNameSeg))) {
-                        MemorySegment cfDisplayNameSeg = SCNetworkInterfaceGetLocalizedDisplayName(pNetIf);
-                        if (!cfDisplayNameSeg.equals(MemorySegment.NULL)) {
-                            return CFStringRef.stringValue(cfDisplayNameSeg);
-                        }
+                    MemorySegment cfDisplayNameSeg = SCNetworkInterfaceGetLocalizedDisplayName(pNetIf);
+                    if (!cfNameSeg.equals(MemorySegment.NULL) && !cfDisplayNameSeg.equals(MemorySegment.NULL)) {
+                        // The first entry for a name wins, as when each interface searched the list for itself
+                        displayNames.putIfAbsent(CFStringRef.stringValue(cfNameSeg),
+                                CFStringRef.stringValue(cfDisplayNameSeg));
                     }
                 }
             }
-            return name;
-        }, name, LOG, "Failed to query SC network interface display name for {}", name);
+            return displayNames;
+        }, displayNames, LOG, "Failed to query SC network interface display names");
     }
 
     public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
         Map<Integer, IFdata> data = NetStatFFM.queryIFdata(-1);
-        return getNetworks(includeLocalInterfaces, ni -> new MacNetworkIfFFM(ni, data));
+        Map<String, String> displayNames = queryIfDisplayNames();
+        return getNetworks(includeLocalInterfaces, ni -> new MacNetworkIfFFM(ni, data, displayNames));
     }
 
     @Override

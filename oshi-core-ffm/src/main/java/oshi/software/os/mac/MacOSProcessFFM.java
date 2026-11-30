@@ -9,8 +9,10 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static oshi.ffm.ForeignFunctions.CAPTURED_STATE_LAYOUT;
 import static oshi.ffm.ForeignFunctions.callInArenaBooleanOrDefault;
 import static oshi.ffm.ForeignFunctions.callInArenaLongOrDefault;
+import static oshi.ffm.ForeignFunctions.callInArenaOrDefault;
 import static oshi.ffm.ForeignFunctions.readFixedWidthString;
 import static oshi.ffm.platform.mac.MacSystem.GROUP;
 import static oshi.ffm.platform.mac.MacSystem.MAXCOMLEN;
@@ -136,18 +138,31 @@ public class MacOSProcessFFM extends MacOSProcess {
         // Get command line via sysctl
         int[] mib = { 1, 49, pid }; // CTL_KERN, KERN_PROCARGS2, pid
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment procargs = arena.allocate(ARGMAX);
-            procargs.fill((byte) 0);
-
-            long size = sysctl(mib, procargs);
-            if (size > 0) {
-                int len = (int) size;
-                return parseProcArgs(procargs.asSlice(0, len).toArray(JAVA_BYTE), len);
+            MemorySegment mibSeg = arena.allocateFrom(JAVA_INT, mib);
+            MemorySegment sizeSeg = arena.allocate(JAVA_LONG);
+            MemorySegment callState = arena.allocate(CAPTURED_STATE_LAYOUT);
+            // Ask how much there is before allocating: the limit is a megabyte, which an arena would zero in full,
+            // and a few kilobytes are typical
+            if (0 == MacSystemFunctions.sysctl(callState, mibSeg, mib.length, MemorySegment.NULL, sizeSeg,
+                    MemorySegment.NULL, 0L) && sizeSeg.get(JAVA_LONG, 0) > 0) {
+                // If the arguments outgrew that between the two calls, the limit always holds them
+                long needed = sizeSeg.get(JAVA_LONG, 0);
+                for (long capacity : new long[] { needed, Math.max(needed, ARGMAX) }) {
+                    MemorySegment procargs = arena.allocate(capacity);
+                    sizeSeg.set(JAVA_LONG, 0, capacity);
+                    if (0 == MacSystemFunctions.sysctl(callState, mibSeg, mib.length, procargs, sizeSeg,
+                            MemorySegment.NULL, 0L)) {
+                        int len = (int) sizeSeg.get(JAVA_LONG, 0);
+                        return parseProcArgs(procargs.asSlice(0, len).toArray(JAVA_BYTE), len);
+                    }
+                }
             }
             // Don't warn for pid 0
             if (pid > 0 && LOG_MAC_SYSCTL_WARNING) {
                 LOG.warn("Failed sysctl call for process arguments (kern.procargs2), process {} may not exist.", pid);
             }
+        } catch (Throwable t) {
+            LOG.debug("Failed to query process arguments for process {}", pid, t);
         }
         return new Pair<>(Collections.emptyList(), Collections.emptyMap());
     }
@@ -228,27 +243,9 @@ public class MacOSProcessFFM extends MacOSProcess {
             this.parentProcessID = pbsd.get(JAVA_INT, PROC_BSD_INFO.byteOffset(PBI_PPID));
             int uid = pbsd.get(JAVA_INT, PROC_BSD_INFO.byteOffset(PBI_UID));
             this.userID = Integer.toString(uid);
-            MemorySegment pwuid = getpwuid(uid);
-            MemorySegment passwdStruct = ForeignFunctions.getStructFromNativePointer(pwuid, PASSWD, arena);
-            if (passwdStruct != null) {
-                MemorySegment nameAddress = passwdStruct.get(ADDRESS, PASSWD.byteOffset(groupElement("pw_name")));
-                String pwName = ForeignFunctions.getStringFromNativePointer(nameAddress, arena);
-                this.user = pwName == null ? this.userID : pwName;
-            } else {
-                this.user = this.userID;
-            }
 
             int gid = pbsd.get(JAVA_INT, PROC_BSD_INFO.byteOffset(PBI_GID));
             this.groupID = Integer.toString(gid);
-            MemorySegment grgid = getgrgid(gid);
-            MemorySegment groupStruct = ForeignFunctions.getStructFromNativePointer(grgid, GROUP, arena);
-            if (groupStruct != null) {
-                MemorySegment nameAddress = groupStruct.get(ADDRESS, GROUP.byteOffset(groupElement("gr_name")));
-                String grName = ForeignFunctions.getStringFromNativePointer(nameAddress, arena);
-                this.group = grName == null ? this.groupID : grName;
-            } else {
-                this.group = this.groupID;
-            }
 
             // Process metrics
             this.threadCount = ptinfo.get(JAVA_INT, PROC_TASK_INFO.byteOffset(PTI_THREADNUM));
@@ -305,18 +302,49 @@ public class MacOSProcessFFM extends MacOSProcess {
                 }
             }
 
-            // Get working directory info
-            MemorySegment vnodeInfo = arena.allocate(VNODE_PATH_INFO);
-            if (proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0L, vnodeInfo, (int) VNODE_PATH_INFO.byteSize()) > 0) {
-                // Get the current directory path using nested path elements
-                this.currentWorkingDirectory = vnodeInfo.asSlice(VNODE_PATH_INFO.byteOffset(PVI_CDIR))
-                        .asSlice(VNODE_INFO_PATH.byteOffset(VIP_PATH), MAXPATHLEN).getString(0);
-            }
             return true;
         }, LOG, TRACE, "Failed to update process attributes", false);
         if (!updated) {
             this.state = INVALID;
         }
         return updated;
+    }
+
+    @Override
+    protected String queryUserName(int uid) {
+        return callInArenaOrDefault(arena -> {
+            MemorySegment passwdStruct = ForeignFunctions.getStructFromNativePointer(getpwuid(uid), PASSWD, arena);
+            if (passwdStruct == null) {
+                return "";
+            }
+            MemorySegment nameAddress = passwdStruct.get(ADDRESS, PASSWD.byteOffset(groupElement("pw_name")));
+            return ParseUtil.getStringValueOrEmpty(ForeignFunctions.getStringFromNativePointer(nameAddress, arena));
+        }, LOG, TRACE, "Failed to look up user name", "");
+    }
+
+    @Override
+    protected String queryGroupName(int gid) {
+        return callInArenaOrDefault(arena -> {
+            MemorySegment groupStruct = ForeignFunctions.getStructFromNativePointer(getgrgid(gid), GROUP, arena);
+            if (groupStruct == null) {
+                return "";
+            }
+            MemorySegment nameAddress = groupStruct.get(ADDRESS, GROUP.byteOffset(groupElement("gr_name")));
+            return ParseUtil.getStringValueOrEmpty(ForeignFunctions.getStringFromNativePointer(nameAddress, arena));
+        }, LOG, TRACE, "Failed to look up group name", "");
+    }
+
+    @Override
+    protected String queryCurrentWorkingDirectory() {
+        return callInArenaOrDefault(arena -> {
+            MemorySegment vnodeInfo = arena.allocate(VNODE_PATH_INFO);
+            if (proc_pidinfo(getProcessID(), PROC_PIDVNODEPATHINFO, 0L, vnodeInfo,
+                    (int) VNODE_PATH_INFO.byteSize()) > 0) {
+                // Get the current directory path using nested path elements
+                return vnodeInfo.asSlice(VNODE_PATH_INFO.byteOffset(PVI_CDIR))
+                        .asSlice(VNODE_INFO_PATH.byteOffset(VIP_PATH), MAXPATHLEN).getString(0);
+            }
+            return "";
+        }, LOG, TRACE, "Failed to query the current working directory", "");
     }
 }

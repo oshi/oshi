@@ -8,14 +8,21 @@ import static oshi.software.os.OSService.State.RUNNING;
 import static oshi.software.os.OSService.State.STOPPED;
 
 import java.io.File;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
+import java.util.Queue;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -51,10 +58,15 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
     private static final String LIBRARY_LAUNCH_AGENTS = "/Library/LaunchAgents";
     private static final String LIBRARY_LAUNCH_DAEMONS = "/Library/LaunchDaemons";
 
-    // CHECKSTYLE:OFF VisibilityModifier - protected final, set by the constructor and read by both backends
-    /** Maximum number of processes. */
-    protected final int maxProc;
+    // proc_listpids types: every process, and the children of the process named by its typeinfo argument
+    private static final int PROC_ALL_PIDS = 1;
+    private static final int PROC_PPID_ONLY = 6;
 
+    // The kernel walks its whole process list for each listing of children, so a tree of more than a few dozen
+    // processes is cheaper to find by listing every process once, as the default does
+    private static final int MAX_CHILD_LISTINGS = 64;
+
+    // CHECKSTYLE:OFF VisibilityModifier - protected final, set by the constructor and read by both backends
     /** macOS version string. */
     protected final String osXVersion;
     /** Major version number. */
@@ -65,10 +77,8 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
 
     /**
      * Creates a MacOperatingSystem.
-     *
-     * @param maxProc the maximum number of processes
      */
-    protected MacOperatingSystem(int maxProc) {
+    protected MacOperatingSystem() {
         String version = System.getProperty("os.version");
         int verMajor = ParseUtil.getFirstIntValue(version);
         int verMinor = ParseUtil.getNthIntValue(version, 2);
@@ -82,7 +92,67 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
         this.osXVersion = version;
         this.major = verMajor;
         this.minor = verMinor;
-        this.maxProc = maxProc;
+    }
+
+    /**
+     * Lists process IDs with {@code proc_listpids}.
+     *
+     * @param type     the kind of listing, a {@code PROC_*} constant
+     * @param typeinfo the argument that kind of listing takes, or 0 if it takes none
+     * @return the process IDs listed, empty if the call fails
+     */
+    protected abstract int[] queryPids(int type, int typeinfo);
+
+    @Override
+    public List<OSProcess> queryAllProcesses() {
+        return queryProcesses(Arrays.stream(queryPids(PROC_ALL_PIDS, 0)));
+    }
+
+    @Override
+    public int getProcessCount() {
+        return queryPids(PROC_ALL_PIDS, 0).length;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The kernel lists a process's children directly, so only the parent and its children are queried rather than every
+     * process on the system.
+     */
+    @Override
+    protected List<OSProcess> queryChildProcesses(int parentPid) {
+        return queryProcesses(
+                IntStream.concat(IntStream.of(parentPid), Arrays.stream(queryPids(PROC_PPID_ONLY, parentPid))));
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The kernel lists a process's children directly, so only the parent and its descendants are queried rather than
+     * every process on the system, unless the tree is a large one.
+     */
+    @Override
+    protected List<OSProcess> queryDescendantProcesses(int parentPid) {
+        Set<Integer> treePids = new LinkedHashSet<>();
+        treePids.add(parentPid);
+        Queue<Integer> queue = new ArrayDeque<>();
+        queue.add(parentPid);
+        for (int listings = 0; !queue.isEmpty(); listings++) {
+            if (listings >= MAX_CHILD_LISTINGS) {
+                return super.queryDescendantProcesses(parentPid);
+            }
+            for (int pid : queryPids(PROC_PPID_ONLY, queue.remove())) {
+                if (treePids.add(pid)) {
+                    queue.add(pid);
+                }
+            }
+        }
+        return queryProcesses(treePids.stream().mapToInt(Integer::intValue));
+    }
+
+    private List<OSProcess> queryProcesses(IntStream pids) {
+        return pids.distinct().parallel().mapToObj(this::getProcess).filter(Objects::nonNull)
+                .filter(ProcessFiltering.VALID_PROCESS).collect(Collectors.toList());
     }
 
     static String resolveVersion(String osVersion, String swVersOutput) {
