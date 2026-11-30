@@ -17,6 +17,7 @@ import oshi.util.FileUtil;
 import oshi.util.ParseUtil;
 import oshi.util.linux.ProcPath;
 import oshi.util.tuples.Pair;
+import oshi.util.tuples.Triplet;
 
 /**
  * Memory obtained by /proc/meminfo and sysinfo.totalram
@@ -35,18 +36,20 @@ public final class LinuxGlobalMemory extends AbstractGlobalMemory {
         this.pageSize = pageSize;
     }
 
-    private final Supplier<Pair<Long, Long>> availTotal = memoize(LinuxGlobalMemory::readMemInfo, defaultExpiration());
+    // One read of /proc/meminfo serves this class and its virtual memory, which a caller usually polls together
+    private final Supplier<Pair<Pair<Long, Long>, Triplet<Long, Long, Long>>> memInfo = memoize(
+            LinuxGlobalMemory::readMemInfo, defaultExpiration());
 
     private final Supplier<VirtualMemory> vm = memoize(this::createVirtualMemory);
 
     @Override
     public long getAvailable() {
-        return availTotal.get().getA();
+        return memInfo.get().getA().getA();
     }
 
     @Override
     public long getTotal() {
-        return availTotal.get().getB();
+        return memInfo.get().getA().getB();
     }
 
     @Override
@@ -60,6 +63,15 @@ public final class LinuxGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
+     * Gets the swap figures read from {@code /proc/meminfo} along with this class's own.
+     *
+     * @return a triplet of (swap used, swap total, commit limit) in bytes
+     */
+    Triplet<Long, Long, Long> swapUsedTotalCommitLimit() {
+        return memInfo.get().getB();
+    }
+
+    /**
      * Updates instance variables from reading /proc/meminfo. While most of the information is available in the sysinfo
      * structure, the most accurate calculation of MemAvailable is only available from reading this pseudo-file. The
      * maintainers of the Linux Kernel have indicated this location will be kept up to date if the calculation changes:
@@ -69,10 +81,12 @@ public final class LinuxGlobalMemory extends AbstractGlobalMemory {
      * Internally, reading /proc/meminfo is faster than sysinfo because it only spends time populating the memory
      * components of the sysinfo structure.
      *
-     * @return A pair containing available and total memory in bytes
+     * @return A pair containing available and total memory in bytes, paired with the triplet of swap used, swap total
+     *         and commit limit in bytes that {@link LinuxVirtualMemory} reports
      */
-    private static Pair<Long, Long> readMemInfo() {
-        return parseMemInfo(FileUtil.readFile(ProcPath.MEMINFO));
+    private static Pair<Pair<Long, Long>, Triplet<Long, Long, Long>> readMemInfo() {
+        List<String> procMemInfo = FileUtil.readFile(ProcPath.MEMINFO);
+        return new Pair<>(parseMemInfo(procMemInfo), LinuxVirtualMemory.parseMemInfo(procMemInfo));
     }
 
     /**

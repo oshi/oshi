@@ -13,7 +13,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,16 +48,7 @@ public final class LinuxHWDiskStoreFFM extends LinuxHWDiskStore {
      * @return a list of {@link HWDiskStore} objects representing the disks
      */
     public static List<HWDiskStore> getDisks() {
-        return getDisks(null);
-    }
-
-    static List<HWDiskStore> getDisks(@Nullable LinuxHWDiskStore storeToUpdate) {
         if (!HAS_UDEV) {
-            // Without libudev the stores come from sysfs and update themselves, so a store of this class is never
-            // handed back here to refresh.
-            if (storeToUpdate != null) {
-                return Collections.emptyList();
-            }
             LOG.debug("libudev is not present; reading disk stores from sysfs.");
             return LinuxHWDiskStoreNF.getDisks();
         }
@@ -69,9 +59,7 @@ public final class LinuxHWDiskStoreFFM extends LinuxHWDiskStore {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment udev = UdevFunctions.udev_new();
             if (MemorySegment.NULL.equals(udev)) {
-                if (storeToUpdate == null) {
-                    LOG.warn("Failed to create udev context for disk store enumeration.");
-                }
+                LOG.warn("Failed to create udev context for disk store enumeration.");
                 return Collections.emptyList();
             }
             // wrapped only to release the native handle on close
@@ -132,19 +120,9 @@ public final class LinuxHWDiskStoreFFM extends LinuxHWDiskStore {
                                                 ParseUtil.getStringValueOrUnknown(devSerial), devSize,
                                                 detectDiskType(device, arena));
                                     }
-                                    if (storeToUpdate == null) {
-                                        computeDiskStats(store, UdevFunctions.getSysattrValue(device, STAT, arena));
-                                        result.add(store);
-                                    } else if (store.getName().equals(storeToUpdate.getName())
-                                            && store.getModel().equals(storeToUpdate.getModel())
-                                            && store.getSerial().equals(storeToUpdate.getSerial())
-                                            && store.getSize() == storeToUpdate.getSize()) {
-                                        computeDiskStats(storeToUpdate,
-                                                UdevFunctions.getSysattrValue(device, STAT, arena));
-                                        result.add(storeToUpdate);
-                                        break;
-                                    }
-                                } else if (storeToUpdate == null && store != null && PARTITION.equals(devtype)) {
+                                    computeDiskStats(store, UdevFunctions.getSysattrValue(device, STAT, arena));
+                                    result.add(store);
+                                } else if (store != null && PARTITION.equals(devtype)) {
                                     MemorySegment parent = UdevFunctions.getParentWithSubsystemDevtype(device, BLOCK,
                                             DISK, arena);
                                     if (!MemorySegment.NULL.equals(parent)) {
@@ -181,18 +159,11 @@ public final class LinuxHWDiskStoreFFM extends LinuxHWDiskStore {
                 }
             }
         } catch (Throwable e) {
-            if (storeToUpdate == null) {
-                LOG.warn("Error enumerating disk stores: {}", e.toString());
-            }
+            LOG.warn("Error enumerating disk stores: {}", e.toString());
             return Collections.emptyList();
         }
         finalizePartitions(result);
         return Collections.unmodifiableList(result);
-    }
-
-    @Override
-    public synchronized boolean updateAttributes() {
-        return !getDisks(this).isEmpty();
     }
 
     private static String detectDiskType(MemorySegment device, Arena arena) {

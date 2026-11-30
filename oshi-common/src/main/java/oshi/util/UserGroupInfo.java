@@ -76,9 +76,14 @@ public final class UserGroupInfo {
             return Constants.UNKNOWN;
         }
         Map<String, String> newUsers = parsePasswd(ExecutingCommand.runNative("getent passwd " + userId));
-        // add to user map for future queries
-        USERS_ID_MAP.get().putAll(newUsers);
-        return newUsers.getOrDefault(userId, Constants.UNKNOWN);
+        String name = newUsers.getOrDefault(userId, Constants.UNKNOWN);
+        // Add to the user map for future queries. An ID with no entry is remembered as unknown too, or every process
+        // it owns would run the command again on each refresh; only if absent, so that it cannot replace a name a
+        // refresh of the map has found since.
+        Map<String, String> users = USERS_ID_MAP.get();
+        users.putAll(newUsers);
+        users.putIfAbsent(userId, name);
+        return name;
     }
 
     private static Map<String, String> parsePasswd(List<String> passwd) {
@@ -106,9 +111,12 @@ public final class UserGroupInfo {
             return Constants.UNKNOWN;
         }
         Map<String, String> newGroups = parseGroup(ExecutingCommand.runNative("getent group " + groupId));
-        // add to group map for future queries
-        GROUPS_ID_MAP.get().putAll(newGroups);
-        return newGroups.getOrDefault(groupId, Constants.UNKNOWN);
+        String name = newGroups.getOrDefault(groupId, Constants.UNKNOWN);
+        // Add to the group map for future queries, remembering an ID with no entry as unknown too, if absent
+        Map<String, String> groups = GROUPS_ID_MAP.get();
+        groups.putAll(newGroups);
+        groups.putIfAbsent(groupId, name);
+        return name;
     }
 
     private static Map<String, String> parseGroup(List<String> group) {

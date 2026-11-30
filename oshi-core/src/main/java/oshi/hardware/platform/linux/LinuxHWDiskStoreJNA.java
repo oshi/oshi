@@ -11,7 +11,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,16 +50,7 @@ public final class LinuxHWDiskStoreJNA extends LinuxHWDiskStore {
      * @return a list of {@link HWDiskStore} objects representing the disks
      */
     public static List<HWDiskStore> getDisks() {
-        return getDisks(null);
-    }
-
-    static List<HWDiskStore> getDisks(@Nullable LinuxHWDiskStore storeToUpdate) {
         if (!HAS_UDEV) {
-            // Without libudev the stores come from sysfs and update themselves, so a store of this class is never
-            // handed back here to refresh.
-            if (storeToUpdate != null) {
-                return Collections.emptyList();
-            }
             LOG.debug("libudev is not present; reading disk stores from sysfs.");
             return LinuxHWDiskStoreNF.getDisks();
         }
@@ -112,19 +102,9 @@ public final class LinuxHWDiskStoreJNA extends LinuxHWDiskStore {
                                                 ParseUtil.getStringValueOrUnknown(devSerial), devSize,
                                                 detectDiskType(device));
                                     }
-                                    if (storeToUpdate == null) {
-                                        computeDiskStats(store, device.getSysattrValue(STAT));
-                                        result.add(store);
-                                    } else if (store.getName().equals(storeToUpdate.getName())
-                                            && store.getModel().equals(storeToUpdate.getModel())
-                                            && store.getSerial().equals(storeToUpdate.getSerial())
-                                            && store.getSize() == storeToUpdate.getSize()) {
-                                        computeDiskStats(storeToUpdate, device.getSysattrValue(STAT));
-                                        result.add(storeToUpdate);
-                                        break;
-                                    }
-                                } else if (storeToUpdate == null && store != null
-                                        && PARTITION.equals(device.getDevtype())) {
+                                    computeDiskStats(store, device.getSysattrValue(STAT));
+                                    result.add(store);
+                                } else if (store != null && PARTITION.equals(device.getDevtype())) {
                                     UdevDevice parent = device.getParentWithSubsystemDevtype(BLOCK, DISK);
                                     if (parent != null && store.getName().equals(parent.getDevnode())) {
                                         String name = device.getDevnode();
@@ -157,11 +137,6 @@ public final class LinuxHWDiskStoreJNA extends LinuxHWDiskStore {
         }
         finalizePartitions(result);
         return Collections.unmodifiableList(result);
-    }
-
-    @Override
-    public synchronized boolean updateAttributes() {
-        return !getDisks(this).isEmpty();
     }
 
     private static String detectDiskType(UdevDevice device) {

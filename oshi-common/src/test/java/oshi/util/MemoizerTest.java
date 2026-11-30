@@ -23,6 +23,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
@@ -52,6 +53,30 @@ final class MemoizerTest {
     void after() throws InterruptedException {
         ex.shutdownNow();
         ex.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS);
+    }
+
+    @Test
+    void testMemoizeOnceValidRetriesUntilValid() {
+        AtomicInteger calls = new AtomicInteger();
+        // The third read is the first valid one. A retry time of zero asks again on every call until then.
+        Supplier<Integer> supplier = Memoizer.memoizeOnceValid(() -> calls.incrementAndGet() < 3 ? -1 : 42,
+                value -> value > 0, 0L);
+        assertThat(supplier.get(), is(-1));
+        assertThat(supplier.get(), is(-1));
+        assertThat(supplier.get(), is(42));
+        assertThat(supplier.get(), is(42));
+        assertThat(supplier.get(), is(42));
+        assertThat("A valid value should be retained without asking again", calls.get(), is(3));
+    }
+
+    @Test
+    void testMemoizeOnceValidHoldsAnInvalidValueForTheRetryTime() {
+        AtomicInteger calls = new AtomicInteger();
+        Supplier<Integer> supplier = Memoizer.memoizeOnceValid(calls::incrementAndGet, value -> false,
+                TimeUnit.HOURS.toNanos(1));
+        assertThat(supplier.get(), is(1));
+        assertThat(supplier.get(), is(1));
+        assertThat("An invalid value should not be asked for again within the retry time", calls.get(), is(1));
     }
 
     @Test
