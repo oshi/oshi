@@ -257,7 +257,8 @@ public class MacOSProcessJNA extends MacOSProcess {
             capacity *= 2;
         }
         try (Memory listed = handles; Memory info = new Memory(ThreadInfo.PROC_THREADINFO_SIZE)) {
-            if (count <= 0) {
+            if (count <= 0 || !ThreadInfo.handlesAreDistinct(listed.getLongArray(0, count))) {
+                // A handle that cannot name one thread leaves the reading to the fallback
                 return Collections.emptyList();
             }
             List<byte @Nullable []> threadInfos = new ArrayList<>(count);

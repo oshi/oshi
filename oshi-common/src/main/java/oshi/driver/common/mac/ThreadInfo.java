@@ -14,7 +14,9 @@ import static oshi.software.os.OSProcess.State.ZOMBIE;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -47,8 +49,12 @@ public final class ThreadInfo {
     private static final int OFF_USER_TIME = 0;
     private static final int OFF_SYSTEM_TIME = 8;
     private static final int OFF_CPU_USAGE = 16;
+    private static final int OFF_POLICY = 20;
     private static final int OFF_RUN_STATE = 24;
     private static final int OFF_CURPRI = 36;
+    private static final int OFF_PRIORITY = 40;
+    // Scheduling policies; ps reports the current priority of a timeshare thread and the base priority of the others
+    private static final int POLICY_TIMESHARE = 1;
     // pth_cpu_usage is scaled so that 1000 is one CPU, which ps prints as 100%
     private static final double TH_USAGE_SCALE = 1000d;
 
@@ -71,9 +77,29 @@ public final class ThreadInfo {
             ByteBuffer buf = ByteBuffer.wrap(info).order(ByteOrder.nativeOrder());
             taskThreads.add(new ThreadStats(tid, buf.getInt(OFF_CPU_USAGE) * 100d / TH_USAGE_SCALE,
                     stateChar(buf.getInt(OFF_RUN_STATE)), buf.getLong(OFF_SYSTEM_TIME) / 1_000_000L,
-                    buf.getLong(OFF_USER_TIME) / 1_000_000L, buf.getInt(OFF_CURPRI)));
+                    buf.getLong(OFF_USER_TIME) / 1_000_000L,
+                    buf.getInt(OFF_POLICY) == POLICY_TIMESHARE ? buf.getInt(OFF_CURPRI) : buf.getInt(OFF_PRIORITY)));
         }
         return taskThreads;
+    }
+
+    /**
+     * Tests whether the thread handles {@code PROC_PIDLISTTHREADS} returned can each name one thread. A handle is the
+     * thread's {@code cthread_self} value, which is zero until the thread sets up its thread-local storage, and
+     * {@code PROC_PIDTHREADINFO} reads the first thread holding a value, so a zero or repeated handle would read one
+     * thread for another.
+     *
+     * @param handles the handles
+     * @return true if every handle is nonzero and distinct
+     */
+    public static boolean handlesAreDistinct(long[] handles) {
+        Set<Long> seen = new HashSet<>();
+        for (long handle : handles) {
+            if (handle == 0L || !seen.add(handle)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -90,7 +116,7 @@ public final class ThreadInfo {
             case 4: // TH_STATE_UNINTERRUPTIBLE
                 return 'U';
             case 5: // TH_STATE_HALTED
-                return 'Z';
+                return 'H';
             default:
                 return '?';
         }

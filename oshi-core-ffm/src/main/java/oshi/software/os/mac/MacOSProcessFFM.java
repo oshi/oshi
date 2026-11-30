@@ -364,7 +364,9 @@ public class MacOSProcessFFM extends MacOSProcess {
                 }
                 capacity *= 2;
             }
-            if (count <= 0) {
+            if (count <= 0 || !ThreadInfo
+                    .handlesAreDistinct(handles.asSlice(0, (long) count * Long.BYTES).toArray(JAVA_LONG))) {
+                // A handle that cannot name one thread leaves the reading to the fallback
                 return Collections.<byte @Nullable []>emptyList();
             }
             MemorySegment info = arena.allocate(ThreadInfo.PROC_THREADINFO_SIZE);

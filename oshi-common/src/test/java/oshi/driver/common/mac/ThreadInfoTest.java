@@ -81,13 +81,31 @@ public class ThreadInfoTest {
      * @return the structure, in native byte order
      */
     public static byte[] threadInfo(long userNanos, long systemNanos, int cpuUsage, int runState, int curpri) {
+        return threadInfo(userNanos, systemNanos, cpuUsage, 1, runState, curpri);
+    }
+
+    /**
+     * Builds a {@code struct proc_threadinfo} with a given scheduling policy; its base priority is ten below the
+     * current priority.
+     *
+     * @param userNanos   user time in nanoseconds
+     * @param systemNanos system time in nanoseconds
+     * @param cpuUsage    CPU usage, where 1000 is one CPU
+     * @param policy      the {@code POLICY_*} scheduling policy
+     * @param runState    the {@code TH_STATE_*} run state
+     * @param curpri      the current priority
+     * @return the structure, in native byte order
+     */
+    public static byte[] threadInfo(long userNanos, long systemNanos, int cpuUsage, int policy, int runState,
+            int curpri) {
         ByteBuffer buf = ByteBuffer.allocate(ThreadInfo.PROC_THREADINFO_SIZE).order(ByteOrder.nativeOrder());
+        buf.putInt(20, policy);
         buf.putLong(0, userNanos);
         buf.putLong(8, systemNanos);
         buf.putInt(16, cpuUsage);
         buf.putInt(24, runState);
         buf.putInt(36, curpri);
-        // pth_priority differs from the current priority, which is the one reported
+        // pth_priority, the base priority
         buf.putInt(40, curpri - 10);
         buf.put(48, (byte) 'x');
         return buf.array();
@@ -112,8 +130,30 @@ public class ThreadInfoTest {
         assertThat(threads.get(1).getState(), is(State.STOPPED));
         assertThat(threads.get(2).getState(), is(State.SLEEPING));
         assertThat(threads.get(3).getState(), is(State.WAITING));
-        assertThat(threads.get(4).getState(), is(State.ZOMBIE));
+        // ps prints a halted thread as H, which is no state OSHI names
+        assertThat(threads.get(4).getState(), is(State.OTHER));
         assertThat(threads.get(5).getState(), is(State.OTHER));
+    }
+
+    @Test
+    void testParseThreadInfosReportsThePriorityPsDoes() {
+        // A timeshare thread reports its current priority; round-robin and FIFO threads their base priority
+        List<ThreadStats> threads = ThreadInfo.parseThreadInfos(Arrays.asList(threadInfo(0L, 0L, 0, 1, 3, 47),
+                threadInfo(0L, 0L, 0, 2, 3, 47), threadInfo(0L, 0L, 0, 4, 3, 47)));
+        assertThat(threads.get(0).getPriority(), is(47));
+        assertThat(threads.get(1).getPriority(), is(37));
+        assertThat(threads.get(2).getPriority(), is(37));
+    }
+
+    @Test
+    void testHandlesAreDistinct() {
+        assertThat(ThreadInfo.handlesAreDistinct(new long[] { 8534647392L, 6103347424L }), is(true));
+        assertThat(ThreadInfo.handlesAreDistinct(new long[0]), is(true));
+        assertThat("A thread without thread-local storage has handle zero",
+                ThreadInfo.handlesAreDistinct(new long[] { 8534647392L, 0L }), is(false));
+        assertThat("Two threads sharing a handle would both read the first",
+                ThreadInfo.handlesAreDistinct(new long[] { 0L, 0L }), is(false));
+        assertThat(ThreadInfo.handlesAreDistinct(new long[] { 7L, 9L, 7L }), is(false));
     }
 
     @Test
