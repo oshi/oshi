@@ -5,7 +5,6 @@
 package oshi.software.common;
 
 import static oshi.util.Memoizer.defaultExpiration;
-import static oshi.util.Memoizer.memoize;
 
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -18,17 +17,23 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Supplier;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import oshi.annotation.concurrent.GuardedBy;
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.os.NetworkParams;
 import oshi.util.ExceptionUtil;
 import oshi.util.FileUtil;
+import oshi.util.GlobalConfig;
 import oshi.util.ParseUtil;
 
 /**
@@ -49,20 +54,28 @@ public abstract class AbstractNetworkParams implements NetworkParams {
 
     private static final String NAMESERVER = "nameserver";
 
-    private final Supplier<@Nullable InetAddress> localHost = memoize(this::queryLocalHost, defaultExpiration());
+    // The local host's address carries its host name; the canonical name takes a second, reverse lookup. They are
+    // bounded separately, so a reverse lookup that stalls does not withhold a host name already known.
+    private final BoundedLookup<InetAddress> localHost = new BoundedLookup<>("oshi-hostname-lookup");
+    private final BoundedLookup<String> canonicalName = new BoundedLookup<>("oshi-canonical-name-lookup");
 
     @Override
     public String getDomainName() {
-        InetAddress addr = this.localHost.get();
-        return addr == null ? "" : addr.getCanonicalHostName();
+        InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis(), lookupCacheNanos());
+        if (addr == null) {
+            return "";
+        }
+        return ParseUtil.getStringValueOrEmpty(
+                this.canonicalName.get(addr::getCanonicalHostName, lookupTimeoutMillis(), lookupCacheNanos()));
     }
 
     @Override
     public String getHostName() {
-        InetAddress addr = this.localHost.get();
+        InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis(), lookupCacheNanos());
         if (addr == null) {
             return "";
         }
+        // The address the local host lookup returns holds its name, so reading it needs no further lookup
         String hn = addr.getHostName();
         int dot = hn.indexOf('.');
         if (dot == -1) {
@@ -72,9 +85,133 @@ public abstract class AbstractNetworkParams implements NetworkParams {
     }
 
     /**
+     * Gets the longest time to wait for the local host's names, from the {@code oshi.os.hostname.lookup.timeout}
+     * configuration.
+     *
+     * @return the timeout in milliseconds
+     */
+    protected long lookupTimeoutMillis() {
+        return GlobalConfig.get(GlobalConfig.OSHI_OS_HOSTNAME_LOOKUP_TIMEOUT, 500);
+    }
+
+    /**
+     * Gets how long to keep a name lookup's result, including the empty answer of one that did not finish in time, from
+     * when the call returns: the memoizer's period.
+     *
+     * @return the period in nanoseconds; negative to keep a finished result for good
+     */
+    protected long lookupCacheNanos() {
+        return defaultExpiration();
+    }
+
+    /**
+     * A name lookup whose callers wait no longer than a timeout. Its result, including the {@code null} of a lookup
+     * that failed or did not finish in time, is kept for the memoizer's period from when the call returns, so a
+     * resolver that does not answer costs a caller one timeout per period rather than one per call. A lookup that is
+     * still running when the period ends is waited on again rather than repeated, so it holds one thread, and one that
+     * finished after its caller stopped waiting supplies its result to the next.
+     *
+     * @param <T> the type of the result
+     */
+    @ThreadSafe
+    private static final class BoundedLookup<T> {
+        private final String threadName;
+        @GuardedBy("this")
+        private @Nullable FutureTask<@Nullable T> pending;
+        @GuardedBy("this")
+        private @Nullable T result;
+        @GuardedBy("this")
+        private long expiresAt;
+        @GuardedBy("this")
+        private boolean hasResult;
+        // A negative memoizer period means a result is never refreshed, which holds only for a lookup that finished
+        @GuardedBy("this")
+        private boolean keepForever;
+
+        private BoundedLookup(String threadName) {
+            this.threadName = threadName;
+        }
+
+        /**
+         * Gets the result of the lookup, starting it if none is running and no result is current. Callers wait for the
+         * lookup outside this object's lock, so each waits at most the timeout from its own call, however many are
+         * waiting.
+         *
+         * @param lookup        the lookup to run if one must be started
+         * @param timeoutMillis the longest time to wait for it
+         * @param ttlNanos      how long to keep the result from when the call returns; negative to keep a finished
+         *                      result for good
+         * @return the result, or {@code null} if the lookup failed or did not finish in time
+         */
+        // The stored task is compared by identity: is it still the one this caller waited on
+        @SuppressWarnings("ReferenceEquality")
+        private @Nullable T get(Callable<@Nullable T> lookup, long timeoutMillis, long ttlNanos) {
+            FutureTask<@Nullable T> task;
+            synchronized (this) {
+                if (this.hasResult && (this.keepForever || System.nanoTime() - this.expiresAt < 0)) {
+                    return this.result;
+                }
+                task = this.pending;
+                if (task == null) {
+                    task = new FutureTask<>(lookup);
+                    // Its own thread, so another lookup that is stuck cannot delay this one, and a daemon, so a lookup
+                    // the resolver never answers cannot keep the JVM alive
+                    Thread thread = new Thread(task, this.threadName);
+                    thread.setDaemon(true);
+                    thread.start();
+                    this.pending = task;
+                }
+            }
+            T value = null;
+            boolean finished = true;
+            try {
+                value = task.get(timeoutMillis, TimeUnit.MILLISECONDS);
+            } catch (TimeoutException e) {
+                finished = false;
+                LOG.debug("Name lookup did not finish within {} ms", timeoutMillis);
+            } catch (ExecutionException e) {
+                LOG.debug("Name lookup failed", e);
+            } catch (InterruptedException e) {
+                finished = false;
+                Thread.currentThread().interrupt();
+            }
+            synchronized (this) {
+                if (!finished && task.isDone()) {
+                    // It finished after this caller stopped waiting, perhaps already recorded by another caller; take
+                    // its result rather than overwrite that one with an empty answer
+                    value = doneValue(task);
+                    finished = true;
+                }
+                if (finished && this.pending == task) {
+                    this.pending = null;
+                }
+                this.result = value;
+                this.hasResult = true;
+                // An unfinished lookup's answer is kept only for a non-negative period, as keeping it forever would
+                // leave the name unresolved for good
+                this.keepForever = finished && ttlNanos < 0;
+                this.expiresAt = System.nanoTime() + Math.max(ttlNanos, 0L);
+                return value;
+            }
+        }
+
+        private static <T> @Nullable T doneValue(FutureTask<@Nullable T> task) {
+            try {
+                return task.get();
+            } catch (ExecutionException e) {
+                return null;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
+    }
+
+    /**
      * Resolves the local host, the source for both the host name and the domain name when the platform has no better
-     * one. The result is memoized, because the JDK does not cache a failed lookup and both names would otherwise pay a
-     * full failing DNS round trip apiece.
+     * one. {@link #getHostName()} and {@link #getDomainName()} call this on a separate thread, bound the wait for it,
+     * and memoize the names, because the JDK does not cache a failed lookup and both names would otherwise pay a full
+     * failing DNS round trip apiece.
      *
      * @return the local host, or {@code null} if it does not resolve, in which case both names report the empty-string
      *         sentinel

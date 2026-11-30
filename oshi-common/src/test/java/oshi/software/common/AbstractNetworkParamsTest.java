@@ -8,11 +8,18 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.notNullValue;
 
 import java.net.InetAddress;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jspecify.annotations.Nullable;
@@ -57,6 +64,122 @@ class AbstractNetworkParamsTest {
                 return "";
             }
         };
+    }
+
+    /**
+     * Stands in for a host whose resolver does not answer until released.
+     *
+     * @param release    opens the resolver
+     * @param lookups    counts the local host lookups started
+     * @param address    what the lookup returns once released
+     * @param cacheNanos how long the instance keeps a lookup's result
+     */
+    private static AbstractNetworkParams createStalledParams(CountDownLatch release, AtomicInteger lookups,
+            @Nullable InetAddress address, long cacheNanos) {
+        return new AbstractNetworkParams() {
+            @Override
+            protected @Nullable InetAddress queryLocalHost() {
+                lookups.incrementAndGet();
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return address;
+            }
+
+            @Override
+            protected long lookupTimeoutMillis() {
+                return 200L;
+            }
+
+            @Override
+            protected long lookupCacheNanos() {
+                return cacheNanos;
+            }
+
+            @Override
+            public String getIpv4DefaultGateway() {
+                return "";
+            }
+
+            @Override
+            public String getIpv6DefaultGateway() {
+                return "";
+            }
+        };
+    }
+
+    @Test
+    void testLookupThatDoesNotAnswerIsBoundedAndNotWaitedOnAgainAtOnce() {
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger lookups = new AtomicInteger();
+        // A long cache period, so the timed-out answer is certainly still kept when the second call reads it
+        AbstractNetworkParams params = createStalledParams(release, lookups, null, TimeUnit.MINUTES.toNanos(1));
+        try {
+            long start = System.nanoTime();
+            assertThat(params.getHostName(), is(""));
+            long firstMillis = (System.nanoTime() - start) / 1_000_000L;
+            assertThat("The first call should wait about the timeout", firstMillis, is(lessThan(2_000L)));
+            start = System.nanoTime();
+            assertThat(params.getDomainName(), is(""));
+            long secondMillis = (System.nanoTime() - start) / 1_000_000L;
+            assertThat("The timed-out result should be kept rather than waited for again", secondMillis,
+                    is(lessThan(150L)));
+            assertThat("A lookup still running should not be repeated", lookups.get(), is(1));
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void testLookupThatFinishesLateSuppliesTheNextCaller() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger lookups = new AtomicInteger();
+        InetAddress address = InetAddress.getByAddress("fixture-host.example", new byte[] { 127, 0, 0, 1 });
+        AbstractNetworkParams params = createStalledParams(release, lookups, address,
+                TimeUnit.MILLISECONDS.toNanos(100));
+        assertThat(params.getHostName(), is(""));
+        release.countDown();
+        // Releasing the resolver lets the lookup finish without saying when, so poll, within a bound, for the next
+        // caller to take the result it leaves once the memoizer period has passed
+        String hostName = "";
+        long deadline = System.nanoTime() + 10_000_000_000L;
+        while (!"fixture-host".equals(hostName) && System.nanoTime() - deadline < 0) {
+            Thread.sleep(150L);
+            hostName = params.getHostName();
+        }
+        assertThat(hostName, is("fixture-host"));
+        assertThat("The finished lookup should be read, not repeated", lookups.get(), is(1));
+    }
+
+    @Test
+    void testConcurrentCallersEachWaitAtMostTheTimeout() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger lookups = new AtomicInteger();
+        // No cache period, so every caller reaches the unfinished lookup rather than a kept answer
+        AbstractNetworkParams params = createStalledParams(release, lookups, null, 0L);
+        int callers = 4;
+        ExecutorService pool = Executors.newFixedThreadPool(callers);
+        try {
+            List<Future<Long>> waits = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                waits.add(pool.submit(() -> {
+                    long start = System.nanoTime();
+                    params.getHostName();
+                    return (System.nanoTime() - start) / 1_000_000L;
+                }));
+            }
+            for (Future<Long> wait : waits) {
+                // Queued behind each other they would take 200, 400, 600 and 800 ms
+                assertThat("Each caller should wait about one timeout, not queue behind the others", wait.get(),
+                        is(lessThan(550L)));
+            }
+            assertThat("The callers should share one lookup", lookups.get(), is(1));
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
     }
 
     @Test

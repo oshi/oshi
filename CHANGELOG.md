@@ -16,6 +16,7 @@
 * [#3940](https://github.com/oshi/oshi/pull/3940): On Windows, `HWDiskStore.updateAttributes()` shares one query of every disk's counters between the disks updated together, `GlobalMemory` and `VirtualMemory` share one `GetPerformanceInfo` call, and the first read of process or thread performance data no longer repeats while its buffer grows a few kilobytes at a time - [@dbwiddis](https://github.com/dbwiddis).
 * [#3941](https://github.com/oshi/oshi/pull/3941): On macOS, `OSProcess.getThreadDetails()` reads a process's threads from the kernel rather than running `ps` to list every thread on the system, and reports their CPU times to the millisecond rather than the 10 ms `ps` printed - [@dbwiddis](https://github.com/dbwiddis).
 * [#3943](https://github.com/oshi/oshi/pull/3943): On Windows, `OperatingSystem.getProcesses()` and `OSProcess.updateAttributes()` no longer open a handle to every process to read its path and bitness, which are now read once, when first asked for, and `FileSystem.getOpenFileDescriptors()` reads the handle count from `GetPerformanceInfo` rather than collecting every process's performance data - [@dbwiddis](https://github.com/dbwiddis).
+* [#3944](https://github.com/oshi/oshi/pull/3944): Fixed `OperatingSystem.getProcesses()` on NetBSD without native access stalling on a host whose name service does not answer, and bounded the wait of `NetworkParams.getHostName()` and `getDomainName()` for it, configurable with `oshi.os.hostname.lookup.timeout` - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27)
 
