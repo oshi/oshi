@@ -42,8 +42,8 @@ class MacProcessTreeTest {
      */
     private static final class FixtureOperatingSystem extends MacOperatingSystem {
         private final Map<Integer, Integer> parents = new TreeMap<>();
-        // The parent that started a process, which the kernel's child listing matches, where it differs from the
-        // current parent, as for a process a debugger traces
+        // The parent that started a process, where it differs from the current parent, as for a process a debugger
+        // traces: the kernel's child listing matches either
         private final Map<Integer, Integer> originalParents = new TreeMap<>();
         private final AtomicInteger allListings = new AtomicInteger();
         private final AtomicInteger childListings = new AtomicInteger();
@@ -62,8 +62,8 @@ class MacProcessTreeTest {
             }
             assertThat(type, is(PROC_PPID_ONLY));
             childListings.incrementAndGet();
-            return parents.entrySet().stream()
-                    .filter(e -> originalParents.getOrDefault(e.getKey(), e.getValue()) == typeinfo)
+            return parents.entrySet().stream().filter(
+                    e -> e.getValue() == typeinfo || originalParents.getOrDefault(e.getKey(), e.getValue()) == typeinfo)
                     .mapToInt(Map.Entry::getKey).toArray();
         }
 
@@ -251,6 +251,9 @@ class MacProcessTreeTest {
         os.originalParents.put(7, 1);
         assertThat(pids(os.getChildProcesses(1, null, null, 0)), contains(2, 3));
         assertThat(pids(os.getDescendantProcesses(1, null, null, 0)), contains(2, 3, 4, 5));
+        // It is the child of the process that traces it
+        assertThat(pids(os.getChildProcesses(6, null, null, 0)), contains(7));
+        assertThat(pids(os.getDescendantProcesses(6, null, null, 0)), contains(7));
     }
 
     @Test
