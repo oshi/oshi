@@ -9,13 +9,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import oshi.annotation.concurrent.ThreadSafe;
-import oshi.driver.common.windows.perfmon.ProcessInformation.HandleCountProperty;
 import oshi.software.common.AbstractFileSystem;
 
 /**
  * Common file-descriptor logic for the Windows file system implementations. The volume enumeration
  * ({@code getFileStores}) is backend-specific (Kernel32/WMI via JNA vs FFM) and remains in the subclasses; only the
- * handle-count query differs by a single native call, abstracted here via {@link #queryHandles()}.
+ * handle-count query differs by a single native call, abstracted here via {@link #queryHandleCount()}.
  */
 @ThreadSafe
 public abstract class WindowsFileSystem extends AbstractFileSystem {
@@ -83,7 +82,7 @@ public abstract class WindowsFileSystem extends AbstractFileSystem {
 
     @Override
     public long getOpenFileDescriptors() {
-        return queryHandles().getOrDefault(HandleCountProperty.HANDLECOUNT, 0L);
+        return queryHandleCount();
     }
 
     @Override
@@ -98,9 +97,10 @@ public abstract class WindowsFileSystem extends AbstractFileSystem {
     }
 
     /**
-     * Queries the current system-wide open handle count via the subclass's native mechanism (JNA or FFM).
+     * Queries the current system-wide open handle count with {@code GetPerformanceInfo}, the call that also supplies
+     * the process and thread counts, rather than collecting the performance data of every process to sum theirs.
      *
-     * @return a map including the {@link HandleCountProperty#HANDLECOUNT} total
+     * @return the handle count, or 0 if the call fails
      */
-    protected abstract Map<HandleCountProperty, Long> queryHandles();
+    protected abstract long queryHandleCount();
 }

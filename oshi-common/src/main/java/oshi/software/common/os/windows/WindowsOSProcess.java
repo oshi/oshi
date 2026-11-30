@@ -66,11 +66,13 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
     private final Supplier<Triplet<String, String, Map<String, String>>> cwdCmdEnv = memoize(
             this::queryCwdCommandlineEnvironment);
     private final AtomicReference<@Nullable Map<Integer, ThreadPerfCounterBlock>> tcb = new AtomicReference<>();
+    // Neither changes while the process runs, and reading them opens a handle to the process, so each is read once,
+    // when first asked for, rather than on every listing and update
+    private final Supplier<Pair<String, Integer>> pathBitness = memoize(this::queryPathAndBitness);
 
     private volatile long workingSetSize;
     private volatile long privateWorkingSetSize;
     private volatile long openFiles;
-    private volatile int bitness;
     private volatile long pageFaults;
 
     /**
@@ -86,7 +88,6 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
             Map<Integer, WtsInfo> processWtsMap, @Nullable Map<Integer, ThreadPerfCounterBlock> threadMap) {
         super(pid);
         this.os = os;
-        this.bitness = os.getBitness();
         updateAttributes(processMap.get(pid), processWtsMap.get(pid), threadMap);
     }
 
@@ -174,9 +175,27 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
     }
 
     @Override
-    public int getBitness() {
-        return this.bitness;
+    public String getPath() {
+        String nativePath = pathBitness.get().getA();
+        return nativePath.isEmpty() ? super.getPath() : nativePath;
     }
+
+    @Override
+    public int getBitness() {
+        return pathBitness.get().getB();
+    }
+
+    private Pair<String, Integer> queryPathAndBitness() {
+        return queryPathAndBitness(this.os.getBitness());
+    }
+
+    /**
+     * Opens a handle to this process to read its executable path and whether it runs under WOW64.
+     *
+     * @param osBitness the operating system's bitness, which a process has unless it runs under WOW64
+     * @return the path, or an empty string if it cannot be read, and the bitness
+     */
+    protected abstract Pair<String, Integer> queryPathAndBitness(int osBitness);
 
     @Override
     public long getMinorFaults() {
@@ -317,24 +336,6 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
         }
 
         return !this.state.equals(INVALID);
-    }
-
-    /**
-     * Sets the process bitness. Used by subclasses to update after WOW64 check.
-     *
-     * @param bitness the bitness to set
-     */
-    protected void setBitness(int bitness) {
-        this.bitness = bitness;
-    }
-
-    /**
-     * Sets the process executable path. Used by subclasses to update after native query.
-     *
-     * @param path the path to set
-     */
-    protected void setPath(String path) {
-        this.path = path;
     }
 
     /**
