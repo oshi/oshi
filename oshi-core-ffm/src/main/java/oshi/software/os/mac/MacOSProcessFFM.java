@@ -147,12 +147,11 @@ public class MacOSProcessFFM extends MacOSProcess {
             // and a few kilobytes are typical
             if (0 == MacSystemFunctions.sysctl(callState, mibSeg, mib.length, MemorySegment.NULL, sizeSeg,
                     MemorySegment.NULL, 0L) && sizeSeg.get(JAVA_LONG, 0) > 0) {
-                // The kernel truncates rather than fails when the buffer is short, so leave room beyond the probe and
-            // treat a buffer it filled as possibly truncated: arguments that grew between the calls are read again at the
-            // limit, which always holds them
+                // The kernel truncates rather than fails when the buffer is short, so leave room beyond the probe.
+                // A read that fills the buffer may be truncated, so arguments that grew between the calls are read
+                // again at the limit, which always holds them.
                 long needed = sizeSeg.get(JAVA_LONG, 0);
-                for (long capacity : new long[] { Math.min(needed + ARGS_SLACK, ARGMAX),
-                        Math.max(needed, ARGMAX) }) {
+                for (long capacity : new long[] { Math.min(needed + ARGS_SLACK, ARGMAX), Math.max(needed, ARGMAX) }) {
                     MemorySegment procargs = arena.allocate(capacity);
                     sizeSeg.set(JAVA_LONG, 0, capacity);
                     if (0 == MacSystemFunctions.sysctl(callState, mibSeg, mib.length, procargs, sizeSeg,

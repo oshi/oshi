@@ -96,9 +96,9 @@ public class MacOSProcessJNA extends MacOSProcess {
         // Ask how much there is before allocating: the limit is a megabyte, and a few kilobytes are typical
         size_t.ByReference size = new size_t.ByReference();
         if (0 == SystemB.INSTANCE.sysctl(mib, mib.length, null, size, null, size_t.ZERO) && size.longValue() > 0) {
-            // The kernel truncates rather than fails when the buffer is short, so leave room beyond the probe and
-            // treat a buffer it filled as possibly truncated: arguments that grew between the calls are read again at the
-            // limit, which always holds them
+            // The kernel truncates rather than fails when the buffer is short, so leave room beyond the probe.
+            // A read that fills the buffer may be truncated, so arguments that grew between the calls are read
+            // again at the limit, which always holds them.
             long needed = size.longValue();
             for (long capacity : new long[] { Math.min(needed + ARGS_SLACK, ARGMAX), Math.max(needed, ARGMAX) }) {
                 try (Memory procargs = new Memory(capacity)) {
