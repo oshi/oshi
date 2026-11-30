@@ -7,6 +7,7 @@ package oshi.software.common.os.windows;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.lessThan;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -231,6 +232,21 @@ class WindowsProcessCacheTest {
         }
         // One read serves the listing and every update made while it is cached; allow a second for a slow machine
         assertThat("Updates should not each read every process", os.processReads.get(), lessThan(PROCESSES));
+    }
+
+    @Test
+    void testUpTimeAdvancesBetweenUpdatesFromOneCachedRead() throws InterruptedException {
+        FixtureOperatingSystem os = new FixtureOperatingSystem();
+        OSProcess process = os.getProcess(FIRST_PID);
+        assertNotNull(process);
+        // The cached block says 5 ms, as when it was read; the process started at 1000 ms after the epoch
+        long firstUpTime = process.getUpTime();
+        assertThat(firstUpTime, is(greaterThan(5L)));
+        Thread.sleep(20L);
+        assertThat(process.updateAttributes(), is(true));
+        assertThat("Up time should advance with the fresh CPU times, whether or not the block was read again",
+                process.getUpTime(), is(greaterThan(firstUpTime)));
+        assertThat(process.getStartTime(), is(1000L));
     }
 
     @Test

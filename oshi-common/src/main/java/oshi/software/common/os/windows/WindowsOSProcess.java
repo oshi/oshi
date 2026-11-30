@@ -285,7 +285,9 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
         this.workingSetSize = pcb.getWorkingSetSize();
         this.privateWorkingSetSize = pcb.getPrivateWorkingSetSize();
         this.startTime = pcb.getStartTime();
-        this.upTime = pcb.getUpTime();
+        // Measured to now rather than taken from the block, which may have been read up to a memoizer period before
+        // the WTS data queried for this update: a caller divides that data's CPU times by this up time
+        this.upTime = Math.max(1L, System.currentTimeMillis() - pcb.getStartTime());
         this.bytesRead = pcb.getBytesRead();
         this.bytesWritten = pcb.getBytesWritten();
         this.pageFaults = pcb.getPageFaults();
