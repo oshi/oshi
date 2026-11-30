@@ -4,7 +4,6 @@
  */
 package oshi.software.os.mac;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -54,11 +53,7 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     }
 
     public MacOperatingSystemJNA() {
-        super(SysctlUtil.sysctl("kern.maxproc", 0x1000));
-    }
-
-    protected MacOperatingSystemJNA(int maxproc) {
-        super(maxproc);
+        super();
     }
 
     @Override
@@ -87,21 +82,12 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     }
 
     @Override
-    public List<OSProcess> queryAllProcesses() {
-        List<OSProcess> procs = new ArrayList<>();
-        int[] pids = new int[this.maxProc];
-        Arrays.fill(pids, -1);
-        int numberOfProcesses = SystemB.INSTANCE.proc_listpids(SystemB.PROC_ALL_PIDS, 0, pids,
-                pids.length * SystemB.INT_SIZE) / SystemB.INT_SIZE;
-        for (int i = 0; i < numberOfProcesses; i++) {
-            if (pids[i] >= 0) {
-                OSProcess proc = getProcess(pids[i]);
-                if (proc != null) {
-                    procs.add(proc);
-                }
-            }
-        }
-        return procs;
+    protected int[] queryPids(int type, int typeinfo) {
+        // A null buffer returns a padded estimate of the space needed, not a count; fill a buffer to count
+        int[] pids = new int[SystemB.INSTANCE.proc_listpids(type, typeinfo, null, 0) / SystemB.INT_SIZE + 10];
+        int count = SystemB.INSTANCE.proc_listpids(type, typeinfo, pids, pids.length * SystemB.INT_SIZE)
+                / SystemB.INT_SIZE;
+        return Arrays.copyOf(pids, Math.max(0, Math.min(count, pids.length)));
     }
 
     @Override
@@ -113,14 +99,6 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     @Override
     public int getProcessId() {
         return SystemB.INSTANCE.getpid();
-    }
-
-    @Override
-    public int getProcessCount() {
-        // A null buffer returns a padded estimate of the space needed, not a count; fill a buffer to count
-        int[] pids = new int[SystemB.INSTANCE.proc_listpids(SystemB.PROC_ALL_PIDS, 0, null, 0) / SystemB.INT_SIZE + 10];
-        return Math.min(SystemB.INSTANCE.proc_listpids(SystemB.PROC_ALL_PIDS, 0, pids, pids.length * SystemB.INT_SIZE)
-                / SystemB.INT_SIZE, pids.length);
     }
 
     @Override

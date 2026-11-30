@@ -36,7 +36,10 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
         this.isElevated = elevated;
     }
 
-    private final Supplier<Pair<Long, Long>> establishedv4v6 = memoize(NetStat::queryTcpnetstat, defaultExpiration());
+    // Shared by every instance: the operating system object returns a new one from each call, so an instance's own
+    // memoizer would run netstat once for the IPv4 statistics and again for the IPv6
+    private static final Supplier<Pair<Long, Long>> ESTABLISHED_V4_V6 = memoize(NetStat::queryTcpnetstat,
+            defaultExpiration());
     private final Supplier<BsdTcpstat> tcpstat = memoize(this::queryTcpstat, defaultExpiration());
     private final Supplier<BsdUdpstat> udpstat = memoize(this::queryUdpstat, defaultExpiration());
     // With elevated permissions use tcpstat only
@@ -76,7 +79,7 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
     public TcpStats getTCPv4Stats() {
         BsdTcpstat tcp = tcpstat.get();
         if (this.isElevated) {
-            return new TcpStats(establishedv4v6.get().getA(), ParseUtil.unsignedIntToLong(tcp.tcps_connattempt),
+            return new TcpStats(ESTABLISHED_V4_V6.get().getA(), ParseUtil.unsignedIntToLong(tcp.tcps_connattempt),
                     ParseUtil.unsignedIntToLong(tcp.tcps_accepts), ParseUtil.unsignedIntToLong(tcp.tcps_conndrops),
                     ParseUtil.unsignedIntToLong(tcp.tcps_drops), ParseUtil.unsignedIntToLong(tcp.tcps_sndpack),
                     ParseUtil.unsignedIntToLong(tcp.tcps_rcvpack), ParseUtil.unsignedIntToLong(tcp.tcps_sndrexmitpack),
@@ -86,7 +89,7 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
         }
         BsdIpstat ip = ipstat.get();
         BsdUdpstat udp = udpstat.get();
-        return new TcpStats(establishedv4v6.get().getA(), ParseUtil.unsignedIntToLong(tcp.tcps_connattempt),
+        return new TcpStats(ESTABLISHED_V4_V6.get().getA(), ParseUtil.unsignedIntToLong(tcp.tcps_connattempt),
                 ParseUtil.unsignedIntToLong(tcp.tcps_accepts), ParseUtil.unsignedIntToLong(tcp.tcps_conndrops),
                 ParseUtil.unsignedIntToLong(tcp.tcps_drops),
                 Math.max(0L, ParseUtil.unsignedIntToLong(ip.ips_localout - udp.udps_opackets)),
@@ -108,7 +111,7 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
         // increment at all, which leaves the segments received uncorrected. They are too far from a datagram count
         // to report as one, which is why getUDPv6Stats() is left to the zeros of the superclass, but subtracting
         // what they do account for still brings this estimate closer than not subtracting it.
-        return new TcpStats(establishedv4v6.get().getB(), 0L, 0L, 0L, 0L,
+        return new TcpStats(ESTABLISHED_V4_V6.get().getB(), 0L, 0L, 0L, 0L,
                 Math.max(0L, ip6.ip6s_localout - ParseUtil.unsignedIntToLong(udp.udps_snd6_swcsum)),
                 Math.max(0L, ip6.ip6s_total - ParseUtil.unsignedIntToLong(udp.udps_rcv6_swcsum)), 0L, 0L, 0L);
     }

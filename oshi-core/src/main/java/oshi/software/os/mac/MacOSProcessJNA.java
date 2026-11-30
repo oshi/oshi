@@ -50,6 +50,8 @@ public class MacOSProcessJNA extends MacOSProcess {
     private static final Logger LOG = LoggerFactory.getLogger(MacOSProcessJNA.class);
 
     private static final int ARGMAX = SysctlUtil.sysctl("kern.argmax", 0);
+    // Room beyond the size a probe reports, so a read that fills the buffer is known to be possibly truncated
+    private static final long ARGS_SLACK = 4096L;
     private static final long TICKS_PER_MS;
     static {
         // default to 1 tick per nanosecond
@@ -91,21 +93,29 @@ public class MacOSProcessJNA extends MacOSProcess {
         mib[0] = 1; // CTL_KERN
         mib[1] = 49; // KERN_PROCARGS2
         mib[2] = pid;
-        // Allocate memory for arguments
-        try (Memory procargs = new Memory(ARGMAX)) {
-            procargs.clear();
-            size_t.ByReference size = new size_t.ByReference(ARGMAX);
-            // Fetch arguments
-            if (0 == SystemB.INSTANCE.sysctl(mib, mib.length, procargs, size, null, size_t.ZERO)) {
-                int len = (int) size.longValue();
-                return parseProcArgs(procargs.getByteArray(0, len), len);
+        // Ask how much there is before allocating: the limit is a megabyte, and a few kilobytes are typical
+        size_t.ByReference size = new size_t.ByReference();
+        if (0 == SystemB.INSTANCE.sysctl(mib, mib.length, null, size, null, size_t.ZERO) && size.longValue() > 0) {
+            // The kernel truncates rather than fails when the buffer is short, so leave room beyond the probe.
+            // A read that fills the buffer may be truncated, so arguments that grew between the calls are read
+            // again at the limit, which always holds them.
+            long needed = size.longValue();
+            for (long capacity : new long[] { Math.min(needed + ARGS_SLACK, ARGMAX), Math.max(needed, ARGMAX) }) {
+                try (Memory procargs = new Memory(capacity)) {
+                    size.setValue(new size_t(capacity));
+                    if (0 == SystemB.INSTANCE.sysctl(mib, mib.length, procargs, size, null, size_t.ZERO)
+                            && (size.longValue() < capacity || capacity >= ARGMAX)) {
+                        int len = (int) size.longValue();
+                        return parseProcArgs(procargs.getByteArray(0, len), len);
+                    }
+                }
             }
-            // Don't warn for pid 0
-            if (pid > 0 && LOG_MAC_SYSCTL_WARNING) {
-                LOG.warn(
-                        "Failed sysctl call for process arguments (kern.procargs2), process {} may not exist. Error code: {}",
-                        pid, Native.getLastError());
-            }
+        }
+        // Don't warn for pid 0
+        if (pid > 0 && LOG_MAC_SYSCTL_WARNING) {
+            LOG.warn(
+                    "Failed sysctl call for process arguments (kern.procargs2), process {} may not exist. Error code: {}",
+                    pid, Native.getLastError());
         }
         return new Pair<>(Collections.emptyList(), Collections.emptyMap());
     }
@@ -164,11 +174,7 @@ public class MacOSProcessJNA extends MacOSProcess {
             this.state = stateFromStatus(taskAllInfo.pbsd.pbi_status);
             this.parentProcessID = taskAllInfo.pbsd.pbi_ppid;
             this.userID = Integer.toString(taskAllInfo.pbsd.pbi_uid);
-            Passwd pwuid = SystemB.INSTANCE.getpwuid(taskAllInfo.pbsd.pbi_uid);
-            this.user = pwuid == null ? Integer.toString(taskAllInfo.pbsd.pbi_uid) : pwuid.pw_name;
             this.groupID = Integer.toString(taskAllInfo.pbsd.pbi_gid);
-            Group grgid = SystemB.INSTANCE.getgrgid(taskAllInfo.pbsd.pbi_gid);
-            this.group = grgid == null ? Integer.toString(taskAllInfo.pbsd.pbi_gid) : grgid.gr_name;
             this.threadCount = taskAllInfo.ptinfo.pti_threadnum;
             this.priority = taskAllInfo.ptinfo.pti_priority;
             this.virtualSize = taskAllInfo.ptinfo.pti_virtual_size;
@@ -211,11 +217,28 @@ public class MacOSProcessJNA extends MacOSProcess {
                 }
             }
         }
+        return true;
+    }
+
+    @Override
+    protected String queryUserName(int uid) {
+        Passwd pwuid = SystemB.INSTANCE.getpwuid(uid);
+        return pwuid == null || pwuid.pw_name == null ? "" : pwuid.pw_name;
+    }
+
+    @Override
+    protected String queryGroupName(int gid) {
+        Group grgid = SystemB.INSTANCE.getgrgid(gid);
+        return grgid == null || grgid.gr_name == null ? "" : grgid.gr_name;
+    }
+
+    @Override
+    protected String queryCurrentWorkingDirectory() {
         try (CloseableVnodePathInfo vpi = new CloseableVnodePathInfo()) {
             if (0 < SystemB.INSTANCE.proc_pidinfo(getProcessID(), PROC_PIDVNODEPATHINFO, 0, vpi, vpi.size())) {
-                this.currentWorkingDirectory = Native.toString(vpi.pvi_cdir.vip_path, StandardCharsets.UTF_8);
+                return Native.toString(vpi.pvi_cdir.vip_path, StandardCharsets.UTF_8);
             }
         }
-        return true;
+        return "";
     }
 }
