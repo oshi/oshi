@@ -13,8 +13,6 @@ import static oshi.software.os.OSProcess.State.STOPPED;
 import static oshi.software.os.OSProcess.State.SUSPENDED;
 import static oshi.software.os.OSProcess.State.WAITING;
 
-import java.util.Collections;
-
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
@@ -55,8 +53,11 @@ public class WindowsOSThread extends AbstractOSThread {
      */
     @Override
     public boolean updateAttributes() {
-        ThreadPerfCounterBlock pcb = this.os.resolveThreadMap(Collections.singleton(getOwningProcessId()))
-                .get(getThreadId());
+        ThreadPerfCounterBlock pcb = this.os.getCachedThreadMap().get(getThreadId());
+        // Windows reuses thread IDs, so a block under this ID may belong to a thread of another process
+        if (pcb != null && pcb.getOwningProcessID() != getOwningProcessId()) {
+            pcb = null;
+        }
         return updateAttributes(getProcName(), pcb);
     }
 

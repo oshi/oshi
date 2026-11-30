@@ -181,15 +181,7 @@ public abstract class WindowsOperatingSystem extends AbstractOperatingSystem {
         return resolveProcessMap(null);
     }
 
-    /**
-     * Fetches the cached performance data for processes, from the registry if it is available and from performance
-     * counters otherwise.
-     *
-     * @param pids the process IDs wanted, which narrows only an uncached performance counter query, or {@code null} for
-     *             all processes
-     * @return A map of process ID to performance counter block, which may hold processes other than those asked for
-     */
-    Map<Integer, ProcessPerfCounterBlock> resolveProcessMap(@Nullable Collection<Integer> pids) {
+    private Map<Integer, ProcessPerfCounterBlock> resolveProcessMap(@Nullable Collection<Integer> pids) {
         // Get data from the registry if possible
         Map<Integer, ProcessPerfCounterBlock> processMap = processMapFromRegistry.get();
         // otherwise performance counters with WMI backup
@@ -200,28 +192,24 @@ public abstract class WindowsOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Fetches the cached performance data for threads, from the registry if it is available and from performance
-     * counters otherwise. Every thread on the system comes from one read, so a caller asking about each process in turn
-     * shares it.
+     * Fetches the cached performance data for every thread on the system, from the registry if it is available and from
+     * performance counters otherwise. A caller asking about each process or thread in turn shares one read.
      *
-     * @param pids the IDs of the processes whose threads are wanted, which narrows only an uncached performance counter
-     *             query, or {@code null} for all processes
-     * @return A map of thread ID to performance counter block, which may hold threads of other processes; empty if
-     *         neither source returned data
+     * @return A map of thread ID to performance counter block, empty if neither source returned data
      */
-    Map<Integer, ThreadPerfCounterBlock> resolveThreadMap(@Nullable Collection<Integer> pids) {
+    Map<Integer, ThreadPerfCounterBlock> getCachedThreadMap() {
         // Get data from the registry if possible
         Map<Integer, ThreadPerfCounterBlock> threadMap = threadMapFromRegistry.get();
         // otherwise performance counters with WMI backup
         if (threadMap == null || threadMap.isEmpty()) {
-            threadMap = (pids == null) ? threadMapFromPerfCounters.get() : buildThreadMapFromPerfCounters(pids);
+            threadMap = threadMapFromPerfCounters.get();
         }
         return threadMap == null ? Collections.emptyMap() : threadMap;
     }
 
     private List<OSProcess> processMapToList(@Nullable Collection<Integer> pids) {
         Map<Integer, ProcessPerfCounterBlock> processMap = resolveProcessMap(pids);
-        Map<Integer, ThreadPerfCounterBlock> threadMap = USE_PROCSTATE_SUSPENDED ? resolveThreadMap(pids) : null;
+        Map<Integer, ThreadPerfCounterBlock> threadMap = USE_PROCSTATE_SUSPENDED ? getCachedThreadMap() : null;
 
         Map<Integer, WtsInfo> processWtsMap = queryProcessWtsMap(pids);
 

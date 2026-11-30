@@ -54,8 +54,15 @@ class WindowsProcessCacheTest {
         private final Map<Integer, ThreadPerfCounterBlock> threads = new ConcurrentHashMap<>();
         private final AtomicInteger processReads = new AtomicInteger();
         private final AtomicInteger threadReads = new AtomicInteger();
+        // Whether the registry performance data is available, or the performance counter fallback is in use
+        private final boolean registry;
 
         private FixtureOperatingSystem() {
+            this(true);
+        }
+
+        private FixtureOperatingSystem(boolean registry) {
+            this.registry = registry;
             for (int i = 0; i < PROCESSES; i++) {
                 int pid = FIRST_PID + i;
                 processes.put(pid,
@@ -72,6 +79,9 @@ class WindowsProcessCacheTest {
         @Override
         protected @Nullable Map<Integer, ProcessPerfCounterBlock> buildProcessMapFromRegistry(
                 @Nullable Collection<Integer> pids) {
+            if (!registry) {
+                return null;
+            }
             processReads.incrementAndGet();
             return processes;
         }
@@ -79,12 +89,16 @@ class WindowsProcessCacheTest {
         @Override
         protected @Nullable Map<Integer, ProcessPerfCounterBlock> buildProcessMapFromPerfCounters(
                 @Nullable Collection<Integer> pids) {
-            throw new UnsupportedOperationException("The registry data is present");
+            processReads.incrementAndGet();
+            return processes;
         }
 
         @Override
         protected @Nullable Map<Integer, ThreadPerfCounterBlock> buildThreadMapFromRegistry(
                 @Nullable Collection<Integer> pids) {
+            if (!registry) {
+                return null;
+            }
             threadReads.incrementAndGet();
             return threads;
         }
@@ -92,7 +106,8 @@ class WindowsProcessCacheTest {
         @Override
         protected @Nullable Map<Integer, ThreadPerfCounterBlock> buildThreadMapFromPerfCounters(
                 @Nullable Collection<Integer> pids) {
-            throw new UnsupportedOperationException("The registry data is present");
+            threadReads.incrementAndGet();
+            return threads;
         }
 
         @Override
@@ -253,6 +268,35 @@ class WindowsProcessCacheTest {
             }
         }
         assertThat("Threads should not each read every thread", os.threadReads.get(), lessThan(PROCESSES));
+    }
+
+    @Test
+    void testFallbackReadsAreSharedToo() {
+        // Without the registry data, the performance counter query for every process or thread is cached the same way
+        FixtureOperatingSystem os = new FixtureOperatingSystem(false);
+        for (OSProcess process : os.getProcesses()) {
+            assertThat(process.updateAttributes(), is(true));
+            assertThat(process.getContextSwitches(), is(2L * process.getProcessID() + 1));
+            for (OSThread thread : process.getThreadDetails()) {
+                assertThat(thread.updateAttributes(), is(true));
+            }
+        }
+        assertThat("Updates should not each query every process", os.processReads.get(), lessThan(PROCESSES));
+        assertThat("Processes and threads should not each query every thread", os.threadReads.get(),
+                lessThan(PROCESSES));
+    }
+
+    @Test
+    void testThreadUpdateRejectsAReusedThreadId() {
+        FixtureOperatingSystem os = new FixtureOperatingSystem();
+        OSProcess process = os.getProcess(FIRST_PID);
+        assertNotNull(process);
+        OSThread thread = process.getThreadDetails().get(0);
+        int tid = thread.getThreadId();
+        // The thread exits, and a thread of another process is given its ID
+        os.threads.put(tid, new ThreadPerfCounterBlock("0", tid, FIRST_PID + 1, 1000L, 0L, 0L, 8, 5, 0, 0L, 999L));
+        assertThat(thread.updateAttributes(), is(false));
+        assertThat(thread.getState(), is(State.INVALID));
     }
 
     @Test

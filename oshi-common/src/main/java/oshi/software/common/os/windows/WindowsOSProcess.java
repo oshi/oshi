@@ -233,7 +233,7 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
         }
         if (threads == null) {
             // One read of every thread on the system, shared with the other processes a caller asks about
-            threads = this.os.resolveThreadMap(Collections.singleton(this.getProcessID()));
+            threads = this.os.getCachedThreadMap();
         }
         return new Pair<>(threads, procName);
     }
@@ -251,10 +251,10 @@ public abstract class WindowsOSProcess extends AbstractOSProcess {
         Set<Integer> pids = Collections.singleton(pid);
         WtsInfo wts = this.os.queryProcessWtsMap(pids).get(pid);
         // The performance data is cached, so it can still name a process that has exited; the WTS query is fresh
-        ProcessPerfCounterBlock pcb = wts == null ? null : this.os.resolveProcessMap(pids).get(pid);
+        ProcessPerfCounterBlock pcb = wts == null ? null : this.os.getCachedProcessMap().get(pid);
         // When this build does not query threads, hand back the existing map so the writer republishes it unchanged
         // rather than discarding it
-        Map<Integer, ThreadPerfCounterBlock> threadMap = USE_PROCSTATE_SUSPENDED ? this.os.resolveThreadMap(pids)
+        Map<Integer, ThreadPerfCounterBlock> threadMap = USE_PROCSTATE_SUSPENDED ? this.os.getCachedThreadMap()
                 : getTcb();
         return updateAttributes(pcb, wts, threadMap);
     }
