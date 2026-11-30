@@ -114,8 +114,14 @@ class AbstractNetworkParamsTest {
             start = System.nanoTime();
             assertThat(params.getDomainName(), is(""));
             long secondMillis = (System.nanoTime() - start) / 1_000_000L;
-            assertThat("The timed-out result should be kept rather than waited for again", secondMillis,
-                    is(lessThan(150L)));
+            if (Memoizer.defaultExpiration() > 0) {
+                assertThat("The timed-out result should be kept rather than waited for again", secondMillis,
+                        is(lessThan(150L)));
+            } else {
+                // With no positive memoizer period an unfinished answer is not kept, so the second call waits again,
+                // still within the bound
+                assertThat(secondMillis, is(lessThan(2_000L)));
+            }
             assertThat("A lookup still running should not be repeated", lookups.get(), is(1));
         } finally {
             release.countDown();
