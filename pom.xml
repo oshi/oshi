@@ -126,8 +126,8 @@
         <junit.parallel.fixed.parallelism>2</junit.parallel.fixed.parallelism>
         <junit.parallel.fixed.max-pool-size>4</junit.parallel.fixed.max-pool-size>
         <!-- Fails a test that runs this long by name, rather than leaving a hang to the CI job's limit. On hardware
-             the slowest test takes a few seconds; the few that dump the whole system or wait on purpose carry their
-             own @Timeout. The emulated guests in vm.yaml, where a test can take thirty times as long, pass a longer
+             the slowest test takes a few seconds; the three that dump the whole system carry their own
+             @Timeout. The emulated guests in vm.yaml, where a test can take thirty times as long, pass a longer
              limit from .github/vm/test.sh. A separate thread lets the timeout fail a test blocked in native code or on
              a child process, which an interrupt cannot stop. -->
         <junit.timeout.default>60 s</junit.timeout.default>

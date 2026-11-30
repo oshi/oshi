@@ -16,7 +16,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -25,7 +24,6 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -139,8 +137,6 @@ class NativeComparisonTest {
 
     /** Compares max and per-core current CPU frequencies. */
     @RetryingComparison
-    // Samples current frequencies in both backends, which takes over a minute under riscv64 emulation
-    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     void processorFrequencies() {
         CentralProcessor jna = jnaHal.getProcessor();
         CentralProcessor ffm = ffmHal.getProcessor();
@@ -1034,8 +1030,6 @@ class NativeComparisonTest {
     // ---- OS: Installed Applications ----
 
     @Test
-    // Runs the package manager in both backends, seconds on hardware and more under emulation
-    @Timeout(value = 5, unit = TimeUnit.MINUTES)
     void installedApplications() {
         Set<String> jna = jnaOs.getInstalledApplications().stream().map(ApplicationInfo::getName)
                 .collect(Collectors.toSet());

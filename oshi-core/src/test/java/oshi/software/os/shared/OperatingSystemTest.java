@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -38,7 +37,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledForJreRange;
 import org.junit.jupiter.api.condition.JRE;
 
@@ -306,8 +304,6 @@ class OperatingSystemTest {
      * Tests process query by pid list
      */
     @Test
-    // Queries every process, which takes under a minute even under emulation
-    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     void testProcessQueryByList() {
         OperatingSystem system = createOperatingSystem();
         assertThat("OS family shouldn't be null", system.getFamily(), is(notNullValue()));
@@ -350,8 +346,6 @@ class OperatingSystemTest {
      * Tests child and dependent process getter
      */
     @Test
-    // Queries every process several times, which takes under a minute even under emulation
-    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     void testGetChildAndDependentProcesses() {
         // Testing child processes is tricky because we don't really know a priori what
         // processes might have children, and if we do test the full list vs. individual
