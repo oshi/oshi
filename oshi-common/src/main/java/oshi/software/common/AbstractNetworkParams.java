@@ -61,17 +61,17 @@ public abstract class AbstractNetworkParams implements NetworkParams {
 
     @Override
     public String getDomainName() {
-        InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis());
+        InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis(), lookupCacheNanos());
         if (addr == null) {
             return "";
         }
-        return ParseUtil
-                .getStringValueOrEmpty(this.canonicalName.get(addr::getCanonicalHostName, lookupTimeoutMillis()));
+        return ParseUtil.getStringValueOrEmpty(
+                this.canonicalName.get(addr::getCanonicalHostName, lookupTimeoutMillis(), lookupCacheNanos()));
     }
 
     @Override
     public String getHostName() {
-        InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis());
+        InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis(), lookupCacheNanos());
         if (addr == null) {
             return "";
         }
@@ -92,6 +92,16 @@ public abstract class AbstractNetworkParams implements NetworkParams {
      */
     protected long lookupTimeoutMillis() {
         return GlobalConfig.get(GlobalConfig.OSHI_OS_HOSTNAME_LOOKUP_TIMEOUT, 500);
+    }
+
+    /**
+     * Gets how long to keep a name lookup's result, including the empty answer of one that did not finish in time, from
+     * when the call returns: the memoizer's period.
+     *
+     * @return the period in nanoseconds; negative to keep a finished result for good
+     */
+    protected long lookupCacheNanos() {
+        return defaultExpiration();
     }
 
     /**
@@ -123,49 +133,75 @@ public abstract class AbstractNetworkParams implements NetworkParams {
         }
 
         /**
-         * Gets the result of the lookup, starting it if none is running and no result is current.
+         * Gets the result of the lookup, starting it if none is running and no result is current. Callers wait for the
+         * lookup outside this object's lock, so each waits at most the timeout from its own call, however many are
+         * waiting.
          *
          * @param lookup        the lookup to run if one must be started
          * @param timeoutMillis the longest time to wait for it
+         * @param ttlNanos      how long to keep the result from when the call returns; negative to keep a finished
+         *                      result for good
          * @return the result, or {@code null} if the lookup failed or did not finish in time
          */
-        private synchronized @Nullable T get(Callable<@Nullable T> lookup, long timeoutMillis) {
-            if (this.hasResult && (this.keepForever || System.nanoTime() - this.expiresAt < 0)) {
-                return this.result;
-            }
-            FutureTask<@Nullable T> task = this.pending;
-            if (task == null) {
-                task = new FutureTask<>(lookup);
-                // Its own thread, so another lookup that is stuck cannot delay this one, and a daemon, so a lookup the
-                // resolver never answers cannot keep the JVM alive
-                Thread thread = new Thread(task, this.threadName);
-                thread.setDaemon(true);
-                thread.start();
-                this.pending = task;
+        private @Nullable T get(Callable<@Nullable T> lookup, long timeoutMillis, long ttlNanos) {
+            FutureTask<@Nullable T> task;
+            synchronized (this) {
+                if (this.hasResult && (this.keepForever || System.nanoTime() - this.expiresAt < 0)) {
+                    return this.result;
+                }
+                task = this.pending;
+                if (task == null) {
+                    task = new FutureTask<>(lookup);
+                    // Its own thread, so another lookup that is stuck cannot delay this one, and a daemon, so a lookup
+                    // the resolver never answers cannot keep the JVM alive
+                    Thread thread = new Thread(task, this.threadName);
+                    thread.setDaemon(true);
+                    thread.start();
+                    this.pending = task;
+                }
             }
             T value = null;
             boolean finished = true;
             try {
                 value = task.get(timeoutMillis, TimeUnit.MILLISECONDS);
-                this.pending = null;
             } catch (TimeoutException e) {
                 finished = false;
                 LOG.debug("Name lookup did not finish within {} ms", timeoutMillis);
             } catch (ExecutionException e) {
                 LOG.debug("Name lookup failed", e);
-                this.pending = null;
             } catch (InterruptedException e) {
                 finished = false;
                 Thread.currentThread().interrupt();
             }
-            long ttlNanos = defaultExpiration();
-            this.result = value;
-            this.hasResult = true;
-            // An unfinished lookup's answer is kept only for a non-negative period, as keeping it forever would leave
-            // the name unresolved for good
-            this.keepForever = finished && ttlNanos < 0;
-            this.expiresAt = System.nanoTime() + Math.max(ttlNanos, 0L);
-            return value;
+            synchronized (this) {
+                if (!finished && task.isDone()) {
+                    // It finished after this caller stopped waiting, perhaps already recorded by another caller; take
+                    // its result rather than overwrite that one with an empty answer
+                    value = doneValue(task);
+                    finished = true;
+                }
+                if (finished && this.pending == task) {
+                    this.pending = null;
+                }
+                this.result = value;
+                this.hasResult = true;
+                // An unfinished lookup's answer is kept only for a non-negative period, as keeping it forever would
+                // leave the name unresolved for good
+                this.keepForever = finished && ttlNanos < 0;
+                this.expiresAt = System.nanoTime() + Math.max(ttlNanos, 0L);
+                return value;
+            }
+        }
+
+        private static <T> @Nullable T doneValue(FutureTask<@Nullable T> task) {
+            try {
+                return task.get();
+            } catch (ExecutionException e) {
+                return null;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
         }
     }
 

@@ -12,15 +12,18 @@ import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.notNullValue;
 
 import java.net.InetAddress;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
-
-import oshi.util.Memoizer;
 
 class AbstractNetworkParamsTest {
 
@@ -66,12 +69,13 @@ class AbstractNetworkParamsTest {
     /**
      * Stands in for a host whose resolver does not answer until released.
      *
-     * @param release opens the resolver
-     * @param lookups counts the local host lookups started
-     * @param address what the lookup returns once released
+     * @param release    opens the resolver
+     * @param lookups    counts the local host lookups started
+     * @param address    what the lookup returns once released
+     * @param cacheNanos how long the instance keeps a lookup's result
      */
     private static AbstractNetworkParams createStalledParams(CountDownLatch release, AtomicInteger lookups,
-            @Nullable InetAddress address) {
+            @Nullable InetAddress address, long cacheNanos) {
         return new AbstractNetworkParams() {
             @Override
             protected @Nullable InetAddress queryLocalHost() {
@@ -90,6 +94,11 @@ class AbstractNetworkParamsTest {
             }
 
             @Override
+            protected long lookupCacheNanos() {
+                return cacheNanos;
+            }
+
+            @Override
             public String getIpv4DefaultGateway() {
                 return "";
             }
@@ -105,7 +114,8 @@ class AbstractNetworkParamsTest {
     void testLookupThatDoesNotAnswerIsBoundedAndNotWaitedOnAgainAtOnce() {
         CountDownLatch release = new CountDownLatch(1);
         AtomicInteger lookups = new AtomicInteger();
-        AbstractNetworkParams params = createStalledParams(release, lookups, null);
+        // A long cache period, so the timed-out answer is certainly still kept when the second call reads it
+        AbstractNetworkParams params = createStalledParams(release, lookups, null, TimeUnit.MINUTES.toNanos(1));
         try {
             long start = System.nanoTime();
             assertThat(params.getHostName(), is(""));
@@ -114,14 +124,8 @@ class AbstractNetworkParamsTest {
             start = System.nanoTime();
             assertThat(params.getDomainName(), is(""));
             long secondMillis = (System.nanoTime() - start) / 1_000_000L;
-            if (Memoizer.defaultExpiration() > 0) {
-                assertThat("The timed-out result should be kept rather than waited for again", secondMillis,
-                        is(lessThan(150L)));
-            } else {
-                // With no positive memoizer period an unfinished answer is not kept, so the second call waits again,
-                // still within the bound
-                assertThat(secondMillis, is(lessThan(2_000L)));
-            }
+            assertThat("The timed-out result should be kept rather than waited for again", secondMillis,
+                    is(lessThan(150L)));
             assertThat("A lookup still running should not be repeated", lookups.get(), is(1));
         } finally {
             release.countDown();
@@ -133,7 +137,8 @@ class AbstractNetworkParamsTest {
         CountDownLatch release = new CountDownLatch(1);
         AtomicInteger lookups = new AtomicInteger();
         InetAddress address = InetAddress.getByAddress("fixture-host.example", new byte[] { 127, 0, 0, 1 });
-        AbstractNetworkParams params = createStalledParams(release, lookups, address);
+        AbstractNetworkParams params = createStalledParams(release, lookups, address,
+                TimeUnit.MILLISECONDS.toNanos(100));
         assertThat(params.getHostName(), is(""));
         release.countDown();
         // Releasing the resolver lets the lookup finish without saying when, so poll, within a bound, for the next
@@ -141,12 +146,40 @@ class AbstractNetworkParamsTest {
         String hostName = "";
         long deadline = System.nanoTime() + 10_000_000_000L;
         while (!"fixture-host".equals(hostName) && System.nanoTime() - deadline < 0) {
-            // A negative period is a supported setting meaning never refresh; it contributes no wait
-            Thread.sleep(Math.max(Memoizer.defaultExpiration(), 0L) / 1_000_000L + 50L);
+            Thread.sleep(150L);
             hostName = params.getHostName();
         }
         assertThat(hostName, is("fixture-host"));
         assertThat("The finished lookup should be read, not repeated", lookups.get(), is(1));
+    }
+
+    @Test
+    void testConcurrentCallersEachWaitAtMostTheTimeout() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger lookups = new AtomicInteger();
+        // No cache period, so every caller reaches the unfinished lookup rather than a kept answer
+        AbstractNetworkParams params = createStalledParams(release, lookups, null, 0L);
+        int callers = 4;
+        ExecutorService pool = Executors.newFixedThreadPool(callers);
+        try {
+            List<Future<Long>> waits = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                waits.add(pool.submit(() -> {
+                    long start = System.nanoTime();
+                    params.getHostName();
+                    return (System.nanoTime() - start) / 1_000_000L;
+                }));
+            }
+            for (Future<Long> wait : waits) {
+                // Queued behind each other they would take 200, 400, 600 and 800 ms
+                assertThat("Each caller should wait about one timeout, not queue behind the others", wait.get(),
+                        is(lessThan(550L)));
+            }
+            assertThat("The callers should share one lookup", lookups.get(), is(1));
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
     }
 
     @Test
