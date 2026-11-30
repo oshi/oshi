@@ -29,6 +29,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
@@ -80,6 +81,8 @@ final class MemoizerTest {
     }
 
     @Test
+    // Waits out memoizer periods on purpose, several seconds on hardware and more under emulation
+    @Timeout(value = 5, unit = TimeUnit.MINUTES)
     void get() throws Throwable {
         // With max time limits these tests take a minute to run. But with no changes to
         // the memoizer it's simply testing overkill. Use a RNG to limit these tests

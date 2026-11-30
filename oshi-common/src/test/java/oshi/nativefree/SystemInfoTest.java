@@ -30,8 +30,10 @@ import static oshi.util.SystemInfoHelper.printUsbDevices;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
@@ -64,6 +66,8 @@ public class SystemInfoTest {
     }
 
     @Test
+    // Dumps the whole system, which takes a few seconds on hardware and minutes under emulation
+    @Timeout(value = 5, unit = TimeUnit.MINUTES)
     void testPlatformEnum() {
         assertThat("Unsupported OS", PlatformEnum.getCurrentPlatform(), is(not(PlatformEnum.UNKNOWN)));
         main(new String[0]);

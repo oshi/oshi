@@ -33,10 +33,12 @@ import static oshi.util.SystemInfoHelper.printVirtualization;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledForJreRange;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -65,6 +67,8 @@ public class SystemInfoTest { // NOSONAR java:S5786
      * Test that this platform is implemented..
      */
     @Test
+    // Dumps the whole system, which takes a few seconds on hardware and minutes under emulation
+    @Timeout(value = 5, unit = TimeUnit.MINUTES)
     void testPlatformEnum() {
         assertThat("Unsupported OS", PlatformEnum.getCurrentPlatform(), is(not(PlatformEnum.UNKNOWN)));
         // Exercise the main method

@@ -60,7 +60,9 @@ esac
 # native-comparison compiles and runs the oshi.comparison tests, which check that the JNA and FFM
 # implementations agree. It needs JDK 25, and is ignored on an older JDK, whose reactor has no
 # oshi-benchmark module.
-if ./mvnw clean test -B -Pnative-comparison -Dmaven.gitcommitid.skip=true "$@"; then
+# Emulation makes a test take up to thirty times as long as on hardware: the system dumps run past two minutes on
+# riscv64, against the 60 s default sized for hardware.
+if ./mvnw clean test -B -Pnative-comparison -Dmaven.gitcommitid.skip=true "-Djunit.timeout.default=5 m" "$@"; then
   rc=0
 else
   rc=$?
