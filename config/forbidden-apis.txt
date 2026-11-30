@@ -23,3 +23,11 @@ java.lang.Double#parseDouble(java.lang.String)
 @defaultMessage Use oshi.util.LogLevel; the org.slf4j.event package arrived in slf4j-api 1.7.15 and breaks hosts providing an older slf4j (see #3524)
 
 org.slf4j.event.**
+
+@defaultMessage RuntimeMXBean.getName() builds "pid@hostname" by resolving the local host name, which stalls on a host whose name service does not answer (see #3944); get the process ID from the native backend, procfs, or in tests ProcessHandle
+
+java.lang.management.RuntimeMXBean
+
+@defaultMessage java.util.Date is mutable and time-zone confused; use java.time
+
+java.util.Date
