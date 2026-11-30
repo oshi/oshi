@@ -18,6 +18,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -25,11 +29,14 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import oshi.annotation.concurrent.GuardedBy;
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.os.NetworkParams;
 import oshi.util.ExceptionUtil;
 import oshi.util.FileUtil;
+import oshi.util.GlobalConfig;
 import oshi.util.ParseUtil;
+import oshi.util.tuples.Pair;
 
 /**
  * Common NetworkParams implementation.
@@ -49,21 +56,25 @@ public abstract class AbstractNetworkParams implements NetworkParams {
 
     private static final String NAMESERVER = "nameserver";
 
-    private final Supplier<@Nullable InetAddress> localHost = memoize(this::queryLocalHost, defaultExpiration());
+    private final Supplier<@Nullable Pair<String, String>> names = memoize(this::queryNamesBounded,
+            defaultExpiration());
+
+    @GuardedBy("this")
+    private @Nullable FutureTask<@Nullable Pair<String, String>> pendingLookup;
 
     @Override
     public String getDomainName() {
-        InetAddress addr = this.localHost.get();
-        return addr == null ? "" : addr.getCanonicalHostName();
+        Pair<String, String> hostAndCanonical = this.names.get();
+        return hostAndCanonical == null ? "" : hostAndCanonical.getB();
     }
 
     @Override
     public String getHostName() {
-        InetAddress addr = this.localHost.get();
-        if (addr == null) {
+        Pair<String, String> hostAndCanonical = this.names.get();
+        if (hostAndCanonical == null) {
             return "";
         }
-        String hn = addr.getHostName();
+        String hn = hostAndCanonical.getA();
         int dot = hn.indexOf('.');
         if (dot == -1) {
             return hn;
@@ -72,9 +83,58 @@ public abstract class AbstractNetworkParams implements NetworkParams {
     }
 
     /**
+     * Resolves the local host and its names, waiting no longer than the configured timeout. A lookup that has not
+     * finished is waited on again rather than repeated, so a resolver that never answers holds one thread, not one per
+     * call.
+     *
+     * @return the host name and the canonical host name, or {@code null} if the lookup failed or did not finish in time
+     */
+    private synchronized @Nullable Pair<String, String> queryNamesBounded() {
+        FutureTask<@Nullable Pair<String, String>> lookup = this.pendingLookup;
+        if (lookup == null || lookup.isDone()) {
+            lookup = new FutureTask<>(this::queryNames);
+            // Its own thread, so another instance's stuck lookup cannot delay this one, and a daemon, so a lookup the
+            // resolver never answers cannot keep the JVM alive
+            Thread thread = new Thread(lookup, "oshi-hostname-lookup");
+            thread.setDaemon(true);
+            thread.start();
+            this.pendingLookup = lookup;
+        }
+        long timeoutMillis = lookupTimeoutMillis();
+        try {
+            return lookup.get(timeoutMillis, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            LOG.debug("Host name lookup did not finish within {} ms", timeoutMillis);
+        } catch (ExecutionException e) {
+            LOG.debug("Host name lookup failed", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return null;
+    }
+
+    /**
+     * Gets the longest time to wait for the local host's names, from the {@code oshi.os.hostname.lookup.timeout}
+     * configuration.
+     *
+     * @return the timeout in milliseconds
+     */
+    protected long lookupTimeoutMillis() {
+        return GlobalConfig.get(GlobalConfig.OSHI_OS_HOSTNAME_LOOKUP_TIMEOUT, 5000);
+    }
+
+    private @Nullable Pair<String, String> queryNames() {
+        InetAddress addr = queryLocalHost();
+        // Both names can need the name service: the host name when the address was given without one, the canonical
+        // name always
+        return addr == null ? null : new Pair<>(addr.getHostName(), addr.getCanonicalHostName());
+    }
+
+    /**
      * Resolves the local host, the source for both the host name and the domain name when the platform has no better
-     * one. The result is memoized, because the JDK does not cache a failed lookup and both names would otherwise pay a
-     * full failing DNS round trip apiece.
+     * one. {@link #getHostName()} and {@link #getDomainName()} call this on a separate thread, bound the wait for it,
+     * and memoize the names, because the JDK does not cache a failed lookup and both names would otherwise pay a full
+     * failing DNS round trip apiece.
      *
      * @return the local host, or {@code null} if it does not resolve, in which case both names report the empty-string
      *         sentinel

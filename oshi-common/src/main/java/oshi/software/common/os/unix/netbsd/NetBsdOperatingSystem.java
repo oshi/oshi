@@ -5,10 +5,12 @@
 package oshi.software.common.os.unix.netbsd;
 
 import java.io.File;
-import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
+
+import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.common.os.unix.bsd.BsdOperatingSystem;
@@ -21,6 +23,8 @@ import oshi.software.os.NetworkParams;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OSThread;
 import oshi.util.ExecutingCommand;
+import oshi.util.FileUtil;
+import oshi.util.Memoizer;
 import oshi.util.ParseUtil;
 import oshi.util.common.platform.unix.bsd.BsdSysctlUtil;
 import oshi.util.tuples.Pair;
@@ -36,6 +40,12 @@ import oshi.util.tuples.Pair;
  */
 @ThreadSafe
 public class NetBsdOperatingSystem extends BsdOperatingSystem {
+
+    private static final String CURPROC = "/proc/curproc";
+
+    // The ID does not change; a failed read is 0 and is tried again
+    private static final Supplier<Integer> PROCESS_ID = Memoizer.memoizeOnceValid(NetBsdOperatingSystem::queryProcessId,
+            pid -> pid > 0, Memoizer.defaultExpiration());
 
     @Override
     public Pair<String, OSVersionInfo> queryFamilyVersionInfo() {
@@ -102,11 +112,37 @@ public class NetBsdOperatingSystem extends BsdOperatingSystem {
         return new NetBsdOSProcess(pid, psMap, this);
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Without native access the ID is read once, from procfs where it is mounted and otherwise from a shell's parent
+     * process ID, and kept. {@code RuntimeMXBean.getName()} is not used: the JDK builds it by resolving the local host
+     * name on every call, which blocks for as long as an unanswering resolver takes to give up, and every process in a
+     * listing is compared with this ID.
+     */
     @Override
     public int getProcessId() {
-        // RuntimeMXBean name format is "pid@hostname"
-        String name = ManagementFactory.getRuntimeMXBean().getName();
-        return ParseUtil.parseIntOrDefault(name.split("@", -1)[0], 0);
+        return PROCESS_ID.get();
+    }
+
+    private static int queryProcessId() {
+        int pid = parseProcessIdLink(FileUtil.readSymlinkTarget(new File(CURPROC)));
+        if (pid > 0) {
+            return pid;
+        }
+        // A shell started by this JVM has the JVM as its parent
+        List<String> ppid = ExecutingCommand.runNative(new String[] { "/bin/sh", "-c", "echo $PPID" });
+        return ppid.isEmpty() ? 0 : ParseUtil.parseIntOrDefault(ppid.get(0).trim(), 0);
+    }
+
+    /**
+     * Parses the target of procfs's {@code curproc} link, which names the directory of the process reading it.
+     *
+     * @param target the link's target, or {@code null} if it could not be read
+     * @return the process ID, or 0 if there is none
+     */
+    static int parseProcessIdLink(@Nullable String target) {
+        return target == null ? 0 : ParseUtil.parseIntOrDefault(FileUtil.getFileName(target), 0);
     }
 
     @Override

@@ -8,11 +8,13 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.notNullValue;
 
 import java.net.InetAddress;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jspecify.annotations.Nullable;
@@ -57,6 +59,51 @@ class AbstractNetworkParamsTest {
                 return "";
             }
         };
+    }
+
+    @Test
+    void testLookupThatDoesNotAnswerIsBounded() throws InterruptedException {
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger lookups = new AtomicInteger();
+        AbstractNetworkParams params = new AbstractNetworkParams() {
+            @Override
+            protected @Nullable InetAddress queryLocalHost() {
+                lookups.incrementAndGet();
+                // Stands in for a resolver that does not answer
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return null;
+            }
+
+            @Override
+            protected long lookupTimeoutMillis() {
+                return 200L;
+            }
+
+            @Override
+            public String getIpv4DefaultGateway() {
+                return "";
+            }
+
+            @Override
+            public String getIpv6DefaultGateway() {
+                return "";
+            }
+        };
+        try {
+            long start = System.nanoTime();
+            assertThat(params.getHostName(), is(""));
+            Thread.sleep(400L);
+            assertThat(params.getDomainName(), is(""));
+            long elapsedMillis = (System.nanoTime() - start) / 1_000_000L;
+            assertThat("Each call should wait no longer than the timeout", elapsedMillis, is(lessThan(5_000L)));
+            assertThat("A lookup still running should be waited on, not repeated", lookups.get(), is(1));
+        } finally {
+            release.countDown();
+        }
     }
 
     @Test

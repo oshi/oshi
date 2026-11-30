@@ -304,6 +304,13 @@ public final class GlobalConfig {
      */
     public static final String OSHI_OS_UNIX_WHOCOMMAND = "oshi.os.unix.whocommand";
     /**
+     * The longest time in milliseconds that {@code NetworkParams.getHostName()} and {@code getDomainName()} wait for
+     * the name service, on platforms that find the host name by resolving the local host. A resolver that does not
+     * answer would otherwise block the caller for as long as it takes to give up; past this time both report an empty
+     * string. Default is {@code 5000}.
+     */
+    public static final String OSHI_OS_HOSTNAME_LOOKUP_TIMEOUT = "oshi.os.hostname.lookup.timeout";
+    /**
      * Whether to allow use of the kstat2 API on Solaris 11.4+. The new API offers additional features but may have a
      * file descriptor leak when parallel GC is in use. Set to {@code false} to always use the original kstat API.
      * Default is {@code true}.
