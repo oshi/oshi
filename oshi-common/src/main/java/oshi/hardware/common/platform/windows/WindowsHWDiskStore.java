@@ -6,6 +6,8 @@ package oshi.hardware.common.platform.windows;
 
 import static oshi.driver.common.windows.wmi.MSFTStorage.PD_OBJECT_ID;
 import static oshi.driver.common.windows.wmi.MSFTStorage.VD_OBJECT_ID;
+import static oshi.util.Memoizer.defaultExpiration;
+import static oshi.util.Memoizer.memoize;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -274,6 +276,19 @@ public abstract class WindowsHWDiskStore extends AbstractHWDiskStore {
      *         may be empty if the query failed
      */
     protected abstract DiskStats queryReadWriteStats();
+
+    /**
+     * Creates a snapshot of every disk's read/write stats that is cached briefly, so the disks a caller lists or
+     * updates together share one counter query rather than each running it. Each backend keeps one, filled by its own
+     * query.
+     *
+     * @param counterQuery the backend's query of the raw performance counters of every disk
+     * @return a supplier of the cached stats
+     */
+    protected static Supplier<DiskStats> diskStatsSnapshot(
+            Supplier<Pair<List<String>, Map<PhysicalDiskProperty, List<Long>>>> counterQuery) {
+        return memoize(() -> populateDiskStats(null, counterQuery.get()), defaultExpiration());
+    }
 
     /**
      * Populates a DiskStats object from performance counter data.
