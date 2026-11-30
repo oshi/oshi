@@ -80,36 +80,32 @@ public class WindowsOSProcessJNA extends WindowsOSProcess {
     }
 
     @Override
-    protected synchronized boolean updateAttributes(@Nullable ProcessPerfCounterBlock pcb, @Nullable WtsInfo wts,
-            @Nullable Map<Integer, ThreadPerfCounterBlock> threadMap) {
-        if (!super.updateAttributes(pcb, wts, threadMap)) {
-            return false;
-        }
-
+    protected Pair<String, Integer> queryPathAndBitness(int osBitness) {
+        int bitness = osBitness;
+        String path = "";
         final HANDLE pHandle = Kernel32.INSTANCE.OpenProcess(WinNT.PROCESS_QUERY_INFORMATION, false, getProcessID());
         if (pHandle != null) {
             try {
                 // Test for 32-bit process on 64-bit windows
-                if (IS_VISTA_OR_GREATER && getBitness() == 64) {
+                if (IS_VISTA_OR_GREATER && osBitness == 64) {
                     try (CloseableIntByReference wow64 = new CloseableIntByReference()) {
                         if (Kernel32.INSTANCE.IsWow64Process(pHandle, wow64) && wow64.getValue() > 0) {
-                            setBitness(32);
+                            bitness = 32;
                         }
                     }
                 }
                 try { // EXECUTABLEPATH
                     if (IS_WINDOWS7_OR_GREATER) {
-                        setPath(Kernel32Util.QueryFullProcessImageName(pHandle, 0));
+                        path = Kernel32Util.QueryFullProcessImageName(pHandle, 0);
                     }
                 } catch (Win32Exception e) {
-                    // Best-effort path lookup; leave process state and path untouched on failure
+                    // Best-effort path lookup; leave the path to the performance data on failure
                 }
             } finally {
                 Kernel32.INSTANCE.CloseHandle(pHandle);
             }
         }
-
-        return !getState().equals(State.INVALID);
+        return new Pair<>(path, bitness);
     }
 
     @Override

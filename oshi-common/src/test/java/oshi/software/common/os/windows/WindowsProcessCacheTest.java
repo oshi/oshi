@@ -55,6 +55,7 @@ class WindowsProcessCacheTest {
         private final Map<Integer, ThreadPerfCounterBlock> threads = new ConcurrentHashMap<>();
         private final AtomicInteger processReads = new AtomicInteger();
         private final AtomicInteger threadReads = new AtomicInteger();
+        private final AtomicInteger handleOpens = new AtomicInteger();
         // Whether the registry performance data is available, or the performance counter fallback is in use
         private final boolean registry;
 
@@ -192,6 +193,13 @@ class WindowsProcessCacheTest {
         }
 
         @Override
+        protected Pair<String, Integer> queryPathAndBitness(int osBitness) {
+            ((FixtureOperatingSystem) getOs()).handleOpens.incrementAndGet();
+            // Process 105 runs under WOW64
+            return new Pair<>("C:\\native" + getProcessID() + ".exe", getProcessID() == FIRST_PID + 5 ? 32 : osBitness);
+        }
+
+        @Override
         protected String queryCommandLine() {
             return "";
         }
@@ -247,6 +255,27 @@ class WindowsProcessCacheTest {
         assertThat("Up time should advance with the fresh CPU times, whether or not the block was read again",
                 process.getUpTime(), is(greaterThan(firstUpTime)));
         assertThat(process.getStartTime(), is(1000L));
+    }
+
+    @Test
+    void testPathAndBitnessAreReadOnceWhenAskedFor() {
+        FixtureOperatingSystem os = new FixtureOperatingSystem();
+        List<OSProcess> processes = os.getProcesses();
+        for (OSProcess process : processes) {
+            assertThat(process.updateAttributes(), is(true));
+        }
+        assertThat("Listing and updating should open no process handles", os.handleOpens.get(), is(0));
+        OSProcess wow64 = os.getProcess(FIRST_PID + 5);
+        assertNotNull(wow64);
+        assertThat(wow64.getPath(), is("C:\\native" + (FIRST_PID + 5) + ".exe"));
+        assertThat(wow64.getBitness(), is(32));
+        assertThat(wow64.getBitness(), is(32));
+        wow64.updateAttributes();
+        assertThat(wow64.getPath(), is("C:\\native" + (FIRST_PID + 5) + ".exe"));
+        assertThat("One handle serves both values for the life of the object", os.handleOpens.get(), is(1));
+        OSProcess other = os.getProcess(FIRST_PID);
+        assertNotNull(other);
+        assertThat(other.getBitness(), is(64));
     }
 
     @Test

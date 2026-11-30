@@ -95,34 +95,27 @@ public class WindowsOSProcessFFM extends WindowsOSProcess {
     }
 
     @Override
-    protected synchronized boolean updateAttributes(@Nullable ProcessPerfCounterBlock pcb, @Nullable WtsInfo wts,
-            @Nullable Map<Integer, ThreadPerfCounterBlock> threadMap) {
-        if (!super.updateAttributes(pcb, wts, threadMap)) {
-            return false;
-        }
-
+    protected Pair<String, Integer> queryPathAndBitness(int osBitness) {
+        int bitness = osBitness;
+        String path = "";
         Optional<MemorySegment> pHandleOpt = Kernel32FFM.OpenProcess(PROCESS_QUERY_INFORMATION, false, getProcessID());
         if (pHandleOpt.isPresent()) {
             try (NativeHandle pHandle = NativeHandle.of(pHandleOpt.get(), Kernel32FFM::CloseHandle);
                     Arena arena = Arena.ofConfined()) {
                 // Test for 32-bit process on 64-bit windows
-                if (IS_VISTA_OR_GREATER && getBitness() == 64) {
+                if (IS_VISTA_OR_GREATER && osBitness == 64) {
                     MemorySegment wow64 = arena.allocate(JAVA_INT);
                     if (Kernel32FFM.IsWow64Process(pHandle.get(), wow64) && wow64.get(JAVA_INT, 0) > 0) {
-                        setBitness(32);
+                        bitness = 32;
                     }
                 }
                 // EXECUTABLEPATH
                 if (IS_WINDOWS7_OR_GREATER) {
-                    Optional<String> pathOpt = Kernel32FFM.QueryFullProcessImageName(pHandle.get(), 0, arena);
-                    if (pathOpt.isPresent()) {
-                        setPath(pathOpt.get());
-                    }
+                    path = Kernel32FFM.QueryFullProcessImageName(pHandle.get(), 0, arena).orElse("");
                 }
             }
         }
-
-        return !getState().equals(State.INVALID);
+        return new Pair<>(path, bitness);
     }
 
     @Override
