@@ -20,6 +20,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import oshi.util.Memoizer;
+
 class AbstractNetworkParamsTest {
 
     private static AbstractNetworkParams createParams() {
@@ -61,21 +63,25 @@ class AbstractNetworkParamsTest {
         };
     }
 
-    @Test
-    void testLookupThatDoesNotAnswerIsBounded() throws InterruptedException {
-        CountDownLatch release = new CountDownLatch(1);
-        AtomicInteger lookups = new AtomicInteger();
-        AbstractNetworkParams params = new AbstractNetworkParams() {
+    /**
+     * Stands in for a host whose resolver does not answer until released.
+     *
+     * @param release opens the resolver
+     * @param lookups counts the local host lookups started
+     * @param address what the lookup returns once released
+     */
+    private static AbstractNetworkParams createStalledParams(CountDownLatch release, AtomicInteger lookups,
+            @Nullable InetAddress address) {
+        return new AbstractNetworkParams() {
             @Override
             protected @Nullable InetAddress queryLocalHost() {
                 lookups.incrementAndGet();
-                // Stands in for a resolver that does not answer
                 try {
                     release.await();
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
-                return null;
+                return address;
             }
 
             @Override
@@ -93,17 +99,41 @@ class AbstractNetworkParamsTest {
                 return "";
             }
         };
+    }
+
+    @Test
+    void testLookupThatDoesNotAnswerIsBoundedAndNotWaitedOnAgainAtOnce() {
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger lookups = new AtomicInteger();
+        AbstractNetworkParams params = createStalledParams(release, lookups, null);
         try {
             long start = System.nanoTime();
             assertThat(params.getHostName(), is(""));
-            Thread.sleep(400L);
+            long firstMillis = (System.nanoTime() - start) / 1_000_000L;
+            assertThat("The first call should wait about the timeout", firstMillis, is(lessThan(2_000L)));
+            start = System.nanoTime();
             assertThat(params.getDomainName(), is(""));
-            long elapsedMillis = (System.nanoTime() - start) / 1_000_000L;
-            assertThat("Each call should wait no longer than the timeout", elapsedMillis, is(lessThan(5_000L)));
-            assertThat("A lookup still running should be waited on, not repeated", lookups.get(), is(1));
+            long secondMillis = (System.nanoTime() - start) / 1_000_000L;
+            assertThat("The timed-out result should be kept rather than waited for again", secondMillis,
+                    is(lessThan(150L)));
+            assertThat("A lookup still running should not be repeated", lookups.get(), is(1));
         } finally {
             release.countDown();
         }
+    }
+
+    @Test
+    void testLookupThatFinishesLateSuppliesTheNextCaller() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger lookups = new AtomicInteger();
+        InetAddress address = InetAddress.getByAddress("fixture-host.example", new byte[] { 127, 0, 0, 1 });
+        AbstractNetworkParams params = createStalledParams(release, lookups, address);
+        assertThat(params.getHostName(), is(""));
+        release.countDown();
+        // Past the memoizer period, the next call takes the result the late lookup left
+        Thread.sleep(Memoizer.defaultExpiration() / 1_000_000L + 200L);
+        assertThat(params.getHostName(), is("fixture-host"));
+        assertThat("The finished lookup should be read, not repeated", lookups.get(), is(1));
     }
 
     @Test
