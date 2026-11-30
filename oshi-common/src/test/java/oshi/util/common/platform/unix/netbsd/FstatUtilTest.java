@@ -10,14 +10,13 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.startsWith;
 
-import java.lang.management.ManagementFactory;
 import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-import oshi.util.ParseUtil;
+import oshi.util.TestProcessUtil;
 
 /**
  * Tests for {@link FstatUtil}. The open file count is covered with sample {@code fstat} output; the integration test is
@@ -63,9 +62,7 @@ class FstatUtilTest {
     @Test
     @EnabledIfSystemProperty(named = "os.name", matches = "(?i)netbsd")
     void testFstatLive() {
-        // RuntimeMXBean#getName() returns "<pid>@<host>" — use it to avoid pulling oshi-core's SystemInfo into a
-        // oshi-common test. Mirrors the pattern used in the FreeBSD ProcstatUtilTest.
-        int pid = ParseUtil.parseIntOrDefault(ManagementFactory.getRuntimeMXBean().getName().split("@", 2)[0], -1);
+        int pid = TestProcessUtil.currentProcessId();
         assertThat("Number of open files must be nonnegative", FstatUtil.getOpenFiles(pid),
                 is(greaterThanOrEqualTo(0L)));
         // NetBSD builds the /proc/<pid>/cwd link through getcwd_common(), which resolves the vnode through the name

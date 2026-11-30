@@ -6,20 +6,18 @@ package oshi.util.common.platform.unix.dragonflybsd;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.emptyString;
-import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.startsWith;
 
-import java.lang.management.ManagementFactory;
 import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-import oshi.util.ParseUtil;
+import oshi.util.TestProcessUtil;
 
 /**
  * Tests for {@link ProcstatUtil}. Pure parsing methods are covered with sample {@code fstat} output; the integration
@@ -83,10 +81,7 @@ class ProcstatUtilTest {
     // bare "(?i)dragonfly" silently skipped this test on the only platform that can run it
     @EnabledIfSystemProperty(named = "os.name", matches = "(?i)dragonfly.*")
     void testProcstatLive() {
-        // RuntimeMXBean#getName() returns "<pid>@<host>" — use it to avoid pulling oshi-core's SystemInfo into a
-        // oshi-common test. Mirrors the pattern used in the FreeBSD ProcstatUtilTest and NetBSD FstatUtilTest.
-        int pid = ParseUtil.parseIntOrDefault(ManagementFactory.getRuntimeMXBean().getName().split("@", 2)[0], -1);
-        assertThat("RuntimeMXBean#getName() should yield a positive PID, got " + pid, pid, is(greaterThan(0)));
+        int pid = TestProcessUtil.currentProcessId();
         assertThat("Open files must be nonnegative", ProcstatUtil.getOpenFiles(pid), is(greaterThanOrEqualTo(0L)));
         // Both sources are best effort: /proc is not mounted on every system, and the fstat fallback prints no "wd"
         // row for a directory it cannot resolve. Tolerate an empty result, but when a path is returned it must be
