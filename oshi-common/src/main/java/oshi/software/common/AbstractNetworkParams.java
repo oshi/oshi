@@ -114,6 +114,9 @@ public abstract class AbstractNetworkParams implements NetworkParams {
         private long expiresAt;
         @GuardedBy("this")
         private boolean hasResult;
+        // A negative memoizer period means a result is never refreshed, which holds only for a lookup that finished
+        @GuardedBy("this")
+        private boolean keepForever;
 
         private BoundedLookup(String threadName) {
             this.threadName = threadName;
@@ -127,7 +130,7 @@ public abstract class AbstractNetworkParams implements NetworkParams {
          * @return the result, or {@code null} if the lookup failed or did not finish in time
          */
         private synchronized @Nullable T get(Callable<@Nullable T> lookup, long timeoutMillis) {
-            if (this.hasResult && System.nanoTime() - this.expiresAt < 0) {
+            if (this.hasResult && (this.keepForever || System.nanoTime() - this.expiresAt < 0)) {
                 return this.result;
             }
             FutureTask<@Nullable T> task = this.pending;
@@ -141,20 +144,27 @@ public abstract class AbstractNetworkParams implements NetworkParams {
                 this.pending = task;
             }
             T value = null;
+            boolean finished = true;
             try {
                 value = task.get(timeoutMillis, TimeUnit.MILLISECONDS);
                 this.pending = null;
             } catch (TimeoutException e) {
+                finished = false;
                 LOG.debug("Name lookup did not finish within {} ms", timeoutMillis);
             } catch (ExecutionException e) {
                 LOG.debug("Name lookup failed", e);
                 this.pending = null;
             } catch (InterruptedException e) {
+                finished = false;
                 Thread.currentThread().interrupt();
             }
+            long ttlNanos = defaultExpiration();
             this.result = value;
             this.hasResult = true;
-            this.expiresAt = System.nanoTime() + defaultExpiration();
+            // An unfinished lookup's answer is kept only for a non-negative period, as keeping it forever would leave
+            // the name unresolved for good
+            this.keepForever = finished && ttlNanos < 0;
+            this.expiresAt = System.nanoTime() + Math.max(ttlNanos, 0L);
             return value;
         }
     }

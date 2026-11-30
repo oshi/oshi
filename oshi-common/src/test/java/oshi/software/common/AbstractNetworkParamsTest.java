@@ -130,9 +130,15 @@ class AbstractNetworkParamsTest {
         AbstractNetworkParams params = createStalledParams(release, lookups, address);
         assertThat(params.getHostName(), is(""));
         release.countDown();
-        // Past the memoizer period, the next call takes the result the late lookup left
-        Thread.sleep(Memoizer.defaultExpiration() / 1_000_000L + 200L);
-        assertThat(params.getHostName(), is("fixture-host"));
+        // Releasing the resolver lets the lookup finish without saying when, so poll, within a bound, for the next
+        // caller to take the result it leaves once the memoizer period has passed
+        String hostName = "";
+        long deadline = System.nanoTime() + 10_000_000_000L;
+        while (!"fixture-host".equals(hostName) && System.nanoTime() - deadline < 0) {
+            Thread.sleep(Memoizer.defaultExpiration() / 1_000_000L + 50L);
+            hostName = params.getHostName();
+        }
+        assertThat(hostName, is("fixture-host"));
         assertThat("The finished lookup should be read, not repeated", lookups.get(), is(1));
     }
 
