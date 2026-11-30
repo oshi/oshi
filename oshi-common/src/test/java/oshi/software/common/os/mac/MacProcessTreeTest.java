@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -20,12 +21,14 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import oshi.driver.common.mac.ThreadInfoTest;
 import oshi.software.os.FileSystem;
 import oshi.software.os.InternetProtocolStats;
 import oshi.software.os.NetworkParams;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OSProcess.State;
 import oshi.software.os.OSSession;
+import oshi.software.os.OSThread;
 import oshi.util.tuples.Pair;
 
 /**
@@ -189,6 +192,13 @@ class MacProcessTreeTest {
         protected String queryCurrentWorkingDirectory() {
             return "/fixture/" + getProcessID();
         }
+
+        @Override
+        protected List<byte @Nullable []> queryThreadInfos() {
+            // Two threads: one running with 3 s of user and 1 s of system time, one waiting
+            return Arrays.asList(ThreadInfoTest.threadInfo(3_000_000_000L, 1_000_000_000L, 500, 1, 47), null,
+                    ThreadInfoTest.threadInfo(0L, 2_000_000L, 0, 3, 31));
+        }
     }
 
     /**
@@ -254,6 +264,22 @@ class MacProcessTreeTest {
         // It is the child of the process that traces it
         assertThat(pids(os.getChildProcesses(6, null, null, 0)), contains(7));
         assertThat(pids(os.getDescendantProcesses(6, null, null, 0)), contains(7));
+    }
+
+    @Test
+    void testThreadsComeFromTheKernelListing() {
+        OSProcess process = smallSystem().getProcess(2);
+        assertNotNull(process);
+        List<OSThread> threads = process.getThreadDetails();
+        // The unreadable second thread keeps its index, so the third is still numbered 2
+        assertThat(threads.stream().map(OSThread::getThreadId).sorted().collect(Collectors.toList()), contains(0, 2));
+        OSThread first = threads.stream().filter(t -> t.getThreadId() == 0).findFirst().orElse(null);
+        assertNotNull(first);
+        assertThat(first.getUserTime(), is(3_000L));
+        assertThat(first.getKernelTime(), is(1_000L));
+        assertThat(first.getState(), is(State.RUNNING));
+        assertThat(first.getPriority(), is(47));
+        assertThat(first.getOwningProcessId(), is(2));
     }
 
     @Test

@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.mac.ThreadInfo;
+import oshi.driver.common.mac.ThreadInfo.ThreadStats;
 import oshi.software.common.AbstractOSProcess;
 import oshi.software.os.OSThread;
 import oshi.util.GlobalConfig;
@@ -171,7 +172,13 @@ public abstract class MacOSProcess extends AbstractOSProcess {
     @Override
     public List<OSThread> getThreadDetails() {
         long now = System.currentTimeMillis();
-        return ThreadInfo.queryTaskThreads(getProcessID()).stream().parallel().map(stat -> {
+        // The threads of a process its owner or root can query come from the kernel directly. The fallback lists every
+        // thread on the system, which costs a command and far more time.
+        List<ThreadStats> threads = ThreadInfo.parseThreadInfos(queryThreadInfos());
+        if (threads.isEmpty()) {
+            threads = ThreadInfo.queryTaskThreads(getProcessID());
+        }
+        return threads.stream().parallel().map(stat -> {
             // For long running threads the start time calculation can overestimate
             long start = Math.max(now - stat.getUpTime(), getStartTime());
             return new MacOSThread(getProcessID(), stat.getThreadId(), stat.getState(), stat.getSystemTime(),
@@ -378,4 +385,13 @@ public abstract class MacOSProcess extends AbstractOSProcess {
      * @return the directory, or an empty string if it cannot be read
      */
     protected abstract String queryCurrentWorkingDirectory();
+
+    /**
+     * Reads the {@code struct proc_threadinfo} of each of this process's threads, listing them with
+     * {@code PROC_PIDLISTTHREADS} and reading each with {@code PROC_PIDTHREADINFO}.
+     *
+     * @return the structures, of {@link ThreadInfo#PROC_THREADINFO_SIZE} bytes, in listing order, with null for a
+     *         thread that could not be read; empty if the threads could not be listed
+     */
+    protected abstract List<byte @Nullable []> queryThreadInfos();
 }

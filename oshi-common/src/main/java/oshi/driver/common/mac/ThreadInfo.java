@@ -11,11 +11,17 @@ import static oshi.software.os.OSProcess.State.STOPPED;
 import static oshi.software.os.OSProcess.State.WAITING;
 import static oshi.software.os.OSProcess.State.ZOMBIE;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.Immutable;
 import oshi.annotation.concurrent.ThreadSafe;
@@ -35,6 +41,87 @@ public final class ThreadInfo {
     private ThreadInfo() {
     }
 
+    /** The size in bytes of {@code struct proc_threadinfo}, which {@code PROC_PIDTHREADINFO} fills. */
+    public static final int PROC_THREADINFO_SIZE = 112;
+
+    // struct proc_threadinfo: uint64_t pth_user_time and pth_system_time in nanoseconds, then int32_t pth_cpu_usage,
+    // pth_policy, pth_run_state, pth_flags, pth_sleep_time, pth_curpri, pth_priority, pth_maxpriority, then the name
+    private static final int OFF_USER_TIME = 0;
+    private static final int OFF_SYSTEM_TIME = 8;
+    private static final int OFF_CPU_USAGE = 16;
+    private static final int OFF_POLICY = 20;
+    private static final int OFF_RUN_STATE = 24;
+    private static final int OFF_CURPRI = 36;
+    private static final int OFF_PRIORITY = 40;
+    // Scheduling policies; ps reports the current priority of a timeshare thread and the base priority of the others
+    private static final int POLICY_TIMESHARE = 1;
+    // pth_cpu_usage is scaled so that 1000 is one CPU, which ps prints as 100%
+    private static final double TH_USAGE_SCALE = 1000d;
+
+    /**
+     * Parses the {@code struct proc_threadinfo} of each thread of a process, as {@code PROC_PIDTHREADINFO} returns them
+     * for the handles {@code PROC_PIDLISTTHREADS} lists. Each thread's ID is its index in that listing, as
+     * {@link #queryTaskThreads(int)} numbers the threads {@code ps} prints in the same order.
+     *
+     * @param threadInfos the structures, in native byte order, in listing order; one that is null or short is skipped
+     *                    but still takes its index
+     * @return the thread statistics
+     */
+    public static List<ThreadStats> parseThreadInfos(List<byte @Nullable []> threadInfos) {
+        List<ThreadStats> taskThreads = new ArrayList<>(threadInfos.size());
+        for (int tid = 0; tid < threadInfos.size(); tid++) {
+            byte[] info = threadInfos.get(tid);
+            if (info == null || info.length < PROC_THREADINFO_SIZE) {
+                continue;
+            }
+            ByteBuffer buf = ByteBuffer.wrap(info).order(ByteOrder.nativeOrder());
+            taskThreads.add(new ThreadStats(tid, buf.getInt(OFF_CPU_USAGE) * 100d / TH_USAGE_SCALE,
+                    stateChar(buf.getInt(OFF_RUN_STATE)), buf.getLong(OFF_SYSTEM_TIME) / 1_000_000L,
+                    buf.getLong(OFF_USER_TIME) / 1_000_000L,
+                    buf.getInt(OFF_POLICY) == POLICY_TIMESHARE ? buf.getInt(OFF_CURPRI) : buf.getInt(OFF_PRIORITY)));
+        }
+        return taskThreads;
+    }
+
+    /**
+     * Tests whether the thread handles {@code PROC_PIDLISTTHREADS} returned can each name one thread. A handle is the
+     * thread's {@code cthread_self} value, which is zero until the thread sets up its thread-local storage, and
+     * {@code PROC_PIDTHREADINFO} reads the first thread holding a value, so a zero or repeated handle would read one
+     * thread for another.
+     *
+     * @param handles the handles
+     * @return true if every handle is nonzero and distinct
+     */
+    public static boolean handlesAreDistinct(long[] handles) {
+        Set<Long> seen = new HashSet<>();
+        for (long handle : handles) {
+            if (handle == 0L || !seen.add(handle)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Maps a thread's {@code pth_run_state} to the state letter {@code ps} prints for it.
+     */
+    private static char stateChar(int runState) {
+        switch (runState) {
+            case 1: // TH_STATE_RUNNING
+                return 'R';
+            case 2: // TH_STATE_STOPPED
+                return 'T';
+            case 3: // TH_STATE_WAITING
+                return 'S';
+            case 4: // TH_STATE_UNINTERRUPTIBLE
+                return 'U';
+            case 5: // TH_STATE_HALTED
+                return 'H';
+            default:
+                return '?';
+        }
+    }
+
     /**
      * Queries thread statistics for a process.
      *
@@ -44,8 +131,8 @@ public final class ThreadInfo {
     public static List<ThreadStats> queryTaskThreads(int pid) {
         String pidStr = " " + pid + " ";
         List<ThreadStats> taskThreads = new ArrayList<>();
-        // Only way to get thread info without root permissions
-        // Using the M switch gives all threads with no possibility to filter
+        // The fallback when the threads cannot be read natively. The M switch lists every thread on the system,
+        // with no way to filter by process.
         List<String> psThread = ExecutingCommand.runNative("ps -awwxM").stream().filter(s -> s.contains(pidStr))
                 .collect(Collectors.toList());
         int tid = 0;
