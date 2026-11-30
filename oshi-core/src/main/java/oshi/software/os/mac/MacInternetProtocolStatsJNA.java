@@ -21,6 +21,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import com.sun.jna.Memory;
+import com.sun.jna.Pointer;
 import com.sun.jna.platform.mac.SystemB.InSockInfo;
 import com.sun.jna.platform.mac.SystemB.ProcFdInfo;
 
@@ -67,7 +68,7 @@ public class MacInternetProtocolStatsJNA extends MacInternetProtocolStats {
 
     private static List<Integer> queryFdList(int pid) {
         List<Integer> fdList = new ArrayList<>();
-        int bufferSize = SystemB.INSTANCE.proc_pidinfo(pid, PROC_PIDLISTFDS, 0, null, 0);
+        int bufferSize = SystemB.INSTANCE.proc_pidinfo(pid, PROC_PIDLISTFDS, 0, (Pointer) null, 0);
         if (bufferSize > 0) {
             ProcFdInfo fdInfo = new ProcFdInfo();
             int numStructs = bufferSize / fdInfo.size();

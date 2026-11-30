@@ -7,12 +7,18 @@ package oshi.driver.common.mac;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import oshi.driver.common.mac.ThreadInfo.ThreadStats;
 import oshi.software.os.OSProcess.State;
 
-class ThreadInfoTest {
+public class ThreadInfoTest {
 
     @Test
     void testThreadStatsStateSleeping() {
@@ -62,5 +68,60 @@ class ThreadInfoTest {
         assertThat(ts.getPriority(), is(47));
         // upTime = (user+system) / (cpu/100 + 0.0005) = 10000 / 0.2505 ≈ 39920
         assertThat(ts.getUpTime(), is((long) ((7000L + 3000L) / (25.0 / 100d + 0.0005))));
+    }
+
+    /**
+     * Builds a {@code struct proc_threadinfo} as {@code PROC_PIDTHREADINFO} returns it.
+     *
+     * @param userNanos   user time in nanoseconds
+     * @param systemNanos system time in nanoseconds
+     * @param cpuUsage    CPU usage, where 1000 is one CPU
+     * @param runState    the {@code TH_STATE_*} run state
+     * @param curpri      the current priority
+     * @return the structure, in native byte order
+     */
+    public static byte[] threadInfo(long userNanos, long systemNanos, int cpuUsage, int runState, int curpri) {
+        ByteBuffer buf = ByteBuffer.allocate(ThreadInfo.PROC_THREADINFO_SIZE).order(ByteOrder.nativeOrder());
+        buf.putLong(0, userNanos);
+        buf.putLong(8, systemNanos);
+        buf.putInt(16, cpuUsage);
+        buf.putInt(24, runState);
+        buf.putInt(36, curpri);
+        // pth_priority differs from the current priority, which is the one reported
+        buf.putInt(40, curpri - 10);
+        buf.put(48, (byte) 'x');
+        return buf.array();
+    }
+
+    @Test
+    void testParseThreadInfos() {
+        List<ThreadStats> threads = ThreadInfo
+                .parseThreadInfos(Arrays.asList(threadInfo(3_000_000_000L, 1_000_000_000L, 1000, 1, 47),
+                        threadInfo(5_000_000L, 0L, 0, 2, 31), threadInfo(0L, 0L, 0, 3, 31),
+                        threadInfo(0L, 0L, 0, 4, 31), threadInfo(0L, 0L, 0, 5, 31), threadInfo(0L, 0L, 0, 9, 31)));
+        assertThat(threads.size(), is(6));
+        ThreadStats first = threads.get(0);
+        assertThat(first.getThreadId(), is(0));
+        assertThat(first.getUserTime(), is(3_000L));
+        assertThat(first.getSystemTime(), is(1_000L));
+        assertThat(first.getPriority(), is(47));
+        assertThat(first.getState(), is(State.RUNNING));
+        // One full CPU for 4 s of CPU time means it has been up about 4 s
+        assertThat(first.getUpTime() / 100, is(39L));
+        assertThat(threads.get(1).getUserTime(), is(5L));
+        assertThat(threads.get(1).getState(), is(State.STOPPED));
+        assertThat(threads.get(2).getState(), is(State.SLEEPING));
+        assertThat(threads.get(3).getState(), is(State.WAITING));
+        assertThat(threads.get(4).getState(), is(State.ZOMBIE));
+        assertThat(threads.get(5).getState(), is(State.OTHER));
+    }
+
+    @Test
+    void testParseThreadInfosSkipsUnreadableThreadsButKeepsTheirIndex() {
+        List<ThreadStats> threads = ThreadInfo.parseThreadInfos(
+                Arrays.asList(null, new byte[ThreadInfo.PROC_THREADINFO_SIZE - 1], threadInfo(0L, 0L, 0, 3, 31)));
+        assertThat(threads.size(), is(1));
+        assertThat(threads.get(0).getThreadId(), is(2));
+        assertThat(ThreadInfo.parseThreadInfos(Collections.emptyList()).isEmpty(), is(true));
     }
 }

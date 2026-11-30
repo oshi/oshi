@@ -12,11 +12,13 @@ import static oshi.jna.platform.unix.CLibrary.RUSAGE_SELF;
 import static oshi.software.os.OSProcess.State.INVALID;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,6 +33,7 @@ import com.sun.jna.platform.unix.LibCAPI.size_t;
 import com.sun.jna.platform.unix.Resource;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.mac.ThreadInfo;
 import oshi.jna.Struct.CloseableProcTaskAllInfo;
 import oshi.jna.Struct.CloseableRUsageInfoV2;
 import oshi.jna.Struct.CloseableVnodePathInfo;
@@ -52,6 +55,9 @@ public class MacOSProcessJNA extends MacOSProcess {
     private static final int ARGMAX = SysctlUtil.sysctl("kern.argmax", 0);
     // Room beyond the size a probe reports, so a read that fills the buffer is known to be possibly truncated
     private static final long ARGS_SLACK = 4096L;
+    // Room for threads started since the thread count was read, and a bound on how far the listing buffer grows
+    private static final int THREAD_SLACK = 16;
+    private static final int MAX_THREAD_CAPACITY = 1 << 20;
     private static final long TICKS_PER_MS;
     static {
         // default to 1 tick per nanosecond
@@ -230,6 +236,40 @@ public class MacOSProcessJNA extends MacOSProcess {
     protected String queryGroupName(int gid) {
         Group grgid = SystemB.INSTANCE.getgrgid(gid);
         return grgid == null || grgid.gr_name == null ? "" : grgid.gr_name;
+    }
+
+    @Override
+    protected List<byte @Nullable []> queryThreadInfos() {
+        int pid = getProcessID();
+        // The listing reports no size for a null buffer, so start from the thread count read with the process, leave
+        // room for threads started since, and grow the buffer if the kernel fills it
+        int capacity = getThreadCount() + THREAD_SLACK;
+        int count;
+        Memory handles;
+        while (true) {
+            handles = new Memory((long) capacity * Long.BYTES);
+            count = SystemB.INSTANCE.proc_pidinfo(pid, SystemB.PROC_PIDLISTTHREADS, 0, handles, (int) handles.size())
+                    / Long.BYTES;
+            if (count < capacity || capacity >= MAX_THREAD_CAPACITY) {
+                break;
+            }
+            handles.close();
+            capacity *= 2;
+        }
+        try (Memory listed = handles; Memory info = new Memory(ThreadInfo.PROC_THREADINFO_SIZE)) {
+            if (count <= 0) {
+                return Collections.emptyList();
+            }
+            List<byte @Nullable []> threadInfos = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                int read = SystemB.INSTANCE.proc_pidinfo(pid, SystemB.PROC_PIDTHREADINFO,
+                        listed.getLong((long) i * Long.BYTES), info, ThreadInfo.PROC_THREADINFO_SIZE);
+                threadInfos.add(
+                        read >= ThreadInfo.PROC_THREADINFO_SIZE ? info.getByteArray(0, ThreadInfo.PROC_THREADINFO_SIZE)
+                                : null);
+            }
+            return Collections.unmodifiableList(threadInfos);
+        }
     }
 
     @Override

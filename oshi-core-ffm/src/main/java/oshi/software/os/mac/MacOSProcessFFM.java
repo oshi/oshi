@@ -69,15 +69,18 @@ import static oshi.util.LogLevel.TRACE;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.mac.ThreadInfo;
 import oshi.ffm.ForeignFunctions;
 import oshi.ffm.platform.mac.IOKit.IOIterator;
 import oshi.ffm.platform.mac.IOKit.IORegistryEntry;
@@ -99,6 +102,12 @@ public class MacOSProcessFFM extends MacOSProcess {
     private static final int ARGMAX = sysctl("kern.argmax", 0);
     // Room beyond the size a probe reports, so a read that fills the buffer is known to be possibly truncated
     private static final long ARGS_SLACK = 4096L;
+    // proc_pidinfo flavors listing a process's thread handles and reading one thread's proc_threadinfo
+    private static final int PROC_PIDLISTTHREADS = 6;
+    private static final int PROC_PIDTHREADINFO = 5;
+    // Room for threads started since the thread count was read, and a bound on how far the listing buffer grows
+    private static final int THREAD_SLACK = 16;
+    private static final int MAX_THREAD_CAPACITY = 1 << 20;
     private static final long TICKS_PER_MS;
     static {
         // default to 1 tick per nanosecond
@@ -336,6 +345,37 @@ public class MacOSProcessFFM extends MacOSProcess {
             MemorySegment nameAddress = groupStruct.get(ADDRESS, GROUP.byteOffset(groupElement("gr_name")));
             return ParseUtil.getStringValueOrEmpty(ForeignFunctions.getStringFromNativePointer(nameAddress, arena));
         }, LOG, TRACE, "Failed to look up group name", "");
+    }
+
+    @Override
+    protected List<byte @Nullable []> queryThreadInfos() {
+        int pid = getProcessID();
+        return callInArenaOrDefault(arena -> {
+            // The listing reports no size for a null buffer, so start from the thread count read with the process,
+            // leave room for threads started since, and grow the buffer if the kernel fills it
+            int capacity = getThreadCount() + THREAD_SLACK;
+            MemorySegment handles;
+            int count;
+            while (true) {
+                handles = arena.allocate((long) capacity * Long.BYTES);
+                count = proc_pidinfo(pid, PROC_PIDLISTTHREADS, 0L, handles, (int) handles.byteSize()) / Long.BYTES;
+                if (count < capacity || capacity >= MAX_THREAD_CAPACITY) {
+                    break;
+                }
+                capacity *= 2;
+            }
+            if (count <= 0) {
+                return Collections.<byte @Nullable []>emptyList();
+            }
+            MemorySegment info = arena.allocate(ThreadInfo.PROC_THREADINFO_SIZE);
+            List<byte @Nullable []> threadInfos = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                int read = proc_pidinfo(pid, PROC_PIDTHREADINFO, handles.getAtIndex(JAVA_LONG, i), info,
+                        ThreadInfo.PROC_THREADINFO_SIZE);
+                threadInfos.add(read >= ThreadInfo.PROC_THREADINFO_SIZE ? info.toArray(JAVA_BYTE) : null);
+            }
+            return Collections.unmodifiableList(threadInfos);
+        }, LOG, TRACE, "Failed to query thread info", Collections.<byte @Nullable []>emptyList());
     }
 
     @Override

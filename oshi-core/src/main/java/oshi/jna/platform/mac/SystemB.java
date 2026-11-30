@@ -6,6 +6,7 @@ package oshi.jna.platform.mac;
 
 import com.sun.jna.Native;
 import com.sun.jna.NativeLong;
+import com.sun.jna.Pointer;
 import com.sun.jna.Structure;
 import com.sun.jna.Structure.FieldOrder;
 
@@ -16,6 +17,23 @@ import oshi.jna.platform.unix.CLibrary;
  * JNA project.
  */
 public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
+
+    /** Flavor of {@code proc_pidinfo} listing a process's thread handles. */
+    int PROC_PIDLISTTHREADS = 6;
+    /** Flavor of {@code proc_pidinfo} reading a {@code struct proc_threadinfo} for a thread handle. */
+    int PROC_PIDTHREADINFO = 5;
+
+    /**
+     * Gets information about a process into an untyped buffer.
+     *
+     * @param pid        the process ID
+     * @param flavor     the kind of information, a {@code PROC_PID*} constant
+     * @param arg        the argument that kind takes, such as a thread handle, or 0
+     * @param buffer     the buffer to fill
+     * @param buffersize the size of the buffer in bytes
+     * @return the number of bytes written, or 0 or less on failure
+     */
+    int proc_pidinfo(int pid, int flavor, long arg, Pointer buffer, int buffersize);
 
     SystemB INSTANCE = Native.load("System", SystemB.class);
 
