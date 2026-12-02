@@ -196,8 +196,11 @@ class ExecutingCommandTest {
     @DisabledOnOs(OS.WINDOWS)
     void testCommandThatRunsPastTheTimeoutIsStoppedAndReportsNothing() {
         long start = System.nanoTime();
-        List<String> output = ExecutingCommand.runNative(new String[] { "sh", "-c", "echo partial; sleep 30" }, null,
-                200L);
+        // exec, so that sleep replaces the shell: a child left holding the output open would keep the read waiting
+        // after
+        // the command is stopped, and only some shells replace themselves with their last command unasked
+        List<String> output = ExecutingCommand.runNative(new String[] { "sh", "-c", "echo partial; exec sleep 30" },
+                null, 200L);
         long millis = (System.nanoTime() - start) / 1_000_000L;
         assertThat("Output of a stopped command may be cut short, so none is reported", output, is(empty()));
         assertThat("The command should be stopped at about the timeout", millis, is(lessThan(10_000L)));
