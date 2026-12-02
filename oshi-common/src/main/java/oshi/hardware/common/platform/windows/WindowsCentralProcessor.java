@@ -308,12 +308,31 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
 
     /**
      * Subclasses call {@code CallNtPowerInformation} for Processor information, returning the requested field for each
-     * logical processor.
+     * logical processor as the system reports it.
+     *
+     * @param fieldIndex the field index (1 = max MHz, 2 = current MHz)
+     * @return the array of frequency values, in Hz, zero where the system reports none; every value is -1 if the call
+     *         failed
+     */
+    protected abstract long[] queryProcessorPowerInformation(int fieldIndex);
+
+    /**
+     * Reads the requested field of {@code CallNtPowerInformation} for each logical processor, using the vendor
+     * frequency where the system reports none.
      *
      * @param fieldIndex the field index (1 = max MHz, 2 = current MHz)
      * @return the array of frequency values, in Hz
      */
-    protected abstract long[] queryNTPower(int fieldIndex);
+    private long[] queryNTPower(int fieldIndex) {
+        long[] freqs = queryProcessorPowerInformation(fieldIndex);
+        long vendorFreq = getProcessorIdentifier().getVendorFreq();
+        for (int i = 0; i < freqs.length; i++) {
+            if (freqs[i] == 0) {
+                freqs[i] = vendorFreq;
+            }
+        }
+        return freqs;
+    }
 
     /**
      * Checks whether the OS version is Windows 7 or greater.
