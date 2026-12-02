@@ -4,6 +4,7 @@
  */
 package oshi.software.common.os.unix.freebsd;
 
+import java.net.InetAddress;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -11,13 +12,12 @@ import org.jspecify.annotations.Nullable;
 import oshi.software.common.AbstractNetworkParams;
 import oshi.software.os.NetworkParams;
 import oshi.util.ExecutingCommand;
-import oshi.util.ParseUtil;
 import oshi.util.driver.unix.NetstatRoute;
 import oshi.util.driver.unix.RouteTableDump;
 
 /**
- * Abstract base for the FreeBSD NetworkParams. Resolves the host and domain names and the default gateways from command
- * output; the JNA and FFM subclasses supply the resolver calls.
+ * Abstract base for the FreeBSD NetworkParams. Resolves the default gateways from command output; the JNA and FFM
+ * subclasses supply the resolver calls for the host and canonical names.
  * <p>
  * DragonFly BSD uses this class too. Its {@code netstat} prints Refs and Use columns FreeBSD's does not, which the
  * routing table parser absorbs by reading the interface column from the header rather than a fixed index.
@@ -26,11 +26,6 @@ public abstract class FreeBsdNetworkParams extends AbstractNetworkParams {
 
     /** FreeBSD prints the interface in the fourth column: Destination Gateway Flags Netif Expire. */
     private static final int IF_NAME_INDEX = 3;
-
-    @Override
-    public String getDomainName() {
-        return ParseUtil.getStringValueOrEmpty(queryDomainName());
-    }
 
     @Override
     public String getHostName() {
@@ -61,13 +56,26 @@ public abstract class FreeBsdNetworkParams extends AbstractNetworkParams {
                 queryInterfaceIndexByName());
     }
 
+    @Override
+    protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+        // The native host name, as the JDK may not resolve the local host where the native resolver does
+        String hostName = queryHostName();
+        if (hostName == null || hostName.isEmpty()) {
+            if (localHost == null) {
+                return null;
+            }
+            hostName = localHost.getHostName();
+        }
+        return queryCanonicalName(hostName);
+    }
+
     /**
-     * Resolves the domain name via the subclass's getaddrinfo binding.
+     * Resolves a host name's canonical name via the subclass's getaddrinfo binding.
      *
-     * @return the resolved canonical domain name, or {@code null} if the native call failed. {@link #getDomainName()}
-     *         converts that to the empty string its own contract promises.
+     * @param hostName the host name
+     * @return the canonical name, or {@code null} or the empty string if it does not resolve
      */
-    protected abstract @Nullable String queryDomainName();
+    protected abstract @Nullable String queryCanonicalName(String hostName);
 
     /**
      * Returns the hostname via the subclass's gethostname binding, or {@code null} to fall back to the InetAddress

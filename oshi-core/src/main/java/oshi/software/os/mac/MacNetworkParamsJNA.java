@@ -7,8 +7,8 @@ package oshi.software.os.mac;
 import static com.sun.jna.platform.unix.LibCAPI.HOST_NAME_MAX;
 
 import java.net.InetAddress;
-import java.net.UnknownHostException;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,16 +33,13 @@ final class MacNetworkParamsJNA extends MacNetworkParams {
     private static final SystemB SYS = SystemB.INSTANCE;
 
     @Override
-    public String getDomainName() {
-        String hostname = "";
-        try {
-            hostname = InetAddress.getLocalHost().getHostName();
-            if (hostname == null || hostname.isEmpty()) {
-                LOG.debug("Could not determine hostname");
-                return "";
-            }
-        } catch (UnknownHostException e) {
-            LOG.debug("Unknown host exception when getting address of local host", e);
+    protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+        if (localHost == null) {
+            return null;
+        }
+        String hostname = localHost.getHostName();
+        if (hostname.isEmpty()) {
+            LOG.debug("Could not determine hostname");
             return "";
         }
         try (Addrinfo hint = new Addrinfo(); CloseablePointerByReference ptr = new CloseablePointerByReference()) {

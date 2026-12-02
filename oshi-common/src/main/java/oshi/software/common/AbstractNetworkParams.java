@@ -58,15 +58,34 @@ public abstract class AbstractNetworkParams implements NetworkParams {
     // bounded separately, so a reverse lookup that stalls does not withhold a host name already known.
     private final BoundedLookup<InetAddress> localHost = new BoundedLookup<>("oshi-hostname-lookup");
     private final BoundedLookup<String> canonicalName = new BoundedLookup<>("oshi-canonical-name-lookup");
+    // Asked when the local host did not resolve. Kept apart, so a caller that has the local host never joins it
+    private final BoundedLookup<String> canonicalNameWithoutHost = new BoundedLookup<>("oshi-canonical-name-lookup");
 
     @Override
     public String getDomainName() {
         InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis(), lookupCacheNanos());
         if (addr == null) {
-            return "";
+            // Asked even so, as a platform may find the name without the local host. That answer is not kept for good,
+            // so the name is asked again once the local host resolves after a lookup that ran out of time.
+            return ParseUtil.getStringValueOrEmpty(this.canonicalNameWithoutHost.get(() -> queryCanonicalName(null),
+                    lookupTimeoutMillis(), Math.max(lookupCacheNanos(), 0L)));
         }
         return ParseUtil.getStringValueOrEmpty(
-                this.canonicalName.get(addr::getCanonicalHostName, lookupTimeoutMillis(), lookupCacheNanos()));
+                this.canonicalName.get(() -> queryCanonicalName(addr), lookupTimeoutMillis(), lookupCacheNanos()));
+    }
+
+    /**
+     * Resolves the local host's canonical name, which {@link #getDomainName()} reports. {@link #getDomainName()} calls
+     * this on a separate thread, bounds the wait for it and memoizes the result, as it does the local host lookup, so
+     * an override may block on the resolver. This default looks the local host's address up in reverse; a platform with
+     * a native resolver may instead look its name up forward.
+     *
+     * @param localHost the local host, as {@link #queryLocalHost()} resolved it, or {@code null} if it did not resolve
+     *                  or did not resolve in time
+     * @return the canonical name, or {@code null} or the empty string if it does not resolve
+     */
+    protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+        return localHost == null ? null : localHost.getCanonicalHostName();
     }
 
     @Override

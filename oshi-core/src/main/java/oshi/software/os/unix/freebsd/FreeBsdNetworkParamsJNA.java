@@ -32,10 +32,9 @@ public class FreeBsdNetworkParamsJNA extends FreeBsdNetworkParams {
     private static final FreeBsdLibc LIBC = FreeBsdLibc.INSTANCE;
 
     @Override
-    protected @Nullable String queryDomainName() {
+    protected @Nullable String queryCanonicalName(String hostname) {
         try (Addrinfo hint = new Addrinfo()) {
             hint.ai_flags = CLibrary.AI_CANONNAME;
-            String hostname = getHostName();
 
             try (CloseablePointerByReference ptr = new CloseablePointerByReference()) {
                 int res = LIBC.getaddrinfo(hostname, null, hint, ptr);

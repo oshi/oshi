@@ -5,8 +5,8 @@
 package oshi.software.os.linux;
 
 import java.net.InetAddress;
-import java.net.UnknownHostException;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,8 +18,8 @@ import oshi.jna.platform.unix.CLibrary.Addrinfo;
 import oshi.software.common.os.linux.LinuxNetworkParams;
 
 /**
- * JNA-based Linux network parameters. Implements {@code getDomainName} via {@code getaddrinfo}; the host name is read
- * from procfs by {@link LinuxNetworkParams}.
+ * JNA-based Linux network parameters. Resolves the canonical name for {@code getDomainName} via {@code getaddrinfo};
+ * the host name is read from procfs by {@link LinuxNetworkParams}.
  */
 @ThreadSafe
 class LinuxNetworkParamsJNA extends LinuxNetworkParams {
@@ -29,16 +29,13 @@ class LinuxNetworkParamsJNA extends LinuxNetworkParams {
     private static final LinuxLibc LIBC = LinuxLibc.INSTANCE;
 
     @Override
-    public String getDomainName() {
+    protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+        if (localHost == null) {
+            return null;
+        }
         try (Addrinfo hint = new Addrinfo()) {
             hint.ai_flags = CLibrary.AI_CANONNAME;
-            String hostname = "";
-            try {
-                hostname = InetAddress.getLocalHost().getHostName();
-            } catch (UnknownHostException e) {
-                LOG.warn("Unknown host exception when getting address of local host", e);
-                return "";
-            }
+            String hostname = localHost.getHostName();
             try (CloseablePointerByReference ptr = new CloseablePointerByReference()) {
                 int res = LIBC.getaddrinfo(hostname, null, hint, ptr);
                 if (res != 0) {

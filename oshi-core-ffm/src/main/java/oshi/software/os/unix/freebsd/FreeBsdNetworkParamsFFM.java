@@ -34,11 +34,7 @@ public class FreeBsdNetworkParamsFFM extends FreeBsdNetworkParams {
     private static final Logger LOG = LoggerFactory.getLogger(FreeBsdNetworkParamsFFM.class);
 
     @Override
-    protected @Nullable String queryDomainName() {
-        String hostname = getHostName();
-        if (hostname == null || hostname.isEmpty()) {
-            return "";
-        }
+    protected @Nullable String queryCanonicalName(String hostname) {
         return callInArenaOrDefault(arena -> {
             MemorySegment hint = arena.allocate(ADDRINFO_LAYOUT);
             hint.set(JAVA_INT, 0, AI_CANONNAME);

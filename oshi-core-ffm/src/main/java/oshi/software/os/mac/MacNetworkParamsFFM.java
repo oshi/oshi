@@ -19,7 +19,6 @@ import static oshi.util.LogLevel.DEBUG;
 
 import java.lang.foreign.MemorySegment;
 import java.net.InetAddress;
-import java.net.UnknownHostException;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -40,16 +39,13 @@ final class MacNetworkParamsFFM extends MacNetworkParams {
     private static final Logger LOG = LoggerFactory.getLogger(MacNetworkParamsFFM.class);
 
     @Override
-    public String getDomainName() {
-        final String hostname;
-        try {
-            hostname = InetAddress.getLocalHost().getHostName();
-            if (hostname == null || hostname.isEmpty()) {
-                LOG.debug("Could not determine hostname");
-                return "";
-            }
-        } catch (UnknownHostException e) {
-            LOG.debug("Unknown host exception when getting address of local host", e);
+    protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+        if (localHost == null) {
+            return null;
+        }
+        String hostname = localHost.getHostName();
+        if (hostname.isEmpty()) {
+            LOG.debug("Could not determine hostname");
             return "";
         }
         return callInArenaOrDefault(arena -> {

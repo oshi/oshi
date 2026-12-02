@@ -183,6 +183,178 @@ class AbstractNetworkParamsTest {
     }
 
     @Test
+    void testCanonicalNameLookupThatDoesNotAnswerIsBounded() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        InetAddress address = InetAddress.getByAddress("fixture-host.example", new byte[] { 127, 0, 0, 1 });
+        List<String> askedFor = Collections.synchronizedList(new ArrayList<>());
+        AbstractNetworkParams params = new AbstractNetworkParams() {
+            @Override
+            protected @Nullable InetAddress queryLocalHost() {
+                return address;
+            }
+
+            @Override
+            protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+                askedFor.add(localHost == null ? "null" : localHost.getHostName());
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return "fixture-host.example";
+            }
+
+            @Override
+            protected long lookupTimeoutMillis() {
+                return 200L;
+            }
+
+            @Override
+            public String getIpv4DefaultGateway() {
+                return "";
+            }
+
+            @Override
+            public String getIpv6DefaultGateway() {
+                return "";
+            }
+        };
+        try {
+            long start = System.nanoTime();
+            assertThat(params.getDomainName(), is(""));
+            long millis = (System.nanoTime() - start) / 1_000_000L;
+            assertThat("A canonical name lookup that stalls should be waited on about the timeout", millis,
+                    is(lessThan(2_000L)));
+            assertThat("The host name should not wait on the canonical name", params.getHostName(), is("fixture-host"));
+            assertThat("The hook should be given the resolved local host", askedFor,
+                    is(Collections.singletonList("fixture-host.example")));
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void testDomainNameRecoversAfterALocalHostLookupRanOutOfTimeWhenResultsAreKeptForGood() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        InetAddress address = InetAddress.getByAddress("fixture-host.example", new byte[] { 127, 0, 0, 1 });
+        AbstractNetworkParams params = new AbstractNetworkParams() {
+            @Override
+            protected @Nullable InetAddress queryLocalHost() {
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return address;
+            }
+
+            @Override
+            protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+                return localHost == null ? null : "fixture-host.example";
+            }
+
+            @Override
+            protected long lookupTimeoutMillis() {
+                return 200L;
+            }
+
+            @Override
+            protected long lookupCacheNanos() {
+                // A negative memoizer period, which keeps a finished result for good
+                return -1L;
+            }
+
+            @Override
+            public String getIpv4DefaultGateway() {
+                return "";
+            }
+
+            @Override
+            public String getIpv6DefaultGateway() {
+                return "";
+            }
+        };
+        assertThat(params.getDomainName(), is(""));
+        release.countDown();
+        // The local host lookup finishes without saying when, so poll, within a bound, for the domain name
+        String domainName = "";
+        long deadline = System.nanoTime() + 10_000_000_000L;
+        while (!"fixture-host.example".equals(domainName) && System.nanoTime() - deadline < 0) {
+            Thread.sleep(100L);
+            domainName = params.getDomainName();
+        }
+        assertThat(domainName, is("fixture-host.example"));
+    }
+
+    @Test
+    void testDomainNameLookupWithTheLocalHostDoesNotJoinOneStartedWithout() throws Exception {
+        CountDownLatch hostRelease = new CountDownLatch(1);
+        CountDownLatch withoutHostRelease = new CountDownLatch(1);
+        InetAddress address = InetAddress.getByAddress("fixture-host.example", new byte[] { 127, 0, 0, 1 });
+        AbstractNetworkParams params = new AbstractNetworkParams() {
+            @Override
+            protected @Nullable InetAddress queryLocalHost() {
+                try {
+                    hostRelease.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return address;
+            }
+
+            @Override
+            protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+                if (localHost != null) {
+                    return "fixture-host.example";
+                }
+                // A platform lookup without the local host that runs past its caller's timeout
+                try {
+                    withoutHostRelease.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return null;
+            }
+
+            @Override
+            protected long lookupTimeoutMillis() {
+                return 200L;
+            }
+
+            @Override
+            protected long lookupCacheNanos() {
+                // A negative memoizer period, which keeps a finished result for good
+                return -1L;
+            }
+
+            @Override
+            public String getIpv4DefaultGateway() {
+                return "";
+            }
+
+            @Override
+            public String getIpv6DefaultGateway() {
+                return "";
+            }
+        };
+        try {
+            assertThat(params.getDomainName(), is(""));
+            hostRelease.countDown();
+            // The lookup without the local host is still running; once the local host resolves, the name should come
+            // from a lookup with it rather than from that one
+            String domainName = "";
+            long deadline = System.nanoTime() + 10_000_000_000L;
+            while (!"fixture-host.example".equals(domainName) && System.nanoTime() - deadline < 0) {
+                Thread.sleep(100L);
+                domainName = params.getDomainName();
+            }
+            assertThat(domainName, is("fixture-host.example"));
+        } finally {
+            withoutHostRelease.countDown();
+        }
+    }
+
+    @Test
     void testHostAndDomainNotNull() {
         AbstractNetworkParams params = createParams();
         assertThat(params.getHostName(), is(notNullValue()));
