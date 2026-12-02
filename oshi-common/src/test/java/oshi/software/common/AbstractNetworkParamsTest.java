@@ -287,6 +287,74 @@ class AbstractNetworkParamsTest {
     }
 
     @Test
+    void testDomainNameLookupWithTheLocalHostDoesNotJoinOneStartedWithout() throws Exception {
+        CountDownLatch hostRelease = new CountDownLatch(1);
+        CountDownLatch withoutHostRelease = new CountDownLatch(1);
+        InetAddress address = InetAddress.getByAddress("fixture-host.example", new byte[] { 127, 0, 0, 1 });
+        AbstractNetworkParams params = new AbstractNetworkParams() {
+            @Override
+            protected @Nullable InetAddress queryLocalHost() {
+                try {
+                    hostRelease.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return address;
+            }
+
+            @Override
+            protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+                if (localHost != null) {
+                    return "fixture-host.example";
+                }
+                // A platform lookup without the local host that runs past its caller's timeout
+                try {
+                    withoutHostRelease.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return null;
+            }
+
+            @Override
+            protected long lookupTimeoutMillis() {
+                return 200L;
+            }
+
+            @Override
+            protected long lookupCacheNanos() {
+                // A negative memoizer period, which keeps a finished result for good
+                return -1L;
+            }
+
+            @Override
+            public String getIpv4DefaultGateway() {
+                return "";
+            }
+
+            @Override
+            public String getIpv6DefaultGateway() {
+                return "";
+            }
+        };
+        try {
+            assertThat(params.getDomainName(), is(""));
+            hostRelease.countDown();
+            // The lookup without the local host is still running; once the local host resolves, the name should come
+            // from a lookup with it rather than from that one
+            String domainName = "";
+            long deadline = System.nanoTime() + 10_000_000_000L;
+            while (!"fixture-host.example".equals(domainName) && System.nanoTime() - deadline < 0) {
+                Thread.sleep(100L);
+                domainName = params.getDomainName();
+            }
+            assertThat(domainName, is("fixture-host.example"));
+        } finally {
+            withoutHostRelease.countDown();
+        }
+    }
+
+    @Test
     void testHostAndDomainNotNull() {
         AbstractNetworkParams params = createParams();
         assertThat(params.getHostName(), is(notNullValue()));

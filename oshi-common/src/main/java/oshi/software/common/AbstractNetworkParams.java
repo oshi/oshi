@@ -58,17 +58,20 @@ public abstract class AbstractNetworkParams implements NetworkParams {
     // bounded separately, so a reverse lookup that stalls does not withhold a host name already known.
     private final BoundedLookup<InetAddress> localHost = new BoundedLookup<>("oshi-hostname-lookup");
     private final BoundedLookup<String> canonicalName = new BoundedLookup<>("oshi-canonical-name-lookup");
+    // Asked when the local host did not resolve. Kept apart, so a caller that has the local host never joins it
+    private final BoundedLookup<String> canonicalNameWithoutHost = new BoundedLookup<>("oshi-canonical-name-lookup");
 
     @Override
     public String getDomainName() {
         InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis(), lookupCacheNanos());
-        // Asked even when the local host did not resolve, as a platform may find the name without it. That answer is
-        // not
-        // kept for good, even where the memoizer keeps results for good, so the name is asked again once the local host
-        // resolves after a lookup that ran out of time.
-        long ttlNanos = addr == null ? Math.max(lookupCacheNanos(), 0L) : lookupCacheNanos();
+        if (addr == null) {
+            // Asked even so, as a platform may find the name without the local host. That answer is not kept for good,
+            // so the name is asked again once the local host resolves after a lookup that ran out of time.
+            return ParseUtil.getStringValueOrEmpty(this.canonicalNameWithoutHost.get(() -> queryCanonicalName(null),
+                    lookupTimeoutMillis(), Math.max(lookupCacheNanos(), 0L)));
+        }
         return ParseUtil.getStringValueOrEmpty(
-                this.canonicalName.get(() -> queryCanonicalName(addr), lookupTimeoutMillis(), ttlNanos));
+                this.canonicalName.get(() -> queryCanonicalName(addr), lookupTimeoutMillis(), lookupCacheNanos()));
     }
 
     /**
