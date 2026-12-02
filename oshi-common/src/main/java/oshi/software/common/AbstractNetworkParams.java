@@ -62,9 +62,7 @@ public abstract class AbstractNetworkParams implements NetworkParams {
     @Override
     public String getDomainName() {
         InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis(), lookupCacheNanos());
-        if (addr == null) {
-            return "";
-        }
+        // Asked even when the local host did not resolve, as a platform may find the name without it
         return ParseUtil.getStringValueOrEmpty(
                 this.canonicalName.get(() -> queryCanonicalName(addr), lookupTimeoutMillis(), lookupCacheNanos()));
     }
@@ -75,11 +73,12 @@ public abstract class AbstractNetworkParams implements NetworkParams {
      * an override may block on the resolver. This default looks the local host's address up in reverse; a platform with
      * a native resolver may instead look its name up forward.
      *
-     * @param localHost the local host, as {@link #queryLocalHost()} resolved it
+     * @param localHost the local host, as {@link #queryLocalHost()} resolved it, or {@code null} if it did not resolve
+     *                  or did not resolve in time
      * @return the canonical name, or {@code null} or the empty string if it does not resolve
      */
-    protected @Nullable String queryCanonicalName(InetAddress localHost) {
-        return localHost.getCanonicalHostName();
+    protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+        return localHost == null ? null : localHost.getCanonicalHostName();
     }
 
     @Override

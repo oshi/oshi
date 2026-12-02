@@ -27,7 +27,10 @@ final class LinuxNetworkParamsFFM extends LinuxNetworkParams {
     private static final Logger LOG = LoggerFactory.getLogger(LinuxNetworkParamsFFM.class);
 
     @Override
-    protected @Nullable String queryCanonicalName(InetAddress localHost) {
+    protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+        if (localHost == null) {
+            return null;
+        }
         String hostname = localHost.getHostName();
         @Nullable
         String domainName = callInArenaOrDefault(arena -> {

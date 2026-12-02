@@ -194,8 +194,8 @@ class AbstractNetworkParamsTest {
             }
 
             @Override
-            protected @Nullable String queryCanonicalName(InetAddress localHost) {
-                askedFor.add(localHost.getHostName());
+            protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+                askedFor.add(localHost == null ? "null" : localHost.getHostName());
                 try {
                     release.await();
                 } catch (InterruptedException e) {

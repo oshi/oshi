@@ -6,8 +6,6 @@ package oshi.software.os.unix.freebsd;
 
 import static com.sun.jna.platform.unix.LibCAPI.HOST_NAME_MAX;
 
-import java.net.InetAddress;
-
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,10 +32,9 @@ public class FreeBsdNetworkParamsJNA extends FreeBsdNetworkParams {
     private static final FreeBsdLibc LIBC = FreeBsdLibc.INSTANCE;
 
     @Override
-    protected @Nullable String queryCanonicalName(InetAddress localHost) {
+    protected @Nullable String queryCanonicalName(String hostname) {
         try (Addrinfo hint = new Addrinfo()) {
             hint.ai_flags = CLibrary.AI_CANONNAME;
-            String hostname = localHost.getHostName();
 
             try (CloseablePointerByReference ptr = new CloseablePointerByReference()) {
                 int res = LIBC.getaddrinfo(hostname, null, hint, ptr);

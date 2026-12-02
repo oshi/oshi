@@ -29,7 +29,10 @@ class LinuxNetworkParamsJNA extends LinuxNetworkParams {
     private static final LinuxLibc LIBC = LinuxLibc.INSTANCE;
 
     @Override
-    protected @Nullable String queryCanonicalName(InetAddress localHost) {
+    protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+        if (localHost == null) {
+            return null;
+        }
         try (Addrinfo hint = new Addrinfo()) {
             hint.ai_flags = CLibrary.AI_CANONNAME;
             String hostname = localHost.getHostName();

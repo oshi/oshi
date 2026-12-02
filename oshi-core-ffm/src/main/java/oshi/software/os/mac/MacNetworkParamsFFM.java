@@ -39,7 +39,10 @@ final class MacNetworkParamsFFM extends MacNetworkParams {
     private static final Logger LOG = LoggerFactory.getLogger(MacNetworkParamsFFM.class);
 
     @Override
-    protected @Nullable String queryCanonicalName(InetAddress localHost) {
+    protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+        if (localHost == null) {
+            return null;
+        }
         String hostname = localHost.getHostName();
         if (hostname.isEmpty()) {
             LOG.debug("Could not determine hostname");

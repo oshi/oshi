@@ -4,6 +4,7 @@
  */
 package oshi.software.common.os.unix.freebsd;
 
+import java.net.InetAddress;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -54,6 +55,27 @@ public abstract class FreeBsdNetworkParams extends AbstractNetworkParams {
         return NetstatRoute.queryRoutes("netstat -rn -f inet", "netstat -rn -f inet6", IF_NAME_INDEX,
                 queryInterfaceIndexByName());
     }
+
+    @Override
+    protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+        // The native host name, as the JDK may not resolve the local host where the native resolver does
+        String hostName = queryHostName();
+        if (hostName == null || hostName.isEmpty()) {
+            if (localHost == null) {
+                return null;
+            }
+            hostName = localHost.getHostName();
+        }
+        return queryCanonicalName(hostName);
+    }
+
+    /**
+     * Resolves a host name's canonical name via the subclass's getaddrinfo binding.
+     *
+     * @param hostName the host name
+     * @return the canonical name, or {@code null} or the empty string if it does not resolve
+     */
+    protected abstract @Nullable String queryCanonicalName(String hostName);
 
     /**
      * Returns the hostname via the subclass's gethostname binding, or {@code null} to fall back to the InetAddress

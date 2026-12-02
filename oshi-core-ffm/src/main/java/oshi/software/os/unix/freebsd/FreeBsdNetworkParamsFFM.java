@@ -12,7 +12,6 @@ import static oshi.ffm.platform.unix.freebsd.FreeBsdLibcFunctions.AI_CANONNAME;
 import static oshi.ffm.platform.unix.freebsd.FreeBsdLibcFunctions.HOST_NAME_MAX;
 
 import java.lang.foreign.MemorySegment;
-import java.net.InetAddress;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -35,11 +34,7 @@ public class FreeBsdNetworkParamsFFM extends FreeBsdNetworkParams {
     private static final Logger LOG = LoggerFactory.getLogger(FreeBsdNetworkParamsFFM.class);
 
     @Override
-    protected @Nullable String queryCanonicalName(InetAddress localHost) {
-        String hostname = localHost.getHostName();
-        if (hostname.isEmpty()) {
-            return "";
-        }
+    protected @Nullable String queryCanonicalName(String hostname) {
         return callInArenaOrDefault(arena -> {
             MemorySegment hint = arena.allocate(ADDRINFO_LAYOUT);
             hint.set(JAVA_INT, 0, AI_CANONNAME);

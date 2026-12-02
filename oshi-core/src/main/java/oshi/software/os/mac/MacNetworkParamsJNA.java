@@ -33,7 +33,10 @@ final class MacNetworkParamsJNA extends MacNetworkParams {
     private static final SystemB SYS = SystemB.INSTANCE;
 
     @Override
-    protected @Nullable String queryCanonicalName(InetAddress localHost) {
+    protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+        if (localHost == null) {
+            return null;
+        }
         String hostname = localHost.getHostName();
         if (hostname.isEmpty()) {
             LOG.debug("Could not determine hostname");
