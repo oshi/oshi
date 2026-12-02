@@ -98,6 +98,13 @@ public final class GlobalConfig {
      * The WMI query timeout in milliseconds. Default is -1 (no timeout).
      */
     public static final String OSHI_UTIL_WMI_TIMEOUT = "oshi.util.wmi.timeout";
+
+    /**
+     * How long, in milliseconds, a command OSHI runs may take before it is stopped and treated as failed. A command can
+     * otherwise block its caller indefinitely, for one on a network file system that does not answer. Default is
+     * {@code 60000}; 0 or -1 for no limit.
+     */
+    public static final String OSHI_UTIL_COMMAND_TIMEOUT = "oshi.util.command.timeout";
     /**
      * The {@code /proc} filesystem location. Some containers enable alternate locations to provide container-level
      * output in preference to system-level output. Default is {@code /proc}.

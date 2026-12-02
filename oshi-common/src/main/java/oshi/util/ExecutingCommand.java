@@ -15,6 +15,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -37,6 +41,21 @@ public final class ExecutingCommand {
     private static final Logger LOG = LoggerFactory.getLogger(ExecutingCommand.class);
 
     private static final String[] DEFAULT_ENV = getDefaultEnv();
+
+    /**
+     * How long a command may run before it is stopped, in milliseconds; zero or negative for no limit.
+     */
+    static final int TIMEOUT_MILLIS = GlobalConfig.get(GlobalConfig.OSHI_UTIL_COMMAND_TIMEOUT, 60_000);
+
+    // How long a command asked to end may take before it is stopped forcibly
+    private static final long STOP_GRACE_MILLIS = 1000L;
+
+    /**
+     * Where a command's error output goes. Only its standard output is read, and error output left in its pipe would
+     * stop a command that wrote more than the pipe holds.
+     */
+    private static final ProcessBuilder.Redirect DISCARD = ProcessBuilder.Redirect
+            .to(new File(PlatformEnum.getCurrentPlatform() == PlatformEnum.WINDOWS ? "NUL" : "/dev/null"));
 
     /**
      * Where to look, in order, for a command that cannot be started from the {@code PATH}.
@@ -101,19 +120,123 @@ public final class ExecutingCommand {
      * @return A list of Strings representing the result of the command, or empty string if the command failed
      */
     public static List<String> runNative(String[] cmdToRunWithArgs, String @Nullable [] envp) {
+        return runNative(cmdToRunWithArgs, envp, TIMEOUT_MILLIS);
+    }
+
+    /**
+     * Executes a command, stopping it if it runs longer than a timeout.
+     *
+     * @param cmdToRunWithArgs Command to run and args, in an array
+     * @param envp             the environment, or {@code null} to inherit this process's
+     * @param timeoutMillis    how long the command may run, in milliseconds; zero or negative for no limit
+     * @return the lines of the command's output, or an empty list if it failed or was stopped
+     */
+    static List<String> runNative(String[] cmdToRunWithArgs, String @Nullable [] envp, long timeoutMillis) {
         Process p = null;
+        ScheduledFuture<?> timer = null;
+        AtomicBoolean stopped = new AtomicBoolean();
         try {
             p = exec(cmdToRunWithArgs, envp, SBIN_DIRS);
-            return getProcessOutput(p, cmdToRunWithArgs);
+            timer = stopAfter(p, timeoutMillis, stopped);
+            List<String> output = getProcessOutput(p, cmdToRunWithArgs);
+            if (!stopped.get()) {
+                return output;
+            }
+            // Its output may end part way through a line or a table, so report it as failed
+            LOG.debug("Stopped command {} after {} ms", Arrays.toString(cmdToRunWithArgs), timeoutMillis);
         } catch (SecurityException | IOException e) {
             LOG.trace("Couldn't run command {}", Arrays.toString(cmdToRunWithArgs), e);
         } finally {
+            if (timer != null) {
+                timer.cancel(false);
+            }
             // Ensure all resources are released
             if (p != null) {
                 destroyProcess(p);
             }
         }
         return Collections.emptyList();
+    }
+
+    /**
+     * Stops a command once a timeout passes, unless the returned task is cancelled first. A command blocked on a
+     * resource that does not answer, such as a network file system, would otherwise hold its caller for as long.
+     *
+     * @param p             the command
+     * @param timeoutMillis how long it may run, in milliseconds; zero or negative for no limit
+     * @param stopped       set once the command has been stopped
+     * @return the task to cancel when the command finishes, or {@code null} if there is no limit
+     */
+    static @Nullable ScheduledFuture<?> stopAfter(Process p, long timeoutMillis, AtomicBoolean stopped) {
+        if (timeoutMillis <= 0) {
+            return null;
+        }
+        return Timer.EXECUTOR.schedule(() -> {
+            // One that has exited may still be having its output read, which is then complete
+            if (p.isAlive()) {
+                stopped.set(true);
+                // Asked to end first, as a command that runs another, such as sudo, passes that on to it, while a
+                // forced stop ends only the command, leaving the other holding the output open
+                p.destroy();
+                Timer.EXECUTOR.schedule(() -> {
+                    if (p.isAlive()) {
+                        p.destroyForcibly();
+                    }
+                }, STOP_GRACE_MILLIS, TimeUnit.MILLISECONDS);
+            }
+        }, timeoutMillis, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * Holds the thread that stops commands, created on first use.
+     */
+    private static final class Timer {
+        private static final ScheduledThreadPoolExecutor EXECUTOR = create();
+
+        private Timer() {
+        }
+
+        private static ScheduledThreadPoolExecutor create() {
+            ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, r -> {
+                // A daemon, so that a command still being timed cannot keep the JVM alive
+                Thread t = new Thread(r, "oshi-command-timeout");
+                t.setDaemon(true);
+                return t;
+            });
+            executor.setRemoveOnCancelPolicy(true);
+            // Ends the thread once no command has run for a while
+            executor.setKeepAliveTime(1, TimeUnit.MINUTES);
+            executor.allowCoreThreadTimeOut(true);
+            return executor;
+        }
+    }
+
+    /**
+     * Starts a command. Its input is closed at once, as no command run here reads it, so one that would wait on it ends
+     * instead.
+     *
+     * @param cmd   the command and its arguments
+     * @param envp  the environment, as {@code name=value} strings, or {@code null} to inherit this process's
+     * @param error where the command's error output goes
+     * @return the started process
+     * @throws IOException if the command cannot be started
+     */
+    static Process start(String[] cmd, String @Nullable [] envp, ProcessBuilder.Redirect error) throws IOException {
+        ProcessBuilder pb = new ProcessBuilder(cmd).redirectError(error);
+        if (envp != null) {
+            // Replaces the environment, as Runtime.exec does
+            Map<String, String> env = pb.environment();
+            env.clear();
+            for (String var : envp) {
+                int eq = var.indexOf('=', 1);
+                if (eq > 0) {
+                    env.put(var.substring(0, eq), var.substring(eq + 1));
+                }
+            }
+        }
+        Process p = pb.start();
+        ExceptionUtil.runSilently(() -> p.getOutputStream().close());
+        return p;
     }
 
     /**
@@ -131,21 +254,21 @@ public final class ExecutingCommand {
         String known = SBIN_PATHS.get(name);
         if (known != null) {
             try {
-                return Runtime.getRuntime().exec(withExecutable(cmd, known), envp);
+                return start(withExecutable(cmd, known), envp, DISCARD);
             } catch (IOException e) {
                 // Moved or removed since it was found: look for it again
                 SBIN_PATHS.remove(name, known);
             }
         }
         try {
-            return Runtime.getRuntime().exec(cmd, envp);
+            return start(cmd, envp, DISCARD);
         } catch (IOException e) {
             String found = PlatformEnum.getCurrentPlatform() == PlatformEnum.WINDOWS ? null
                     : findExecutable(dirs, name);
             if (found == null) {
                 throw e;
             }
-            Process p = Runtime.getRuntime().exec(withExecutable(cmd, found), envp);
+            Process p = start(withExecutable(cmd, found), envp, DISCARD);
             SBIN_PATHS.put(name, found);
             return p;
         }

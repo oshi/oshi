@@ -9,6 +9,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -22,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -188,5 +190,77 @@ class ExecutingCommandTest {
         // Gone entirely: starting it fails as it would have without the search
         Files.delete(second.resolve(name));
         assertThrows(IOException.class, () -> ExecutingCommand.exec(new String[] { name }, null, dirs));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testCommandThatRunsPastTheTimeoutIsStoppedAndReportsNothing() {
+        long start = System.nanoTime();
+        // exec, so that sleep replaces the shell: only some shells do so unasked, and a child left holding the
+        // output open would keep the read waiting after the shell is stopped
+        List<String> output = ExecutingCommand.runNative(new String[] { "sh", "-c", "echo partial; exec sleep 30" },
+                null, 200L);
+        long millis = (System.nanoTime() - start) / 1_000_000L;
+        assertThat("Output of a stopped command may be cut short, so none is reported", output, is(empty()));
+        assertThat("The command should be stopped at about the timeout", millis, is(lessThan(10_000L)));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testCommandThatPassesTheStopToItsChildIsStoppedWithIt() {
+        // Like sudo, the shell runs a child that holds the output open and ends it when asked to end itself
+        long start = System.nanoTime();
+        List<String> output = ExecutingCommand
+                .runNative(new String[] { "sh", "-c", "sleep 30 & c=$!; trap 'kill $c' TERM; wait $c" }, null, 200L);
+        long millis = (System.nanoTime() - start) / 1_000_000L;
+        assertThat(output, is(empty()));
+        assertThat("The child should end with the command, closing the output", millis, is(lessThan(10_000L)));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testCommandThatIgnoresTheStopIsStoppedForcibly() {
+        // A signal ignored before exec stays ignored, so sleep does not end when asked to
+        long start = System.nanoTime();
+        List<String> output = ExecutingCommand.runNative(new String[] { "sh", "-c", "trap '' TERM; exec sleep 30" },
+                null, 200L);
+        long millis = (System.nanoTime() - start) / 1_000_000L;
+        assertThat(output, is(empty()));
+        assertThat("The command should be stopped soon after the timeout", millis, is(lessThan(10_000L)));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testErrorOutputLargerThanThePipeDoesNotStopTheCommand() {
+        // About 140 KB of error output, more than a pipe holds on any platform tested, then one line of output
+        String script = "i=0; while [ $i -lt 2000 ]; do "
+                + "echo 0123456789012345678901234567890123456789012345678901234567890123456789 >&2; "
+                + "i=$((i+1)); done; echo done";
+        assertThat(ExecutingCommand.runNative(new String[] { "sh", "-c", script }, null, 30_000L),
+                is(Collections.singletonList("done")));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testCommandThatReadsItsInputFindsItClosed() {
+        // cat with no file copies its input, so it waits for input until that is closed
+        long start = System.nanoTime();
+        assertThat(ExecutingCommand.runNative(new String[] { "cat" }, null, 30_000L), is(empty()));
+        assertThat((System.nanoTime() - start) / 1_000_000L, is(lessThan(10_000L)));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testEnvironmentIsReplacedByTheOneGiven() {
+        String[] envp = { "OSHI_FIXTURE=a=b" };
+        assertThat(ExecutingCommand.runNative(new String[] { "sh", "-c", "echo \"$OSHI_FIXTURE|${HOME-unset}\"" }, envp,
+                30_000L), is(Collections.singletonList("a=b|unset")));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testZeroTimeoutMeansNoLimit() {
+        assertThat(ExecutingCommand.runNative(new String[] { "sh", "-c", "sleep 1; echo done" }, null, 0L),
+                is(Collections.singletonList("done")));
     }
 }

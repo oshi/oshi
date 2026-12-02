@@ -25,6 +25,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -276,7 +278,9 @@ public final class PrivilegedUtil {
         // Spawn process and read raw bytes to preserve binary content
         String[] cmdArray = buildCatCommand(filePath);
         try {
-            Process p = Runtime.getRuntime().exec(cmdArray);
+            Process p = ExecutingCommand.start(cmdArray, null, ProcessBuilder.Redirect.PIPE);
+            AtomicBoolean stopped = new AtomicBoolean();
+            ScheduledFuture<?> timer = ExecutingCommand.stopAfter(p, ExecutingCommand.TIMEOUT_MILLIS, stopped);
             try {
                 byte[] stdout;
                 byte[] stderr;
@@ -285,6 +289,10 @@ public final class PrivilegedUtil {
                     stderr = FileUtil.readAllBytes(es);
                 }
                 int exitCode = p.waitFor();
+                if (stopped.get()) {
+                    LOG.debug("Stopped privileged cat after {} ms", ExecutingCommand.TIMEOUT_MILLIS);
+                    return new byte[0];
+                }
                 if (exitCode == 0) {
                     return stdout;
                 }
@@ -294,6 +302,9 @@ public final class PrivilegedUtil {
                     LOG.debug("Privileged cat exited with code {}: {}", exitCode, new String(stderr, UTF_8).trim());
                 }
             } finally {
+                if (timer != null) {
+                    timer.cancel(false);
+                }
                 ExecutingCommand.destroyProcess(p);
             }
         } catch (SecurityException | IOException | InterruptedException e) {
