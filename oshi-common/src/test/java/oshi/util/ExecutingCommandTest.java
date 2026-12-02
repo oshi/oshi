@@ -196,14 +196,37 @@ class ExecutingCommandTest {
     @DisabledOnOs(OS.WINDOWS)
     void testCommandThatRunsPastTheTimeoutIsStoppedAndReportsNothing() {
         long start = System.nanoTime();
-        // exec, so that sleep replaces the shell: a child left holding the output open would keep the read waiting
-        // after
-        // the command is stopped, and only some shells replace themselves with their last command unasked
+        // exec, so that sleep replaces the shell: only some shells do so unasked, and a child left holding the
+        // output open would keep the read waiting after the shell is stopped
         List<String> output = ExecutingCommand.runNative(new String[] { "sh", "-c", "echo partial; exec sleep 30" },
                 null, 200L);
         long millis = (System.nanoTime() - start) / 1_000_000L;
         assertThat("Output of a stopped command may be cut short, so none is reported", output, is(empty()));
         assertThat("The command should be stopped at about the timeout", millis, is(lessThan(10_000L)));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testCommandThatPassesTheStopToItsChildIsStoppedWithIt() {
+        // Like sudo, the shell runs a child that holds the output open and ends it when asked to end itself
+        long start = System.nanoTime();
+        List<String> output = ExecutingCommand
+                .runNative(new String[] { "sh", "-c", "sleep 30 & c=$!; trap 'kill $c' TERM; wait $c" }, null, 200L);
+        long millis = (System.nanoTime() - start) / 1_000_000L;
+        assertThat(output, is(empty()));
+        assertThat("The child should end with the command, closing the output", millis, is(lessThan(10_000L)));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testCommandThatIgnoresTheStopIsStoppedForcibly() {
+        // A signal ignored before exec stays ignored, so sleep does not end when asked to
+        long start = System.nanoTime();
+        List<String> output = ExecutingCommand.runNative(new String[] { "sh", "-c", "trap '' TERM; exec sleep 30" },
+                null, 200L);
+        long millis = (System.nanoTime() - start) / 1_000_000L;
+        assertThat(output, is(empty()));
+        assertThat("The command should be stopped soon after the timeout", millis, is(lessThan(10_000L)));
     }
 
     @Test

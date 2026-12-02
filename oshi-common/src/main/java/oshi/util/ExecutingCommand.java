@@ -47,6 +47,9 @@ public final class ExecutingCommand {
      */
     static final int TIMEOUT_MILLIS = GlobalConfig.get(GlobalConfig.OSHI_UTIL_COMMAND_TIMEOUT, 60_000);
 
+    // How long a command asked to end may take before it is stopped forcibly
+    private static final long STOP_GRACE_MILLIS = 1000L;
+
     /**
      * Where a command's error output goes. Only its standard output is read, and error output left in its pipe would
      * stop a command that wrote more than the pipe holds.
@@ -172,7 +175,14 @@ public final class ExecutingCommand {
             // One that has exited may still be having its output read, which is then complete
             if (p.isAlive()) {
                 stopped.set(true);
-                p.destroyForcibly();
+                // Asked to end first, as a command that runs another, such as sudo, passes that on to it, while a
+                // forced stop ends only the command, leaving the other holding the output open
+                p.destroy();
+                Timer.EXECUTOR.schedule(() -> {
+                    if (p.isAlive()) {
+                        p.destroyForcibly();
+                    }
+                }, STOP_GRACE_MILLIS, TimeUnit.MILLISECONDS);
             }
         }, timeoutMillis, TimeUnit.MILLISECONDS);
     }
