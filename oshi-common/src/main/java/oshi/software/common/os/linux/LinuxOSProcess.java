@@ -8,7 +8,6 @@ import static oshi.software.os.OSProcess.State.INVALID;
 import static oshi.software.os.OSThread.ThreadFiltering.VALID_THREAD;
 import static oshi.util.Memoizer.memoize;
 
-import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -148,16 +147,7 @@ public abstract class LinuxOSProcess extends AbstractOSProcess {
 
     @Override
     public String getCurrentWorkingDirectory() {
-        try {
-            String cwdLink = String.format(Locale.ROOT, ProcPath.PID_CWD, getProcessID());
-            String cwd = new File(cwdLink).getCanonicalPath();
-            if (!cwd.equals(cwdLink)) {
-                return cwd;
-            }
-        } catch (IOException e) {
-            LOG.trace("Couldn't find cwd for pid {}", getProcessID(), e);
-        }
-        return "";
+        return readWorkingDirectoryLink(String.format(Locale.ROOT, ProcPath.PID_CWD, getProcessID()));
     }
 
     @Override
