@@ -200,7 +200,7 @@ class WindowsCentralProcessorFFM extends WindowsCentralProcessor {
     }
 
     @Override
-    protected long[] queryNTPower(int fieldIndex) {
+    protected long[] queryProcessorPowerInformation(int fieldIndex) {
         long[] freqs = new long[getLogicalProcessorCount()];
         int totalSize = PPI_SIZE * freqs.length;
         try (Arena arena = Arena.ofConfined()) {
@@ -221,9 +221,6 @@ class WindowsCentralProcessorFFM extends WindowsCentralProcessor {
                     case 2 -> Integer.toUnsignedLong(buffer.get(ValueLayout.JAVA_INT, offset + 8)) * 1_000_000L;
                     default -> -1L;
                 };
-                if (freqs[i] == 0) {
-                    freqs[i] = getProcessorIdentifier().getVendorFreq();
-                }
             }
         }
         return freqs;

@@ -20,6 +20,7 @@
   [#3950](https://github.com/oshi/oshi/pull/3950): Fixed `OperatingSystem.getProcesses()` on NetBSD without native access stalling on a host whose name service does not answer, and bounded the wait of `NetworkParams.getHostName()` and `getDomainName()` for it on every platform, configurable with `oshi.os.hostname.lookup.timeout` - [@dbwiddis](https://github.com/dbwiddis).
 * [#3951](https://github.com/oshi/oshi/pull/3951): Fixed `OSProcess.getCurrentWorkingDirectory()` on Linux, AIX and Solaris blocking when the process's working directory is on a network file system that does not answer - [@dbwiddis](https://github.com/dbwiddis).
 * [#3952](https://github.com/oshi/oshi/pull/3952): Commands OSHI runs are stopped after `oshi.util.command.timeout` (60 seconds by default) instead of blocking the caller indefinitely, and no longer stall when they write a lot of error output - [@dbwiddis](https://github.com/dbwiddis).
+* [#3953](https://github.com/oshi/oshi/pull/3953): Fixed `CentralProcessor.getMaxFreq()` on Windows with the JNA backend reporting the vendor frequency instead of the maximum frequency Windows reports for each processor, which also affected `getCurrentFreq()` when the performance counters are unavailable - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27)
 

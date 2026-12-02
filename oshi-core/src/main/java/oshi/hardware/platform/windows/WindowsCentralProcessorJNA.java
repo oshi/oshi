@@ -186,7 +186,7 @@ class WindowsCentralProcessorJNA extends WindowsCentralProcessor {
     }
 
     @Override
-    protected long[] queryNTPower(int fieldIndex) {
+    protected long[] queryProcessorPowerInformation(int fieldIndex) {
         ProcessorPowerInformation ppi = new ProcessorPowerInformation();
         ProcessorPowerInformation[] ppiArray = (ProcessorPowerInformation[]) ppi.toArray(getLogicalProcessorCount());
         long[] freqs = new long[getLogicalProcessorCount()];
@@ -197,16 +197,14 @@ class WindowsCentralProcessorJNA extends WindowsCentralProcessor {
             return freqs;
         }
         for (int i = 0; i < freqs.length; i++) {
+            // The call wrote through a raw pointer, which JNA does not copy back into the structures by itself
+            ppiArray[i].read();
             if (fieldIndex == 1) { // Max
                 freqs[i] = ppiArray[i].maxMhz * 1_000_000L;
             } else if (fieldIndex == 2) { // Current
                 freqs[i] = ppiArray[i].currentMhz * 1_000_000L;
             } else {
                 freqs[i] = -1L;
-            }
-            // In Win11 23H2 CallNtPowerInformation returns all 0's so use vendor freq
-            if (freqs[i] == 0) {
-                freqs[i] = getProcessorIdentifier().getVendorFreq();
             }
         }
         return freqs;
