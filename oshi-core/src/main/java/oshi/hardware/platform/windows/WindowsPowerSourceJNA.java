@@ -77,9 +77,8 @@ public final class WindowsPowerSourceJNA extends WindowsPowerSource {
     private static List<PowerSource> queryBatteries() {
         List<PowerSource> batteries = new ArrayList<>();
 
-        // Note: CallNtPowerInformation(SystemBatteryState) was previously used as a
-        // first pass here but no longer returns accurate data as of Windows 11 23H2.
-        // All battery information is now sourced exclusively via DeviceIoControl.
+        // Each battery is read through its own device with DeviceIoControl. CallNtPowerInformation(SystemBatteryState)
+        // reports one total for all batteries, without the fields that identify each, so it is not used.
         //
         // Enumerate batteries and ask each one for information
         // Ported from:
