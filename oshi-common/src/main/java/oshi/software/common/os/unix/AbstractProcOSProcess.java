@@ -8,7 +8,6 @@ import static oshi.software.os.OSThread.ThreadFiltering.VALID_THREAD;
 import static oshi.util.Memoizer.memoize;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -16,9 +15,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.common.AbstractOSProcess;
@@ -38,8 +34,6 @@ import oshi.util.tuples.Pair;
  */
 @ThreadSafe
 public abstract class AbstractProcOSProcess extends AbstractOSProcess {
-
-    private static final Logger LOG = LoggerFactory.getLogger(AbstractProcOSProcess.class);
 
     private final Supplier<Integer> bitness = memoize(this::queryBitness);
     private final Supplier<String> commandLine = memoize(this::queryCommandLine);
@@ -95,16 +89,7 @@ public abstract class AbstractProcOSProcess extends AbstractOSProcess {
 
     @Override
     public String getCurrentWorkingDirectory() {
-        try {
-            String cwdLink = "/proc/" + getProcessID() + "/" + cwdLinkName();
-            String cwd = new File(cwdLink).getCanonicalPath();
-            if (!cwd.equals(cwdLink)) {
-                return cwd;
-            }
-        } catch (IOException e) {
-            LOG.trace("Couldn't find cwd for pid {}", getProcessID(), e);
-        }
-        return "";
+        return readWorkingDirectoryLink("/proc/" + getProcessID() + "/" + cwdLinkName());
     }
 
     @Override

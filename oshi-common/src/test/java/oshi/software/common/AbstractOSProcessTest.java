@@ -9,11 +9,18 @@ import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 
 import oshi.software.os.OSThread;
 
@@ -217,5 +224,28 @@ class AbstractOSProcessTest {
         AbstractOSProcess proc = createProcess(42, 0, 0, 0);
         assertThat(proc.toString(), containsString("processID=42"));
         assertThat(proc.toString(), containsString("name=proc42"));
+    }
+
+    // Creating a symbolic link on Windows needs a privilege CI does not grant, and /proc links exist only elsewhere
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testWorkingDirectoryLinkIsReadWithoutResolvingItsTarget(@TempDir Path dir) throws IOException {
+        // A target that does not exist stands in for one whose file system does not answer: resolving it would fail
+        Path link = Files.createSymbolicLink(dir.resolve("cwd"), Paths.get("/oshi-test-absent/work"));
+        assertThat(AbstractOSProcess.readWorkingDirectoryLink(link.toString()), is("/oshi-test-absent/work"));
+    }
+
+    @Test
+    void testTrailingSeparatorsAreDroppedButTheRootIsKept() {
+        // AIX publishes a working directory link's target with a trailing separator
+        assertThat(AbstractOSProcess.trimTrailingSeparators("/usr/bin/"), is("/usr/bin"));
+        assertThat(AbstractOSProcess.trimTrailingSeparators("/usr/bin"), is("/usr/bin"));
+        assertThat(AbstractOSProcess.trimTrailingSeparators("/"), is("/"));
+        assertThat(AbstractOSProcess.trimTrailingSeparators("//"), is("/"));
+    }
+
+    @Test
+    void testWorkingDirectoryLinkThatCannotBeReadIsEmpty(@TempDir Path dir) {
+        assertThat(AbstractOSProcess.readWorkingDirectoryLink(dir.resolve("absent").toString()), is(""));
     }
 }
