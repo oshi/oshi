@@ -102,7 +102,7 @@ public final class GlobalConfig {
     /**
      * How long, in milliseconds, a command OSHI runs may take before it is stopped and treated as failed. A command can
      * otherwise block its caller indefinitely, for one on a network file system that does not answer. Default is
-     * {@code 60000}; -1 for no limit.
+     * {@code 60000}; 0 or -1 for no limit.
      */
     public static final String OSHI_UTIL_COMMAND_TIMEOUT = "oshi.util.command.timeout";
     /**

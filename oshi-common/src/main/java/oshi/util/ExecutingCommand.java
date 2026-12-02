@@ -43,7 +43,7 @@ public final class ExecutingCommand {
     private static final String[] DEFAULT_ENV = getDefaultEnv();
 
     /**
-     * How long a command may run before it is stopped, in milliseconds; negative for no limit.
+     * How long a command may run before it is stopped, in milliseconds; zero or negative for no limit.
      */
     static final int TIMEOUT_MILLIS = GlobalConfig.get(GlobalConfig.OSHI_UTIL_COMMAND_TIMEOUT, 60_000);
 
@@ -125,7 +125,7 @@ public final class ExecutingCommand {
      *
      * @param cmdToRunWithArgs Command to run and args, in an array
      * @param envp             the environment, or {@code null} to inherit this process's
-     * @param timeoutMillis    how long the command may run, in milliseconds; negative for no limit
+     * @param timeoutMillis    how long the command may run, in milliseconds; zero or negative for no limit
      * @return the lines of the command's output, or an empty list if it failed or was stopped
      */
     static List<String> runNative(String[] cmdToRunWithArgs, String @Nullable [] envp, long timeoutMillis) {
@@ -160,17 +160,20 @@ public final class ExecutingCommand {
      * resource that does not answer, such as a network file system, would otherwise hold its caller for as long.
      *
      * @param p             the command
-     * @param timeoutMillis how long it may run, in milliseconds; negative for no limit
+     * @param timeoutMillis how long it may run, in milliseconds; zero or negative for no limit
      * @param stopped       set once the command has been stopped
      * @return the task to cancel when the command finishes, or {@code null} if there is no limit
      */
     static @Nullable ScheduledFuture<?> stopAfter(Process p, long timeoutMillis, AtomicBoolean stopped) {
-        if (timeoutMillis < 0) {
+        if (timeoutMillis <= 0) {
             return null;
         }
         return Timer.EXECUTOR.schedule(() -> {
-            stopped.set(true);
-            p.destroyForcibly();
+            // One that has exited may still be having its output read, which is then complete
+            if (p.isAlive()) {
+                stopped.set(true);
+                p.destroyForcibly();
+            }
         }, timeoutMillis, TimeUnit.MILLISECONDS);
     }
 

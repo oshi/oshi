@@ -233,4 +233,11 @@ class ExecutingCommandTest {
         assertThat(ExecutingCommand.runNative(new String[] { "sh", "-c", "echo \"$OSHI_FIXTURE|${HOME-unset}\"" }, envp,
                 30_000L), is(Collections.singletonList("a=b|unset")));
     }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testZeroTimeoutMeansNoLimit() {
+        assertThat(ExecutingCommand.runNative(new String[] { "sh", "-c", "sleep 1; echo done" }, null, 0L),
+                is(Collections.singletonList("done")));
+    }
 }
