@@ -7,12 +7,14 @@ package oshi.software.common;
 import static oshi.util.Memoizer.defaultExpiration;
 import static oshi.util.Memoizer.memoize;
 
+import java.io.File;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.os.OSProcess;
+import oshi.util.FileUtil;
 
 /**
  * A process is an instance of a computer program that is being executed. It contains the program code and its current
@@ -148,5 +150,33 @@ public abstract class AbstractOSProcess implements OSProcess {
         builder.append("[processID=").append(this.processID);
         builder.append(", name=").append(getName()).append(']');
         return builder.toString();
+    }
+
+    /**
+     * Reads a {@code /proc} link to a process's working directory. Reads the link itself rather than resolving its
+     * target, which would look up every component of the path and block on a working directory whose network file
+     * system does not answer.
+     *
+     * @param link the path of the link
+     * @return the working directory, or the empty string if the link cannot be read
+     */
+    protected static String readWorkingDirectoryLink(String link) {
+        String cwd = FileUtil.readSymlinkTarget(new File(link));
+        return cwd == null ? "" : trimTrailingSeparators(cwd);
+    }
+
+    /**
+     * Drops the separators that end a path, as resolving the path did, keeping the root. AIX ends a working directory
+     * link's target with one.
+     *
+     * @param path an absolute path
+     * @return the path without trailing separators, or {@code /} for the root
+     */
+    static String trimTrailingSeparators(String path) {
+        int end = path.length();
+        while (end > 1 && path.charAt(end - 1) == '/') {
+            end--;
+        }
+        return path.substring(0, end);
     }
 }

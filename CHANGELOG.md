@@ -18,6 +18,7 @@
 * [#3943](https://github.com/oshi/oshi/pull/3943): On Windows, `OperatingSystem.getProcesses()` and `OSProcess.updateAttributes()` no longer open a handle to every process to read its path and bitness, which are now read once, when first asked for, and `FileSystem.getOpenFileDescriptors()` reads the handle count from `GetPerformanceInfo` rather than collecting every process's performance data - [@dbwiddis](https://github.com/dbwiddis).
 * [#3944](https://github.com/oshi/oshi/pull/3944),
   [#3950](https://github.com/oshi/oshi/pull/3950): Fixed `OperatingSystem.getProcesses()` on NetBSD without native access stalling on a host whose name service does not answer, and bounded the wait of `NetworkParams.getHostName()` and `getDomainName()` for it on every platform, configurable with `oshi.os.hostname.lookup.timeout` - [@dbwiddis](https://github.com/dbwiddis).
+* [#3951](https://github.com/oshi/oshi/pull/3951): Fixed `OSProcess.getCurrentWorkingDirectory()` on Linux, AIX and Solaris blocking when the process's working directory is on a network file system that does not answer - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27)
 
