@@ -62,9 +62,13 @@ public abstract class AbstractNetworkParams implements NetworkParams {
     @Override
     public String getDomainName() {
         InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis(), lookupCacheNanos());
-        // Asked even when the local host did not resolve, as a platform may find the name without it
+        // Asked even when the local host did not resolve, as a platform may find the name without it. That answer is
+        // not
+        // kept for good, even where the memoizer keeps results for good, so the name is asked again once the local host
+        // resolves after a lookup that ran out of time.
+        long ttlNanos = addr == null ? Math.max(lookupCacheNanos(), 0L) : lookupCacheNanos();
         return ParseUtil.getStringValueOrEmpty(
-                this.canonicalName.get(() -> queryCanonicalName(addr), lookupTimeoutMillis(), lookupCacheNanos()));
+                this.canonicalName.get(() -> queryCanonicalName(addr), lookupTimeoutMillis(), ttlNanos));
     }
 
     /**

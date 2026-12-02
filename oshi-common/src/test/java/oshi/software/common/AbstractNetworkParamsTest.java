@@ -234,6 +234,59 @@ class AbstractNetworkParamsTest {
     }
 
     @Test
+    void testDomainNameRecoversAfterALocalHostLookupRanOutOfTimeWhenResultsAreKeptForGood() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        InetAddress address = InetAddress.getByAddress("fixture-host.example", new byte[] { 127, 0, 0, 1 });
+        AbstractNetworkParams params = new AbstractNetworkParams() {
+            @Override
+            protected @Nullable InetAddress queryLocalHost() {
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return address;
+            }
+
+            @Override
+            protected @Nullable String queryCanonicalName(@Nullable InetAddress localHost) {
+                return localHost == null ? null : "fixture-host.example";
+            }
+
+            @Override
+            protected long lookupTimeoutMillis() {
+                return 200L;
+            }
+
+            @Override
+            protected long lookupCacheNanos() {
+                // A negative memoizer period, which keeps a finished result for good
+                return -1L;
+            }
+
+            @Override
+            public String getIpv4DefaultGateway() {
+                return "";
+            }
+
+            @Override
+            public String getIpv6DefaultGateway() {
+                return "";
+            }
+        };
+        assertThat(params.getDomainName(), is(""));
+        release.countDown();
+        // The local host lookup finishes without saying when, so poll, within a bound, for the domain name
+        String domainName = "";
+        long deadline = System.nanoTime() + 10_000_000_000L;
+        while (!"fixture-host.example".equals(domainName) && System.nanoTime() - deadline < 0) {
+            Thread.sleep(100L);
+            domainName = params.getDomainName();
+        }
+        assertThat(domainName, is("fixture-host.example"));
+    }
+
+    @Test
     void testHostAndDomainNotNull() {
         AbstractNetworkParams params = createParams();
         assertThat(params.getHostName(), is(notNullValue()));
