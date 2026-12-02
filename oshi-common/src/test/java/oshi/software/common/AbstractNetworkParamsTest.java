@@ -183,6 +183,57 @@ class AbstractNetworkParamsTest {
     }
 
     @Test
+    void testCanonicalNameLookupThatDoesNotAnswerIsBounded() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        InetAddress address = InetAddress.getByAddress("fixture-host.example", new byte[] { 127, 0, 0, 1 });
+        List<String> askedFor = Collections.synchronizedList(new ArrayList<>());
+        AbstractNetworkParams params = new AbstractNetworkParams() {
+            @Override
+            protected @Nullable InetAddress queryLocalHost() {
+                return address;
+            }
+
+            @Override
+            protected @Nullable String queryCanonicalName(InetAddress localHost) {
+                askedFor.add(localHost.getHostName());
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return "fixture-host.example";
+            }
+
+            @Override
+            protected long lookupTimeoutMillis() {
+                return 200L;
+            }
+
+            @Override
+            public String getIpv4DefaultGateway() {
+                return "";
+            }
+
+            @Override
+            public String getIpv6DefaultGateway() {
+                return "";
+            }
+        };
+        try {
+            long start = System.nanoTime();
+            assertThat(params.getDomainName(), is(""));
+            long millis = (System.nanoTime() - start) / 1_000_000L;
+            assertThat("A canonical name lookup that stalls should be waited on about the timeout", millis,
+                    is(lessThan(2_000L)));
+            assertThat("The host name should not wait on the canonical name", params.getHostName(), is("fixture-host"));
+            assertThat("The hook should be given the resolved local host", askedFor,
+                    is(Collections.singletonList("fixture-host.example")));
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
     void testHostAndDomainNotNull() {
         AbstractNetworkParams params = createParams();
         assertThat(params.getHostName(), is(notNullValue()));

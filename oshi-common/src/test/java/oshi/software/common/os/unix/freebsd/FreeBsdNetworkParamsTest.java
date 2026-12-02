@@ -7,6 +7,8 @@ package oshi.software.common.os.unix.freebsd;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 
+import java.net.InetAddress;
+
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +27,13 @@ class FreeBsdNetworkParamsTest {
         }
 
         @Override
-        protected @Nullable String queryDomainName() {
+        protected @Nullable InetAddress queryLocalHost() {
+            // Needs no lookup, so the test never reaches the real resolver
+            return InetAddress.getLoopbackAddress();
+        }
+
+        @Override
+        protected @Nullable String queryCanonicalName(InetAddress localHost) {
             return this.domainName;
         }
 
