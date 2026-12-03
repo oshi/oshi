@@ -1,44 +1,61 @@
-# Force an AppVeyor build for a pull request by adding the `full-coverage` label.
+# Force an AppVeyor build for a pull request, on demand.
 #
-# AppVeyor is the only Windows Server 2019 runner and it is path-filtered (see the skip_commits
-# block in .github/appveyor.yml), so a change it skips has no Windows Server coverage at all. Commits
-# filtering does not apply to builds started through the API, so this is the escape hatch for a
-# change whose Windows relevance the filter cannot see.
+# AppVeyor is the only Windows Server 2019 runner and its GitHub integration builds every pull
+# request on its own, path-filtered by the skip_commits block in .github/appveyor.yml. That filter is
+# the Windows-relevance gate, so this workflow is not how a Windows-relevant change gets built -
+# AppVeyor already built it. This is the escape hatch for the opposite case: a change the filter
+# skips whose Windows relevance it cannot see. Commit filtering does not apply to builds started
+# through the API.
 #
-# The label is the same one pr.yaml uses to force the Unix VM jobs on, so one label means "run the
-# long jobs regardless of what changed" across both CI systems.
+# Manually dispatched rather than triggered by a label or a push, deliberately. AppVeyor queues
+# builds serially on one worker, so anything automatic makes iterative pushes across several open
+# pull requests back up behind each other. Dispatching names the one pull request you want.
 #
 # This needs an APPVEYOR_TOKEN repository secret, from https://ci.appveyor.com/api-keys. Without it
 # the job fails with a message saying so rather than appearing to succeed. The request names the
 # account in its path, which the user-level (v2) key requires: sent to the bare /api/builds, that key
 # gets "Project not found or access denied".
 #
-# pull_request_target, not pull_request, because secrets are not available to pull_request runs from
-# a fork, which is where every contributor pull request comes from. It is safe here for the reason
-# that makes pull_request_target dangerous elsewhere: this workflow never checks out the pull
-# request's code, and only reads its number.
+# workflow_dispatch, not pull_request_target: secrets are not available to pull_request runs from a
+# fork, which is where every contributor pull request comes from, and pull_request_target is
+# disabled for this repository. Dispatch needs write access to the repository, so only a maintainer
+# can spend AppVeyor time, and no pull request code or metadata reaches this run - it passes along a
+# number and nothing else.
 name: AppVeyor on demand
 
+run-name: AppVeyor for PR #${{ inputs.pr }}
+
 on:
-  pull_request_target:
-    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to build on AppVeyor
+        required: true
+        type: string
 
 permissions: {}
 
 jobs:
   appveyor:
-    if: github.event.label.name == 'full-coverage'
     runs-on: ubuntu-latest
     steps:
       - name: Start an AppVeyor build for this pull request
         env:
           APPVEYOR_TOKEN: ${{ secrets.APPVEYOR_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          # Through the environment, never interpolated into the script below: a dispatch input is
+          # free text, and `pr` lands inside a JSON body and a URL-adjacent shell command.
+          PR_NUMBER: ${{ inputs.pr }}
         run: |
           if [ -z "$APPVEYOR_TOKEN" ]; then
             echo "::error::APPVEYOR_TOKEN secret is not set. Add it from https://ci.appveyor.com/api-keys."
             exit 1
           fi
+          case "$PR_NUMBER" in
+            '' | *[!0-9]*)
+              echo "::error::'$PR_NUMBER' is not a pull request number."
+              exit 1
+              ;;
+          esac
           curl -sS --fail-with-body -X POST https://ci.appveyor.com/api/account/dbwiddis/builds \
             -H "Authorization: Bearer $APPVEYOR_TOKEN" \
             -H "Content-Type: application/json" \
