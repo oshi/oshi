@@ -72,7 +72,9 @@ public abstract class SolarisCentralProcessor extends AbstractCentralProcessor {
 
     @Override
     public long queryInterrupts() {
-        return sumKstatLong(ExecutingCommand.runNative("kstat -p cpu_stat:::/intr/"));
+        // Bare statistic name, not a /regex/: a kstat regex is unanchored, so /intr/ also matched the intrthread and
+        // intrblk statistics of the same kstat and summed all three. The kstat2 path reads "intr" alone.
+        return sumKstatLong(ExecutingCommand.runNative("kstat -p cpu_stat:::intr"));
     }
 
     /**
