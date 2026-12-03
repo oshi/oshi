@@ -23,7 +23,9 @@
 # number and nothing else.
 name: AppVeyor on demand
 
-run-name: AppVeyor for PR #${{ inputs.pr }}
+# Quoted: in a plain YAML scalar a `#` after a space starts a comment, which would cut the value
+# down to "AppVeyor for PR" and drop the number from every run.
+run-name: "AppVeyor for PR #${{ inputs.pr }}"
 
 on:
   workflow_dispatch:
@@ -50,8 +52,11 @@ jobs:
             echo "::error::APPVEYOR_TOKEN secret is not set. Add it from https://ci.appveyor.com/api-keys."
             exit 1
           fi
+          # Digits only, and no leading zero: the number goes into the body unquoted, and a JSON
+          # number may not carry one, so `03954` would be rejected by AppVeyor as a malformed
+          # request rather than read as 3954.
           case "$PR_NUMBER" in
-            '' | *[!0-9]*)
+            '' | 0* | *[!0-9]*)
               echo "::error::'$PR_NUMBER' is not a pull request number."
               exit 1
               ;;
