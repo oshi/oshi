@@ -63,23 +63,17 @@ public final class MacHWDiskStoreFFM extends MacHWDiskStore {
 
     @Override
     public synchronized boolean updateAttributes() {
+        // No DiskArbitration session and no mount map: this reads the disk's counters, and the partition list they
+        // were discovered alongside is not part of a statistics refresh. See updateDiskStats.
         try {
-            @SuppressWarnings("resource") // CFAllocatorGetDefault returns a borrowed singleton
-            CFAllocatorRef alloc = new CFAllocatorRef(CoreFoundationFunctions.CFAllocatorGetDefault());
-            try (DASessionRef session = DASessionRef.create(alloc)) {
-                if (session.isNull()) {
-                    LOG.error("Unable to open session to DiskArbitration framework.");
-                    return false;
-                }
-                Map<CFKey, CFStringRef> cfKeyMap = null;
-                try {
-                    cfKeyMap = mapCFKeys();
-                    return updateDiskStats(session, FsstatFFM.queryPartitionToMountMap(), cfKeyMap);
-                } finally {
-                    if (cfKeyMap != null) {
-                        for (CFStringRef value : cfKeyMap.values()) {
-                            value.release();
-                        }
+            Map<CFKey, CFStringRef> cfKeyMap = null;
+            try {
+                cfKeyMap = mapCFKeys();
+                return updateDiskStats(null, Collections.emptyMap(), cfKeyMap);
+            } finally {
+                if (cfKeyMap != null) {
+                    for (CFStringRef value : cfKeyMap.values()) {
+                        value.release();
                     }
                 }
             }
@@ -88,7 +82,16 @@ public final class MacHWDiskStoreFFM extends MacHWDiskStore {
         }
     }
 
-    private boolean updateDiskStats(DASessionRef session, Map<String, String> mountPointMap,
+    /**
+     * Reads this disk's transfer counters, and optionally rebuilds its partition list.
+     *
+     * @param session       a DiskArbitration session to name the partitions from, or {@code null} to read only the
+     *                      counters and leave the partition list as it is
+     * @param mountPointMap partition BSD name to mount point, unused when {@code session} is {@code null}
+     * @param cfKeyMap      the CFString keys to look properties up by
+     * @return true if the disk was found
+     */
+    private boolean updateDiskStats(@Nullable DASessionRef session, Map<String, String> mountPointMap,
             Map<CFKey, CFStringRef> cfKeyMap) {
         String bsdName = getName();
         MemorySegment matchingDict = IOKitUtilFFM.getBSDNameMatchingDict(bsdName);
@@ -155,89 +158,9 @@ public final class MacHWDiskStoreFFM extends MacHWDiskStore {
                         LOG.debug("Unable to find block storage driver properties for {}", bsdName);
                     }
 
-                    // Partitions
-                    List<HWPartition> partitions = new ArrayList<>();
-                    MemorySegment drivePropsSeg = drive.createCFProperties();
-                    if (!drivePropsSeg.equals(MemorySegment.NULL)) {
-                        try (CFDictionaryRef driveProps = new CFDictionaryRef(drivePropsSeg)) {
-                            MemorySegment bsdUnitSeg = driveProps.getValue(cfKeyMap.get(CFKey.BSD_UNIT));
-                            MemorySegment cfFalseSeg = driveProps.getValue(cfKeyMap.get(CFKey.LEAF));
-
-                            runOrLog(() -> {
-                                @SuppressWarnings("resource") // CFAllocatorGetDefault returns a borrowed singleton
-                                CFAllocatorRef alloc = new CFAllocatorRef(
-                                        CoreFoundationFunctions.CFAllocatorGetDefault());
-                                @SuppressWarnings("resource") // propertyDict is consumed by partMatchingDict
-                                CFMutableDictionaryRef propertyDict = new CFMutableDictionaryRef(
-                                        CoreFoundationFunctions.CFDictionaryCreateMutable(alloc.segment(), 0,
-                                                MemorySegment.NULL, MemorySegment.NULL));
-                                if (!bsdUnitSeg.equals(MemorySegment.NULL)) {
-                                    propertyDict.setValue(cfKeyMap.get(CFKey.BSD_UNIT), new CFNumberRef(bsdUnitSeg));
-                                }
-                                if (!cfFalseSeg.equals(MemorySegment.NULL)) {
-                                    propertyDict.setValue(cfKeyMap.get(CFKey.WHOLE), new CFTypeRef(cfFalseSeg));
-                                }
-
-                                @SuppressWarnings("resource") // partMatchingDict is consumed by getMatchingServices
-                                CFMutableDictionaryRef partMatchingDict = new CFMutableDictionaryRef(
-                                        CoreFoundationFunctions.CFDictionaryCreateMutable(alloc.segment(), 0,
-                                                MemorySegment.NULL, MemorySegment.NULL));
-                                partMatchingDict.setValue(cfKeyMap.get(CFKey.IO_PROPERTY_MATCH), propertyDict);
-
-                                IOIterator serviceIterator = IOKitUtilFFM
-                                        .getMatchingServices(partMatchingDict.segment());
-                                propertyDict.release();
-
-                                if (serviceIterator != null) {
-                                    try (serviceIterator) {
-                                        IORegistryEntry sdService = serviceIterator.next();
-                                        while (sdService != null) {
-                                            try (IORegistryEntry current = sdService) {
-                                                String partBsdName = current.getStringProperty("BSD Name");
-                                                String name = partBsdName;
-                                                String type = "";
-                                                String label = "";
-
-                                                try (DADiskRef disk = DADiskRef.createFromBSDName(alloc, session,
-                                                        partBsdName)) {
-                                                    if (!disk.isNull()) {
-                                                        try (CFDictionaryRef diskInfo = disk.copyDescription()) {
-                                                            if (!diskInfo.isNull()) {
-                                                                MemorySegment r = diskInfo
-                                                                        .getValue(cfKeyMap.get(CFKey.DA_MEDIA_NAME));
-                                                                type = CFUtilFFM.cfPointerToString(r);
-                                                                r = diskInfo
-                                                                        .getValue(cfKeyMap.get(CFKey.DA_VOLUME_NAME));
-                                                                if (r.equals(MemorySegment.NULL)) {
-                                                                    name = type;
-                                                                } else {
-                                                                    String volumeName = CFUtilFFM.cfPointerToString(r);
-                                                                    name = volumeName;
-                                                                    label = volumeName;
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                String mountPoint = mountPointMap.getOrDefault(partBsdName, "");
-                                                Long size = current.getLongProperty("Size");
-                                                Integer bsdMajor = current.getIntegerProperty("BSD Major");
-                                                Integer bsdMinor = current.getIntegerProperty("BSD Minor");
-                                                String uuid = current.getStringProperty("UUID");
-                                                partitions.add(new HWPartition(partBsdName, name, type,
-                                                        ParseUtil.getStringValueOrUnknown(uuid), label,
-                                                        size == null ? 0L : size, bsdMajor == null ? 0 : bsdMajor,
-                                                        bsdMinor == null ? 0 : bsdMinor, mountPoint));
-                                            }
-                                            sdService = serviceIterator.next();
-                                        }
-                                    }
-                                }
-                            }, LOG, "Error building partition list for {}", bsdName);
-                        }
+                    if (session != null) {
+                        updateDiskPartitions(drive, session, mountPointMap, cfKeyMap);
                     }
-                    setPartitionList(Collections.unmodifiableList(
-                            partitions.stream().sorted(Comparator.comparing(HWPartition::getName)).toList()));
                 } finally {
                     if (parent != null) {
                         parent.release();
@@ -246,6 +169,95 @@ public final class MacHWDiskStoreFFM extends MacHWDiskStore {
             }
         }
         return true;
+    }
+
+    /**
+     * Rebuilds this disk's partition list from the IOMedia objects sharing its BSD unit.
+     *
+     * @param drive         this disk's IOMedia object
+     * @param session       a DiskArbitration session to read each partition's media and volume names from
+     * @param mountPointMap partition BSD name to mount point
+     * @param cfKeyMap      the CFString keys to look properties up by
+     */
+    private void updateDiskPartitions(IORegistryEntry drive, DASessionRef session, Map<String, String> mountPointMap,
+            Map<CFKey, CFStringRef> cfKeyMap) {
+        String bsdName = getName();
+        List<HWPartition> partitions = new ArrayList<>();
+        MemorySegment drivePropsSeg = drive.createCFProperties();
+        if (!drivePropsSeg.equals(MemorySegment.NULL)) {
+            try (CFDictionaryRef driveProps = new CFDictionaryRef(drivePropsSeg)) {
+                MemorySegment bsdUnitSeg = driveProps.getValue(cfKeyMap.get(CFKey.BSD_UNIT));
+                MemorySegment cfFalseSeg = driveProps.getValue(cfKeyMap.get(CFKey.LEAF));
+
+                runOrLog(() -> {
+                    @SuppressWarnings("resource") // CFAllocatorGetDefault returns a borrowed singleton
+                    CFAllocatorRef alloc = new CFAllocatorRef(CoreFoundationFunctions.CFAllocatorGetDefault());
+                    @SuppressWarnings("resource") // propertyDict is consumed by partMatchingDict
+                    CFMutableDictionaryRef propertyDict = new CFMutableDictionaryRef(CoreFoundationFunctions
+                            .CFDictionaryCreateMutable(alloc.segment(), 0, MemorySegment.NULL, MemorySegment.NULL));
+                    if (!bsdUnitSeg.equals(MemorySegment.NULL)) {
+                        propertyDict.setValue(cfKeyMap.get(CFKey.BSD_UNIT), new CFNumberRef(bsdUnitSeg));
+                    }
+                    if (!cfFalseSeg.equals(MemorySegment.NULL)) {
+                        propertyDict.setValue(cfKeyMap.get(CFKey.WHOLE), new CFTypeRef(cfFalseSeg));
+                    }
+
+                    @SuppressWarnings("resource") // partMatchingDict is consumed by getMatchingServices
+                    CFMutableDictionaryRef partMatchingDict = new CFMutableDictionaryRef(CoreFoundationFunctions
+                            .CFDictionaryCreateMutable(alloc.segment(), 0, MemorySegment.NULL, MemorySegment.NULL));
+                    partMatchingDict.setValue(cfKeyMap.get(CFKey.IO_PROPERTY_MATCH), propertyDict);
+
+                    IOIterator serviceIterator = IOKitUtilFFM.getMatchingServices(partMatchingDict.segment());
+                    propertyDict.release();
+
+                    if (serviceIterator != null) {
+                        try (serviceIterator) {
+                            IORegistryEntry sdService = serviceIterator.next();
+                            while (sdService != null) {
+                                try (IORegistryEntry current = sdService) {
+                                    String partBsdName = current.getStringProperty("BSD Name");
+                                    String name = partBsdName;
+                                    String type = "";
+                                    String label = "";
+
+                                    try (DADiskRef disk = DADiskRef.createFromBSDName(alloc, session, partBsdName)) {
+                                        if (!disk.isNull()) {
+                                            try (CFDictionaryRef diskInfo = disk.copyDescription()) {
+                                                if (!diskInfo.isNull()) {
+                                                    MemorySegment r = diskInfo
+                                                            .getValue(cfKeyMap.get(CFKey.DA_MEDIA_NAME));
+                                                    type = CFUtilFFM.cfPointerToString(r);
+                                                    r = diskInfo.getValue(cfKeyMap.get(CFKey.DA_VOLUME_NAME));
+                                                    if (r.equals(MemorySegment.NULL)) {
+                                                        name = type;
+                                                    } else {
+                                                        String volumeName = CFUtilFFM.cfPointerToString(r);
+                                                        name = volumeName;
+                                                        label = volumeName;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    String mountPoint = mountPointMap.getOrDefault(partBsdName, "");
+                                    Long size = current.getLongProperty("Size");
+                                    Integer bsdMajor = current.getIntegerProperty("BSD Major");
+                                    Integer bsdMinor = current.getIntegerProperty("BSD Minor");
+                                    String uuid = current.getStringProperty("UUID");
+                                    partitions.add(new HWPartition(partBsdName, name, type,
+                                            ParseUtil.getStringValueOrUnknown(uuid), label, size == null ? 0L : size,
+                                            bsdMajor == null ? 0 : bsdMajor, bsdMinor == null ? 0 : bsdMinor,
+                                            mountPoint));
+                                }
+                                sdService = serviceIterator.next();
+                            }
+                        }
+                    }
+                }, LOG, "Error building partition list for {}", bsdName);
+            }
+        }
+        setPartitionList(Collections
+                .unmodifiableList(partitions.stream().sorted(Comparator.comparing(HWPartition::getName)).toList()));
     }
 
     public static List<HWDiskStore> getDisks() {
