@@ -33,8 +33,12 @@ class SensorsTest {
     @Test
     @DisabledIfEnvironmentVariable(named = "GITHUB_ACTIONS", matches = "true")
     void testSensors() {
-        assertThat("CPU Temperature should be between 0 and 100", s.getCpuTemperature(),
-                both(greaterThanOrEqualTo(0d)).and(lessThanOrEqualTo(100d)));
+        // 125, not 100: Apple Silicon routinely runs to about 114 under sustained load, and a full reactor build on an
+        // M-series laptop reads over 100 often enough to fail this test on a real temperature. The ceiling is here to
+        // catch a reading that is not a Celsius temperature at all - a kelvin value, or a sentinel such as 255 - so it
+        // wants to sit above the hottest silicon rather than at a throttling point.
+        assertThat("CPU Temperature should be between 0 and 125", s.getCpuTemperature(),
+                both(greaterThanOrEqualTo(0d)).and(lessThanOrEqualTo(125d)));
         assertThat("CPU voltage shouldn't be negative", s.getCpuVoltage(), is(greaterThanOrEqualTo(0d)));
     }
 
@@ -58,7 +62,7 @@ class SensorsTest {
                     is(true));
         }
         // No ceiling: a value above the throttling point is still accepted. This is the predicate's contract, not a
-        // claim about what hardware reports, so it does not conflict with the 0-100 range asserted in testSensors().
+        // claim about what hardware reports, so it does not conflict with the 0-125 range asserted in testSensors().
         assertThat("No upper bound is applied", SmcUtil.isPlausibleTemperature(110d), is(true));
     }
 
