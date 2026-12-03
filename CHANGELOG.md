@@ -1,8 +1,8 @@
 # 7.8.2 (in progress)
 
-##### New Features
+##### Behavior Changes
 
-* [#3931](https://github.com/oshi/oshi/pull/3931): Each GitHub release now carries the runnable `oshi-benchmark` jar alongside the `oshi-dist` zip, and the manual `Benchmarks` workflow runs a published release or snapshot jar on every platform, with inputs choosing the version, platforms, benchmarks and JMH options - [@dbwiddis](https://github.com/dbwiddis).
+* [#3956](https://github.com/oshi/oshi/pull/3956): On macOS, `HWDiskStore.updateAttributes()` no longer rebuilds the disk's partition list, so a volume mounted since the listing is picked up by `getDiskStores()` rather than by an update, as on Linux and Windows - [@dbwiddis](https://github.com/dbwiddis).
 
 ##### Bug Fixes and Improvements
 
@@ -21,7 +21,8 @@
 * [#3951](https://github.com/oshi/oshi/pull/3951): Fixed `OSProcess.getCurrentWorkingDirectory()` on Linux, AIX and Solaris blocking when the process's working directory is on a network file system that does not answer - [@dbwiddis](https://github.com/dbwiddis).
 * [#3952](https://github.com/oshi/oshi/pull/3952): Commands OSHI runs are stopped after `oshi.util.command.timeout` (60 seconds by default) instead of blocking the caller indefinitely, and no longer stall when they write a lot of error output - [@dbwiddis](https://github.com/dbwiddis).
 * [#3953](https://github.com/oshi/oshi/pull/3953): Fixed `CentralProcessor.getMaxFreq()` on Windows with the JNA backend reporting the vendor frequency instead of the maximum frequency Windows reports for each processor, which also affected `getCurrentFreq()` when the performance counters are unavailable - [@dbwiddis](https://github.com/dbwiddis).
-* [#3956](https://github.com/oshi/oshi/pull/3956): On macOS, `HWDiskStore.updateAttributes()` reads the disk's transfer counters alone, about nine times faster, instead of also opening a DiskArbitration session, reading the mount table and rebuilding the partition list on every call; as on Linux and Windows, `getPartitions()` is refreshed by `getDiskStores()` rather than by an update - [@dbwiddis](https://github.com/dbwiddis).
+* [#3955](https://github.com/oshi/oshi/pull/3955): Fixed `CentralProcessor.getInterrupts()` on Solaris and illumos counting interrupt threads and blocks alongside interrupts, and `VirtualMemory.getSwapTotal()` and `getSwapUsed()` there reporting only the first swap area on a host with more than one - [@dbwiddis](https://github.com/dbwiddis).
+* [#3956](https://github.com/oshi/oshi/pull/3956): On macOS, `HWDiskStore.updateAttributes()` reads the disk's transfer counters alone, about nine times faster, instead of also opening a DiskArbitration session and reading the mount table on every call - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27)
 

@@ -17,7 +17,7 @@ public interface OpenBsdLibc extends CLibrary {
     OpenBsdLibc INSTANCE = BsdLibcLoader.loadLibc(OpenBsdLibc.class);
 
     int CTL_KERN = 1; // "high kernel": proc, limits
-    int CTL_VM = 1; // "high kernel": proc, limits
+    int CTL_VM = 2; // virtual memory
     int CTL_HW = 6; // generic cpu/io
     int CTL_MACHDEP = 7; // machine dependent
     int CTL_VFS = 10; // VFS sysctl's

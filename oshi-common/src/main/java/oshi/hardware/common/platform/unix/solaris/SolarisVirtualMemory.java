@@ -84,7 +84,7 @@ public class SolarisVirtualMemory extends AbstractVirtualMemory {
     }
 
     private static Pair<Long, Long> querySwapInfo() {
-        return parseSwapInfo(ExecutingCommand.getAnswerAt("swap -lk", 1));
+        return parseSwapInfo(ExecutingCommand.runNative("swap -lk"));
     }
 
     /**
@@ -102,19 +102,23 @@ public class SolarisVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Parses a single line of {@code swap -lk} output into swap used and swap total values.
+     * Parses {@code swap -lk} output into swap used and swap total values, summed over every swap area it lists. A host
+     * may have more than one.
      *
-     * @param swapLine the line from {@code swap -lk} (typically the second line of output)
+     * @param swapLines the lines emitted by {@code swap -lk}, header included
      * @return a {@link Pair} of (swap used, swap total) in bytes
      */
-    static Pair<Long, Long> parseSwapInfo(String swapLine) {
+    static Pair<Long, Long> parseSwapInfo(List<String> swapLines) {
         long swapTotal = 0L;
-        long swapUsed = 0L;
-        Matcher m = SWAP_INFO.matcher(swapLine);
-        if (m.matches()) {
-            swapTotal = ParseUtil.parseLongOrDefault(m.group(1), 0L) << 10;
-            swapUsed = swapTotal - (ParseUtil.parseLongOrDefault(m.group(2), 0L) << 10);
+        long swapFree = 0L;
+        // The header carries no sizes, so it fails the match rather than needing to be counted off
+        for (String swapLine : swapLines) {
+            Matcher m = SWAP_INFO.matcher(swapLine);
+            if (m.matches()) {
+                swapTotal += ParseUtil.parseLongOrDefault(m.group(1), 0L) << 10;
+                swapFree += ParseUtil.parseLongOrDefault(m.group(2), 0L) << 10;
+            }
         }
-        return new Pair<>(swapUsed, swapTotal);
+        return new Pair<>(swapTotal - swapFree, swapTotal);
     }
 }
