@@ -43,6 +43,11 @@ public interface MacSystem {
     int PROCESSOR_BASIC_INFO = 1;
     int PROCESSOR_CPU_LOAD_INFO = 2;
 
+    // processor_set_statistics() flavor, and the size of struct processor_set_load_info in natural_t units: the task
+    // count, thread count, load average and Mach factor, in that order
+    int PROCESSOR_SET_LOAD_INFO = 4;
+    int PROCESSOR_SET_LOAD_INFO_COUNT = 4;
+
     // Data size
     int UINT64_SIZE = (int) JAVA_LONG.byteSize();
     int INT_SIZE = (int) JAVA_INT.byteSize();

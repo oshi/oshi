@@ -280,6 +280,27 @@ public final class MacSystemFunctions extends MacForeignFunctions {
         return (int) mach_host_self_handle.invokeExact();
     }
 
+    // kern_return_t processor_set_default(host_t host, processor_set_name_t *default_set);
+
+    private static final MethodHandle processor_set_default = LINKER.downcallHandle(
+            SYSTEM_LIBRARY.findOrThrow("processor_set_default"), FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS));
+
+    public static int processor_set_default(int host, MemorySegment defaultSet) throws Throwable {
+        return (int) processor_set_default.invokeExact(host, defaultSet);
+    }
+
+    // kern_return_t processor_set_statistics(processor_set_name_t pset, processor_set_flavor_t flavor,
+    // processor_set_info_t info_out, mach_msg_type_number_t *info_outCnt);
+
+    private static final MethodHandle processor_set_statistics = LINKER.downcallHandle(
+            SYSTEM_LIBRARY.findOrThrow("processor_set_statistics"),
+            FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS));
+
+    public static int processor_set_statistics(int pset, int flavor, MemorySegment info, MemorySegment count)
+            throws Throwable {
+        return (int) processor_set_statistics.invokeExact(pset, flavor, info, count);
+    }
+
     private static final MethodHandle host_page_size = LINKER.downcallHandle(
             SYSTEM_LIBRARY.findOrThrow("host_page_size"), FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS));
 
