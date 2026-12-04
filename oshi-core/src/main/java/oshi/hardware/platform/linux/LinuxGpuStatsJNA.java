@@ -26,6 +26,16 @@ final class LinuxGpuStatsJNA extends LinuxGpuStats {
     }
 
     @Override
+    protected boolean nvmlRetain() {
+        return NvmlUtilJNA.retain();
+    }
+
+    @Override
+    protected void nvmlRelease() {
+        NvmlUtilJNA.release();
+    }
+
+    @Override
     protected @Nullable String nvmlFindDevice(String busId) {
         return NvmlUtilJNA.findDevice(busId);
     }

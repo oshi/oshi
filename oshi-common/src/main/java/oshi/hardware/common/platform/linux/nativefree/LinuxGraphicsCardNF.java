@@ -57,6 +57,16 @@ final class LinuxGraphicsCardNF extends LinuxGraphicsCard {
         }
 
         @Override
+        protected boolean nvmlRetain() {
+            return false;
+        }
+
+        @Override
+        protected void nvmlRelease() {
+            // NVML is never available without native access, so no reference is ever taken
+        }
+
+        @Override
         protected @Nullable String nvmlFindDevice(String busId) {
             return null;
         }

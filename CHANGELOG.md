@@ -23,6 +23,7 @@
 * [#3953](https://github.com/oshi/oshi/pull/3953): Fixed `CentralProcessor.getMaxFreq()` on Windows with the JNA backend reporting the vendor frequency instead of the maximum frequency Windows reports for each processor, which also affected `getCurrentFreq()` when the performance counters are unavailable - [@dbwiddis](https://github.com/dbwiddis).
 * [#3955](https://github.com/oshi/oshi/pull/3955): Fixed `CentralProcessor.getInterrupts()` on Solaris and illumos counting interrupt threads and blocks alongside interrupts, and `VirtualMemory.getSwapTotal()` and `getSwapUsed()` there reporting only the first swap area on a host with more than one - [@dbwiddis](https://github.com/dbwiddis).
 * [#3956](https://github.com/oshi/oshi/pull/3956): On macOS, `HWDiskStore.updateAttributes()` reads the disk's transfer counters alone, about nine times faster, instead of also opening a DiskArbitration session and reading the mount table on every call - [@dbwiddis](https://github.com/dbwiddis).
+* [#3958](https://github.com/oshi/oshi/pull/3958): On Linux and Windows, a `GpuStats` session on an NVIDIA GPU keeps NVML initialized until it is closed, rather than initializing and shutting it down for every metric read - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27)
 

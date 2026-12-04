@@ -50,6 +50,15 @@ class LinuxGpuStatsTest {
         }
 
         @Override
+        protected boolean nvmlRetain() {
+            return false;
+        }
+
+        @Override
+        protected void nvmlRelease() {
+        }
+
+        @Override
         protected @Nullable String nvmlFindDevice(String busId) {
             findDeviceCallCount++;
             return null;
@@ -104,6 +113,9 @@ class LinuxGpuStatsTest {
         private final double utilization;
 
         private int findDeviceCallCount;
+        private @Nullable String device = "nvml-device-0";
+        private int retainCount;
+        private int releaseCount;
 
         NvmlLinuxGpuStats(String drmDevicePath, String driverName, String pciBusId, String cardName) {
             this(drmDevicePath, driverName, pciBusId, cardName, 73.0);
@@ -130,14 +142,25 @@ class LinuxGpuStatsTest {
         }
 
         @Override
+        protected boolean nvmlRetain() {
+            retainCount++;
+            return true;
+        }
+
+        @Override
+        protected void nvmlRelease() {
+            releaseCount++;
+        }
+
+        @Override
         protected @Nullable String nvmlFindDevice(String busId) {
             findDeviceCallCount++;
-            return "nvml-device-0";
+            return device;
         }
 
         @Override
         protected @Nullable String nvmlFindDeviceByName(String name) {
-            return "nvml-device-0";
+            return device;
         }
 
         @Override
@@ -727,6 +750,15 @@ class LinuxGpuStatsTest {
             }
 
             @Override
+            protected boolean nvmlRetain() {
+                return true;
+            }
+
+            @Override
+            protected void nvmlRelease() {
+            }
+
+            @Override
             protected @Nullable String nvmlFindDevice(String busId) {
                 return null;
             }
@@ -774,6 +806,45 @@ class LinuxGpuStatsTest {
         assertThat(stats.findNvmlDevice(), is("nvml-by-name"));
         assertThat(stats.getVramUsed(), is(1024L));
         stats.close();
+    }
+
+    // -------------------------------------------------------------------------
+    // NVML reference held for the session
+    // -------------------------------------------------------------------------
+
+    @Test
+    void testNvmlReferenceHeldForSession() {
+        NvmlLinuxGpuStats stats = new NvmlLinuxGpuStats("", "nvidia", "0000:01:00.0", "NVIDIA GPU");
+        assertThat(stats.retainCount, is(0));
+        stats.getGpuUtilization();
+        stats.getTemperature();
+        stats.getVramUsed();
+        assertThat(stats.retainCount, is(1));
+        assertThat(stats.releaseCount, is(0));
+        stats.close();
+        stats.close();
+        assertThat(stats.releaseCount, is(1));
+    }
+
+    @Test
+    void testNvmlReferenceReleasedWhenNoDeviceMatches() {
+        NvmlLinuxGpuStats stats = new NvmlLinuxGpuStats("", "nvidia", "0000:01:00.0", "NVIDIA GPU");
+        stats.device = null;
+        stats.getTemperature();
+        assertThat(stats.retainCount, is(1));
+        assertThat(stats.releaseCount, is(1));
+        stats.getTemperature();
+        stats.close();
+        assertThat(stats.retainCount, is(1));
+        assertThat(stats.releaseCount, is(1));
+    }
+
+    @Test
+    void testNvmlReferenceNotTakenWithoutRead() {
+        NvmlLinuxGpuStats stats = new NvmlLinuxGpuStats("", "nvidia", "0000:01:00.0", "NVIDIA GPU");
+        stats.close();
+        assertThat(stats.retainCount, is(0));
+        assertThat(stats.releaseCount, is(0));
     }
 
     // -------------------------------------------------------------------------
