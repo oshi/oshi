@@ -139,6 +139,7 @@ class WindowsGpuStatsTest {
         private @Nullable String nvmlDeviceByBusId = NVML_BY_BUS;
 
         private int nvmlFindDeviceCalls;
+        private boolean nvmlRetainSucceeds = true;
         private int nvmlRetainCount;
         private int nvmlReleaseCount;
         private int adlFindAdapterIndexCalls;
@@ -214,7 +215,7 @@ class WindowsGpuStatsTest {
         @Override
         protected boolean nvmlRetain() {
             nvmlRetainCount++;
-            return true;
+            return nvmlRetainSucceeds;
         }
 
         @Override
@@ -529,6 +530,20 @@ class WindowsGpuStatsTest {
         stats.close();
         stats.close();
         assertThat(stats.nvmlReleaseCount, is(1));
+    }
+
+    @Test
+    void testNvmlReadsWorkWhenRetainFails() {
+        // A failed retain leaves each query to its own init/shutdown pair, so metrics still read and nothing is
+        // released
+        StubWindowsGpuStats stats = StubWindowsGpuStats.nvidia().withNvml();
+        stats.nvmlRetainSucceeds = false;
+        stats.nvml.temperature(65).powerDraw(120);
+        assertThat(stats.getTemperature(), closeTo(65, EPS));
+        assertThat(stats.getPowerDraw(), closeTo(120, EPS));
+        assertThat(stats.nvmlRetainCount, is(1));
+        stats.close();
+        assertThat(stats.nvmlReleaseCount, is(0));
     }
 
     @Test

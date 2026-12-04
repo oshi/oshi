@@ -114,6 +114,7 @@ class LinuxGpuStatsTest {
 
         private int findDeviceCallCount;
         private @Nullable String device = "nvml-device-0";
+        private boolean retainSucceeds = true;
         private int retainCount;
         private int releaseCount;
 
@@ -144,7 +145,7 @@ class LinuxGpuStatsTest {
         @Override
         protected boolean nvmlRetain() {
             retainCount++;
-            return true;
+            return retainSucceeds;
         }
 
         @Override
@@ -837,6 +838,19 @@ class LinuxGpuStatsTest {
         stats.close();
         assertThat(stats.retainCount, is(1));
         assertThat(stats.releaseCount, is(1));
+    }
+
+    @Test
+    void testNvmlReadsWorkWhenRetainFails() {
+        // A failed retain leaves each query to its own init/shutdown pair, so metrics still read and nothing is
+        // released
+        NvmlLinuxGpuStats stats = new NvmlLinuxGpuStats("", "nvidia", "0000:01:00.0", "NVIDIA GPU");
+        stats.retainSucceeds = false;
+        assertThat(stats.getTemperature(), closeTo(65.0, EPS));
+        assertThat(stats.getPowerDraw(), closeTo(120.0, EPS));
+        assertThat(stats.retainCount, is(1));
+        stats.close();
+        assertThat(stats.releaseCount, is(0));
     }
 
     @Test
