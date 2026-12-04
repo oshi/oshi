@@ -51,6 +51,8 @@ class MacProcessTreeTest {
         private final AtomicInteger allListings = new AtomicInteger();
         private final AtomicInteger childListings = new AtomicInteger();
         private final AtomicInteger nameLookups = new AtomicInteger();
+        private int processorSetThreads = -1;
+        private int processThreadSum;
 
         private FixtureOperatingSystem process(int pid, int parent) {
             parents.put(pid, parent);
@@ -82,6 +84,16 @@ class MacProcessTreeTest {
         }
 
         @Override
+        protected int queryProcessorSetThreadCount() {
+            return processorSetThreads;
+        }
+
+        @Override
+        protected int sumProcessThreadCounts() {
+            return processThreadSum;
+        }
+
+        @Override
         protected List<OSSession> queryWhoSessions() {
             return Collections.emptyList();
         }
@@ -98,11 +110,6 @@ class MacProcessTreeTest {
 
         @Override
         public int getThreadId() {
-            return 0;
-        }
-
-        @Override
-        public int getThreadCount() {
             return 0;
         }
 
@@ -218,6 +225,18 @@ class MacProcessTreeTest {
         FixtureOperatingSystem os = smallSystem();
         assertThat(pids(os.getProcesses()), contains(1, 2, 3, 4, 5, 6));
         assertThat(os.getProcessCount(), is(6));
+    }
+
+    @Test
+    void testThreadCountPrefersTheProcessorSetCount() {
+        FixtureOperatingSystem os = smallSystem();
+        // The per-process sum misses other users' processes, so the system-wide count is larger and wins
+        os.processorSetThreads = 5374;
+        os.processThreadSum = 3563;
+        assertThat(os.getThreadCount(), is(5374));
+        // When the processor set cannot be read, the sum is the fallback
+        os.processorSetThreads = -1;
+        assertThat(os.getThreadCount(), is(3563));
     }
 
     @Test

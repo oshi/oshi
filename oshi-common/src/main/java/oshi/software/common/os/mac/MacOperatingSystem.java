@@ -116,6 +116,33 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
     /**
      * {@inheritDoc}
      * <p>
+     * Reads the default processor set's statistics, which count every thread on the system without privileges. If that
+     * fails, sums the thread counts of the processes the caller can inspect, which omits the threads of other users'
+     * processes unless running as root.
+     */
+    @Override
+    public int getThreadCount() {
+        int count = queryProcessorSetThreadCount();
+        return count > 0 ? count : sumProcessThreadCounts();
+    }
+
+    /**
+     * Reads the system-wide thread count from the default processor set's {@code PROCESSOR_SET_LOAD_INFO} statistics.
+     *
+     * @return the number of threads on the system, or -1 if the statistics could not be read
+     */
+    protected abstract int queryProcessorSetThreadCount();
+
+    /**
+     * Sums the thread counts of every process whose task information the caller can read.
+     *
+     * @return the summed thread count
+     */
+    protected abstract int sumProcessThreadCounts();
+
+    /**
+     * {@inheritDoc}
+     * <p>
      * The kernel lists a process's children directly, so only the parent and its children are queried rather than every
      * process on the system.
      */

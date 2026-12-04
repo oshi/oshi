@@ -9,13 +9,14 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import com.sun.jna.platform.mac.SystemB;
+import com.sun.jna.ptr.IntByReference;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.mac.Who;
 import oshi.driver.mac.WindowInfo;
 import oshi.jna.Struct;
 import oshi.jna.Struct.CloseableTimeval;
+import oshi.jna.platform.mac.SystemB;
 import oshi.software.common.os.mac.MacOperatingSystem;
 import oshi.software.os.FileSystem;
 import oshi.software.os.InternetProtocolStats;
@@ -102,7 +103,32 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     }
 
     @Override
-    public int getThreadCount() {
+    protected int queryProcessorSetThreadCount() {
+        SystemB lib = SystemB.INSTANCE;
+        int host = lib.mach_host_self();
+        try {
+            IntByReference pset = new IntByReference();
+            if (lib.processor_set_default(host, pset) != 0) {
+                return -1;
+            }
+            try {
+                int[] info = new int[SystemB.PROCESSOR_SET_LOAD_INFO_COUNT];
+                IntByReference count = new IntByReference(info.length);
+                if (lib.processor_set_statistics(pset.getValue(), SystemB.PROCESSOR_SET_LOAD_INFO, info, count) != 0
+                        || count.getValue() < 2) {
+                    return -1;
+                }
+                return info[1];
+            } finally {
+                lib.mach_port_deallocate(lib.mach_task_self(), pset.getValue());
+            }
+        } finally {
+            lib.mach_port_deallocate(lib.mach_task_self(), host);
+        }
+    }
+
+    @Override
+    protected int sumProcessThreadCounts() {
         // Get current pids, then slightly pad in case new process starts while
         // allocating array space
         int[] pids = new int[getProcessCount() + 10];
