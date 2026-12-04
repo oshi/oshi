@@ -9,6 +9,7 @@ import com.sun.jna.NativeLong;
 import com.sun.jna.Pointer;
 import com.sun.jna.Structure;
 import com.sun.jna.Structure.FieldOrder;
+import com.sun.jna.ptr.IntByReference;
 
 import oshi.jna.platform.unix.CLibrary;
 
@@ -36,6 +37,34 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
     int proc_pidinfo(int pid, int flavor, long arg, Pointer buffer, int buffersize);
 
     SystemB INSTANCE = Native.load("System", SystemB.class);
+
+    /** Flavor of {@code processor_set_statistics} reading a {@code struct processor_set_load_info}. */
+    int PROCESSOR_SET_LOAD_INFO = 4;
+    /**
+     * Size of {@code struct processor_set_load_info} in {@code natural_t} units: the task count, thread count, load
+     * average and Mach factor, in that order.
+     */
+    int PROCESSOR_SET_LOAD_INFO_COUNT = 4;
+
+    /**
+     * Gets the name port of the host's default processor set.
+     *
+     * @param host       the host port
+     * @param defaultSet receives the processor set's name port, a send right the caller deallocates
+     * @return 0 ({@code KERN_SUCCESS}) on success
+     */
+    int processor_set_default(int host, IntByReference defaultSet);
+
+    /**
+     * Gets statistics for a processor set.
+     *
+     * @param pset   the processor set's name port
+     * @param flavor the kind of statistics, such as {@link #PROCESSOR_SET_LOAD_INFO}
+     * @param info   the buffer to fill
+     * @param count  on input the buffer's size in {@code natural_t} units, on output the number filled
+     * @return 0 ({@code KERN_SUCCESS}) on success
+     */
+    int processor_set_statistics(int pset, int flavor, int[] info, IntByReference count);
 
     int UTX_USERSIZE = 256;
     int UTX_LINESIZE = 32;

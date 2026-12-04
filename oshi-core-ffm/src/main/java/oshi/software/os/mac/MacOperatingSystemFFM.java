@@ -9,14 +9,21 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static oshi.ffm.ForeignFunctions.callInArenaIntOrDefault;
 import static oshi.ffm.ForeignFunctions.callInArenaOrDefault;
 import static oshi.ffm.platform.mac.MacSystem.INT_SIZE;
+import static oshi.ffm.platform.mac.MacSystem.PROCESSOR_SET_LOAD_INFO;
+import static oshi.ffm.platform.mac.MacSystem.PROCESSOR_SET_LOAD_INFO_COUNT;
 import static oshi.ffm.platform.mac.MacSystem.PROC_ALL_PIDS;
 import static oshi.ffm.platform.mac.MacSystem.PROC_PIDTASKINFO;
 import static oshi.ffm.platform.mac.MacSystem.PROC_TASK_INFO;
 import static oshi.ffm.platform.mac.MacSystem.PTI_THREADNUM;
 import static oshi.ffm.platform.mac.MacSystem.TIMEVAL;
 import static oshi.ffm.platform.mac.MacSystemFunctions.getpid;
+import static oshi.ffm.platform.mac.MacSystemFunctions.mach_host_self;
+import static oshi.ffm.platform.mac.MacSystemFunctions.mach_port_deallocate;
+import static oshi.ffm.platform.mac.MacSystemFunctions.mach_task_self;
 import static oshi.ffm.platform.mac.MacSystemFunctions.proc_listpids;
 import static oshi.ffm.platform.mac.MacSystemFunctions.proc_pidinfo;
+import static oshi.ffm.platform.mac.MacSystemFunctions.processor_set_default;
+import static oshi.ffm.platform.mac.MacSystemFunctions.processor_set_statistics;
 import static oshi.util.ExceptionUtil.getIntOrDefault;
 import static oshi.util.LogLevel.WARN;
 
@@ -124,7 +131,35 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
     }
 
     @Override
-    public int getThreadCount() {
+    protected int queryProcessorSetThreadCount() {
+        return callInArenaIntOrDefault(arena -> {
+            int host = mach_host_self();
+            try {
+                MemorySegment pset = arena.allocate(JAVA_INT);
+                if (processor_set_default(host, pset) != 0) {
+                    return -1;
+                }
+                int psetPort = pset.get(JAVA_INT, 0);
+                try {
+                    MemorySegment info = arena.allocate(JAVA_INT, PROCESSOR_SET_LOAD_INFO_COUNT);
+                    MemorySegment count = arena.allocate(JAVA_INT);
+                    count.set(JAVA_INT, 0, PROCESSOR_SET_LOAD_INFO_COUNT);
+                    if (processor_set_statistics(psetPort, PROCESSOR_SET_LOAD_INFO, info, count) != 0
+                            || count.get(JAVA_INT, 0) < 2) {
+                        return -1;
+                    }
+                    return info.getAtIndex(JAVA_INT, 1);
+                } finally {
+                    mach_port_deallocate(mach_task_self(), psetPort);
+                }
+            } finally {
+                mach_port_deallocate(mach_task_self(), host);
+            }
+        }, LOG, WARN, "Failed to query processor set statistics", -1);
+    }
+
+    @Override
+    protected int sumProcessThreadCounts() {
         return callInArenaIntOrDefault(arena -> {
             int capacity = proc_listpids(PROC_ALL_PIDS, 0, MemorySegment.NULL, 0) / INT_SIZE + 10;
             MemorySegment pidSegment = arena.allocate(JAVA_INT, capacity);
