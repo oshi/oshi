@@ -139,6 +139,9 @@ class WindowsGpuStatsTest {
         private @Nullable String nvmlDeviceByBusId = NVML_BY_BUS;
 
         private int nvmlFindDeviceCalls;
+        private boolean nvmlRetainSucceeds = true;
+        private int nvmlRetainCount;
+        private int nvmlReleaseCount;
         private int adlFindAdapterIndexCalls;
 
         private List<String> engineInstances = Collections.emptyList();
@@ -207,6 +210,17 @@ class WindowsGpuStatsTest {
         @Override
         protected boolean isNvmlAvailable() {
             return nvmlAvailable;
+        }
+
+        @Override
+        protected boolean nvmlRetain() {
+            nvmlRetainCount++;
+            return nvmlRetainSucceeds;
+        }
+
+        @Override
+        protected void nvmlRelease() {
+            nvmlReleaseCount++;
         }
 
         @Override
@@ -506,11 +520,51 @@ class WindowsGpuStatsTest {
     }
 
     @Test
+    void testNvmlReferenceHeldForSession() {
+        StubWindowsGpuStats stats = StubWindowsGpuStats.nvidia().withNvml();
+        stats.nvml.temperature(65).powerDraw(120);
+        stats.getTemperature();
+        stats.getPowerDraw();
+        assertThat(stats.nvmlRetainCount, is(1));
+        assertThat(stats.nvmlReleaseCount, is(0));
+        stats.close();
+        stats.close();
+        assertThat(stats.nvmlReleaseCount, is(1));
+    }
+
+    @Test
+    void testNvmlReadsWorkWhenRetainFails() {
+        // A failed retain leaves each query to its own init/shutdown pair, so metrics still read and nothing is
+        // released
+        StubWindowsGpuStats stats = StubWindowsGpuStats.nvidia().withNvml();
+        stats.nvmlRetainSucceeds = false;
+        stats.nvml.temperature(65).powerDraw(120);
+        assertThat(stats.getTemperature(), closeTo(65, EPS));
+        assertThat(stats.getPowerDraw(), closeTo(120, EPS));
+        assertThat(stats.nvmlRetainCount, is(1));
+        stats.close();
+        assertThat(stats.nvmlReleaseCount, is(0));
+    }
+
+    @Test
+    void testNvmlReferenceReleasedWhenNoDeviceMatches() {
+        StubWindowsGpuStats stats = new StubWindowsGpuStats(LUID, LHM_PARENT, PCI_BUS_NUMBER, PCI_BUS_ID, "Other GPU")
+                .withNvml();
+        stats.nvmlDeviceByBusId = null;
+        assertThat(stats.getTemperature(), is(-1d));
+        assertThat(stats.nvmlRetainCount, is(1));
+        assertThat(stats.nvmlReleaseCount, is(1));
+        stats.close();
+        assertThat(stats.nvmlReleaseCount, is(1));
+    }
+
+    @Test
     void testNvmlUnavailableIsNotRetried() {
         try (StubWindowsGpuStats stats = StubWindowsGpuStats.nvidia()) {
             assertThat(stats.getTemperature(), is(-1d));
             assertThat(stats.getPowerDraw(), is(-1d));
             assertThat(stats.nvmlFindDeviceCalls, is(0));
+            assertThat(stats.nvmlRetainCount, is(0));
         }
     }
 

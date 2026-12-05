@@ -52,6 +52,16 @@ final class WindowsGpuStatsFFM extends WindowsGpuStats {
     }
 
     @Override
+    protected boolean nvmlRetain() {
+        return NvmlUtilFFM.retain();
+    }
+
+    @Override
+    protected void nvmlRelease() {
+        NvmlUtilFFM.release();
+    }
+
+    @Override
     protected @Nullable String nvmlFindDevice(String pciBusId) {
         return NvmlUtilFFM.findDevice(pciBusId);
     }

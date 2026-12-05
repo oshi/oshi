@@ -33,7 +33,9 @@ import oshi.util.tuples.Pair;
  * FFM-based optional runtime binding to the NVIDIA Management Library (NVML). All methods return sentinel values
  * ({@code -1} or {@code -1L}) when NVML is unavailable or a specific query fails.
  * <p>
- * The query skeleton shared with the JNA binding lives in {@link NvmlQuery}; only the native reads below differ.
+ * The query skeleton shared with the JNA binding lives in {@link NvmlQuery}; only the native reads below differ. Each
+ * query pairs {@code nvmlInit_v2} with {@code nvmlShutdown}; a caller that queries repeatedly can hold one reference
+ * with {@link #retain()} so that pairing costs only a count adjustment.
  */
 @ThreadSafe
 public final class NvmlUtilFFM {
@@ -320,6 +322,25 @@ public final class NvmlUtilFFM {
      */
     public static boolean isAvailable() {
         return NvmlFunctions.isAvailable();
+    }
+
+    /**
+     * Takes one reference on NVML, initializing the library if no other reference is held. While any reference is held,
+     * the {@code nvmlInit_v2}/{@code nvmlShutdown} pair around each query only adjusts NVML's reference count instead
+     * of initializing and tearing down the library, which takes on the order of 100 ms per query on a busy multi-GPU
+     * host. A {@code GpuStats} session takes one reference for its lifetime.
+     *
+     * @return true if a reference was taken, in which case {@link #release()} must be called exactly once
+     */
+    public static boolean retain() {
+        return nvmlInit();
+    }
+
+    /**
+     * Releases a reference taken by a successful {@link #retain()}.
+     */
+    public static void release() {
+        nvmlUninit();
     }
 
     /**

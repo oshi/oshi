@@ -12,8 +12,8 @@ import oshi.annotation.concurrent.ThreadSafe;
  *
  * <h2>Session lifecycle</h2>
  * <p>
- * Each session may hold native resources (IOReport subscriptions, device handles, etc.) that are released when
- * {@link #close()} is called. Always close the session when done, preferably via try-with-resources:
+ * Each session may hold native resources (IOReport subscriptions, an NVML library reference, device handles, etc.) that
+ * are released when {@link #close()} is called. Always close the session when done, preferably via try-with-resources:
  *
  * <pre>{@code
  * try (GpuStats stats = card.createStatsSession()) {

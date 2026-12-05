@@ -39,7 +39,8 @@ import oshi.util.tuples.Pair;
  * <p>
  * The native library is loaded once at class initialization. Each metric call pairs {@code nvmlInit_v2} with
  * {@code nvmlShutdown} to correctly manage NVML's internal reference count, ensuring OSHI does not interfere with other
- * code in the same process that may also be managing the NVML lifecycle.
+ * code in the same process that may also be managing the NVML lifecycle. A caller that queries repeatedly can hold one
+ * reference with {@link #retain()} so that pairing costs only a count adjustment.
  *
  * <p>
  * Device handles are enumerated once on first successful init and cached by PCI bus ID string for correlation with OSHI
@@ -395,6 +396,25 @@ public final class NvmlUtilJNA {
      */
     public static boolean isAvailable() {
         return Holder.LIBRARY_LOADED;
+    }
+
+    /**
+     * Takes one reference on NVML, initializing the library if no other reference is held. While any reference is held,
+     * the {@code nvmlInit_v2}/{@code nvmlShutdown} pair around each query only adjusts NVML's reference count instead
+     * of initializing and tearing down the library, which takes on the order of 100 ms per query on a busy multi-GPU
+     * host. A {@code GpuStats} session takes one reference for its lifetime.
+     *
+     * @return true if a reference was taken, in which case {@link #release()} must be called exactly once
+     */
+    public static boolean retain() {
+        return nvmlInit();
+    }
+
+    /**
+     * Releases a reference taken by a successful {@link #retain()}.
+     */
+    public static void release() {
+        nvmlUninit();
     }
 
     /**

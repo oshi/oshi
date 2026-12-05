@@ -48,6 +48,8 @@ public abstract class WindowsGpuStats implements GpuStats {
     private boolean closed;
 
     private volatile @Nullable String cachedNvmlDevice;
+    // Whether this session holds an NVML reference, released on close or when no device matches
+    private boolean nvmlRetained;
     private volatile int cachedAdlIndex = Integer.MIN_VALUE;
     private volatile @Nullable GpuTicks prevUtilTicks; // NOSONAR java:S3077 - published value is immutable
 
@@ -99,6 +101,19 @@ public abstract class WindowsGpuStats implements GpuStats {
      * @return whether NVML is available
      */
     protected abstract boolean isNvmlAvailable();
+
+    /**
+     * Takes one NVML reference, held for the rest of the session so that each query's own init and shutdown only adjust
+     * NVML's reference count.
+     *
+     * @return true if a reference was taken, in which case {@link #nvmlRelease()} is called exactly once
+     */
+    protected abstract boolean nvmlRetain();
+
+    /**
+     * Releases the reference taken by a successful {@link #nvmlRetain()}.
+     */
+    protected abstract void nvmlRelease();
 
     /**
      * Finds an NVML device by PCI bus ID.
@@ -231,7 +246,10 @@ public abstract class WindowsGpuStats implements GpuStats {
 
     @Override
     public synchronized void close() {
-        closed = true;
+        if (!closed) {
+            closed = true;
+            releaseNvml();
+        }
     }
 
     @Override
@@ -496,6 +514,8 @@ public abstract class WindowsGpuStats implements GpuStats {
             cachedNvmlDevice = "";
             return null;
         }
+        // Hold one NVML reference for the session: without it, every query initializes and tears down the library.
+        nvmlRetained = nvmlRetain();
         String id = null;
         if (!pciBusId.isEmpty()) {
             id = nvmlFindDevice(pciBusId);
@@ -503,8 +523,18 @@ public abstract class WindowsGpuStats implements GpuStats {
         if (id == null) {
             id = nvmlFindDeviceByName(cardName);
         }
+        if (id == null) {
+            releaseNvml();
+        }
         cachedNvmlDevice = id != null ? id : "";
         return id;
+    }
+
+    private void releaseNvml() {
+        if (nvmlRetained) {
+            nvmlRetained = false;
+            nvmlRelease();
+        }
     }
 
     private int findAdlIndex() {

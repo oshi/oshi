@@ -52,6 +52,16 @@ final class WindowsGpuStatsJNA extends WindowsGpuStats {
     }
 
     @Override
+    protected boolean nvmlRetain() {
+        return NvmlUtilJNA.retain();
+    }
+
+    @Override
+    protected void nvmlRelease() {
+        NvmlUtilJNA.release();
+    }
+
+    @Override
     protected @Nullable String nvmlFindDevice(String pciBusId) {
         return NvmlUtilJNA.findDevice(pciBusId);
     }

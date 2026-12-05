@@ -26,6 +26,16 @@ final class LinuxGpuStatsFFM extends LinuxGpuStats {
     }
 
     @Override
+    protected boolean nvmlRetain() {
+        return NvmlUtilFFM.retain();
+    }
+
+    @Override
+    protected void nvmlRelease() {
+        NvmlUtilFFM.release();
+    }
+
+    @Override
     protected @Nullable String nvmlFindDevice(String busId) {
         return NvmlUtilFFM.findDevice(busId);
     }
