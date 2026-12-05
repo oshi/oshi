@@ -103,15 +103,15 @@ grep '^\[WARNING\]' /tmp/lint.log | sed -E 's/.*\[([a-z-]+)\].*/\1/' | sort | un
 * Use a JDK 25+ toolchain, or `oshi-core-ffm`, `oshi-benchmark`, and `oshi-dist` are silently skipped.
   Findings are *not* OS-dependent — javac compiles every platform's sources on every host — so a
   single sweep on any one machine covers all supported platforms.
-* **The value is the delta, not the total.** As of 7.8.0 the expected result is 549 findings in
+* **The value is the delta, not the total.** As of 7.8.2 the expected result is 552 findings in
   exactly four categories, all structural and all deliberate:
 
   | Category | Count | Why it is expected |
   |---|---|---|
-  | `restricted` | 305 | FFM downcall and `reinterpret` calls, which are the entire point of `oshi-core-ffm`; the runtime side is declared by the native-access flag |
-  | `this-escape` | 162 | Memoized `this::method` suppliers, invoked only after construction, plus abstract accessors whose implementations return stateless singletons |
-  | `exports` | 80 | Public `oshi.ffm` methods returning types from non-exported packages, which [AGENTS.md](AGENTS.md) already declares off-limits to dependents |
-  | `missing-explicit-ctor` | 2 | The two `SystemInfoTest` report classes. JUnit constructs them reflectively, so a private constructor would break the build, and neither is published |
+  | `restricted` | 307 | FFM downcall and `reinterpret` calls, which are the entire point of `oshi-core-ffm`; the runtime side is declared by the native-access flag |
+  | `this-escape` | 161 | Memoized `this::method` suppliers, invoked only after construction, plus abstract accessors whose implementations return stateless singletons |
+  | `exports` | 81 | Public `oshi.ffm` methods returning types from non-exported packages, which [AGENTS.md](AGENTS.md) already declares off-limits to dependents |
+  | `missing-explicit-ctor` | 3 | The two `SystemInfoTest` report classes. JUnit constructs them reflectively, so a private constructor would break the build, and neither is published; and `ThreadInfoTest`, made `public` so `MacProcessTreeTest` can share its fixtures |
 
   `exports` grew from 21 in 7.5.0 without any new API leakage. Two changes account for all of it:
   every `@Nullable` in a public `oshi.ffm` signature now reports, because `org.jspecify` is
@@ -128,7 +128,10 @@ grep '^\[WARNING\]' /tmp/lint.log | sed -E 's/.*\[([a-z-]+)\].*/\1/' | sort | un
   `this-escape` grew with memoized suppliers in new BSD classes, `restricted` by one DragonFly
   downcall, and `exports` fell when a `SystemInfoTest` class changed its JUnit annotations. The 7.8.0 sweep found nothing new:
   `restricted` grew with macOS downcalls and Windows DNS server reads, and `this-escape` with
-  memoized suppliers and the pointer constructors of two new JNA structures.
+  memoized suppliers and the pointer constructors of two new JNA structures. The 7.8.2 sweep found
+  nothing new: a third `missing-explicit-ctor` is a test class made `public` to share its fixtures,
+  `restricted` grew with the macOS processor-set thread count, `exports` by the `@Nullable` ADL
+  context in `AdlUtilFFM`, and `this-escape` fell by one.
 
 ### Release
 

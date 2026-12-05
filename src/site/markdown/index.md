@@ -53,9 +53,9 @@ Both implementations share the same API interfaces from `oshi-common`. Choose on
 Downloads and Dependency Management
 -----------------------------------
 Stable Release Versions
-  * JNA: [oshi-core-7.8.1](https://central.sonatype.com/artifact/com.github.oshi/oshi-core/7.8.1)
-  * FFM: [oshi-core-ffm-7.8.1](https://central.sonatype.com/artifact/com.github.oshi/oshi-core-ffm/7.8.1)
-  * Common: [oshi-common-7.8.1](https://central.sonatype.com/artifact/com.github.oshi/oshi-common/7.8.1)
+  * JNA: [oshi-core-7.8.2](https://central.sonatype.com/artifact/com.github.oshi/oshi-core/7.8.2)
+  * FFM: [oshi-core-ffm-7.8.2](https://central.sonatype.com/artifact/com.github.oshi/oshi-core-ffm/7.8.2)
+  * Common: [oshi-common-7.8.2](https://central.sonatype.com/artifact/com.github.oshi/oshi-common/7.8.2)
 
 Snapshot builds of the next version are published to `https://central.sonatype.com/repository/maven-snapshots/`, which your build must be configured to use.
 
@@ -166,7 +166,7 @@ See the [oshi-metrics README](https://github.com/oshi/oshi/blob/master/oshi-metr
 JMH benchmarks comparing JNA and FFM implementations side by side. Requires JDK 25+. The published jar runs on its own; on NetBSD, JNA's native library comes from pkgsrc's `java-jna` package:
 
 ```sh
-VERSION=7.8.1
+VERSION=7.8.2
 curl -LO https://repo1.maven.org/maven2/com/github/oshi/oshi-benchmark/$VERSION/oshi-benchmark-$VERSION.jar
 java -jar oshi-benchmark-$VERSION.jar
 ```
