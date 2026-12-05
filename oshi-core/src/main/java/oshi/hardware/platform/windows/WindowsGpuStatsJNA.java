@@ -9,6 +9,8 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import com.sun.jna.Pointer;
+
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.windows.perfmon.GpuInformation.GpuAdapterMemoryProperty;
 import oshi.driver.common.windows.perfmon.GpuInformation.GpuEngineProperty;
@@ -26,6 +28,9 @@ import oshi.util.tuples.Pair;
  */
 @ThreadSafe
 final class WindowsGpuStatsJNA extends WindowsGpuStats {
+
+    // The session's ADL context; only touched from the synchronized base class methods
+    private @Nullable Pointer adlContext;
 
     WindowsGpuStatsJNA(String luidPrefix, String lhmParent, int pciBusNumber, String pciBusId, String cardName) {
         super(luidPrefix, lhmParent, pciBusNumber, pciBusId, cardName);
@@ -107,37 +112,59 @@ final class WindowsGpuStatsJNA extends WindowsGpuStats {
     }
 
     @Override
+    protected boolean adlRetain() {
+        adlContext = AdlUtilJNA.createContext();
+        return adlContext != null;
+    }
+
+    @Override
+    protected void adlRelease() {
+        Pointer ctx = adlContext;
+        adlContext = null;
+        if (ctx != null) {
+            AdlUtilJNA.destroyContext(ctx);
+        }
+    }
+
+    @Override
     protected int adlFindAdapterIndex(int pciBusNumber) {
-        return AdlUtilJNA.findAdapterIndex(pciBusNumber);
+        Pointer ctx = adlContext;
+        return ctx == null ? -1 : AdlUtilJNA.findAdapterIndex(ctx, pciBusNumber);
     }
 
     @Override
     protected double adlGetGpuUtilization(int adapterIndex) {
-        return AdlUtilJNA.getGpuUtilization(adapterIndex);
+        Pointer ctx = adlContext;
+        return ctx == null ? -1d : AdlUtilJNA.getGpuUtilization(ctx, adapterIndex);
     }
 
     @Override
     protected double adlGetTemperature(int adapterIndex) {
-        return AdlUtilJNA.getTemperature(adapterIndex);
+        Pointer ctx = adlContext;
+        return ctx == null ? -1d : AdlUtilJNA.getTemperature(ctx, adapterIndex);
     }
 
     @Override
     protected double adlGetPowerDraw(int adapterIndex) {
-        return AdlUtilJNA.getPowerDraw(adapterIndex);
+        Pointer ctx = adlContext;
+        return ctx == null ? -1d : AdlUtilJNA.getPowerDraw(ctx, adapterIndex);
     }
 
     @Override
     protected long adlGetCoreClockMhz(int adapterIndex) {
-        return AdlUtilJNA.getCoreClockMhz(adapterIndex);
+        Pointer ctx = adlContext;
+        return ctx == null ? -1L : AdlUtilJNA.getCoreClockMhz(ctx, adapterIndex);
     }
 
     @Override
     protected long adlGetMemoryClockMhz(int adapterIndex) {
-        return AdlUtilJNA.getMemoryClockMhz(adapterIndex);
+        Pointer ctx = adlContext;
+        return ctx == null ? -1L : AdlUtilJNA.getMemoryClockMhz(ctx, adapterIndex);
     }
 
     @Override
     protected double adlGetFanSpeedPercent(int adapterIndex) {
-        return AdlUtilJNA.getFanSpeedPercent(adapterIndex);
+        Pointer ctx = adlContext;
+        return ctx == null ? -1d : AdlUtilJNA.getFanSpeedPercent(ctx, adapterIndex);
     }
 }

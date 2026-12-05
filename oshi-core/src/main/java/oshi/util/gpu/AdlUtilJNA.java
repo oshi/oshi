@@ -101,18 +101,18 @@ public final class AdlUtilJNA {
             Collections.emptyMap());
 
     // -------------------------------------------------------------------------
-    // Init/uninit helpers (COM pattern)
+    // Context lifecycle
     // -------------------------------------------------------------------------
 
     /**
-     * Calls {@code ADL2_Main_Control_Create}, incrementing ADL's internal reference count. Every successful call must
-     * be paired with exactly one call to {@link #adlUninit(Pointer)}, which decrements the same counter. This ensures
-     * OSHI does not permanently hold a reference that would interfere with other code in the process managing the ADL
-     * lifecycle.
+     * Creates an ADL context with {@code ADL2_Main_Control_Create}. Every query in this class takes a context, which
+     * the caller holds for as long as it keeps querying, so that each query does not pay for creating and destroying
+     * one. Contexts are independent of each other, so a context held here does not interfere with other code in the
+     * process that uses ADL. Every context returned must be passed to {@link #destroyContext(Pointer)} exactly once.
      *
-     * @return the ADL context pointer if initialization succeeded, or {@code null} if it failed
+     * @return the ADL context, or {@code null} if ADL is unavailable or the context could not be created
      */
-    private static @Nullable Pointer adlInit() {
+    public static @Nullable Pointer createContext() {
         AdlLibrary lib = Holder.LIB;
         if (!Holder.LIBRARY_LOADED || lib == null) {
             return null;
@@ -127,12 +127,12 @@ public final class AdlUtilJNA {
     }
 
     /**
-     * Calls {@code ADL2_Main_Control_Destroy}, decrementing the same internal reference count that {@link #adlInit()}
-     * incremented. Must be called exactly once for each successful call to {@link #adlInit()}.
+     * Destroys a context with {@code ADL2_Main_Control_Destroy}. Must be called exactly once for each context returned
+     * by {@link #createContext()}, and the context must not be used afterward.
      *
-     * @param context the ADL context pointer returned by {@link #adlInit()}
+     * @param context the ADL context returned by {@link #createContext()}
      */
-    private static void adlUninit(Pointer context) {
+    public static void destroyContext(Pointer context) {
         AdlLibrary lib = Holder.LIB;
         if (lib != null) {
             lib.ADL2_Main_Control_Destroy(context);
@@ -141,7 +141,7 @@ public final class AdlUtilJNA {
 
     /**
      * Enumerates adapter mappings on first call after a successful init. Subsequent calls are no-ops. Must be called
-     * while ADL is initialized (i.e. between adlInit and adlUninit).
+     * with a context that has not been destroyed.
      *
      * @param context the ADL context pointer
      */
@@ -233,95 +233,83 @@ public final class AdlUtilJNA {
     /**
      * Finds the ADL adapter index for the given PCI bus number.
      *
+     * @param context      ADL context from {@link #createContext()}
      * @param pciBusNumber PCI bus number
      * @return adapter index, or -1 if not found or ADL unavailable
      */
-    public static int findAdapterIndex(int pciBusNumber) {
+    public static int findAdapterIndex(Pointer context, int pciBusNumber) {
         if (!Holder.LIBRARY_LOADED) {
             return -1;
         }
-        Pointer ctx = adlInit();
-        if (ctx == null) {
-            return -1;
-        }
-        try {
-            ensureAdaptersEnumerated(ctx);
-            return BUS_TO_INDEX.get().getOrDefault(pciBusNumber, -1);
-        } finally {
-            adlUninit(ctx);
-        }
+        ensureAdaptersEnumerated(context);
+        return BUS_TO_INDEX.get().getOrDefault(pciBusNumber, -1);
     }
 
     /**
      * Returns GPU temperature in degrees Celsius, or -1 if unavailable.
      *
-     * @param adapterIndex ADL adapter index from {@link #findAdapterIndex(int)}
+     * @param context      ADL context from {@link #createContext()}
+     * @param adapterIndex ADL adapter index from {@link #findAdapterIndex(Pointer, int)}
      * @return temperature in °C or -1
      */
-    public static double getTemperature(int adapterIndex) {
+    public static double getTemperature(Pointer context, int adapterIndex) {
         if (adapterIndex < 0) {
             return -1d;
         }
         AdlLibrary lib = Holder.LIB;
-        Pointer ctx = adlInit();
-        if (ctx == null || lib == null) {
+        if (lib == null) {
             return -1d;
         }
-        try {
-            if (!supportsOverdriveN(ctx, adapterIndex)) {
-                return -1d;
-            }
-            IntByReference temp = new IntByReference();
-            if (lib.ADL2_OverdriveN_Temperature_Get(ctx, adapterIndex, Adl.ADL_OVERDRIVE_TEMPERATURE_EDGE,
-                    temp) == Adl.ADL_OK) {
-                return temp.getValue() / 1000.0;
-            }
+        if (!supportsOverdriveN(context, adapterIndex)) {
             return -1d;
-        } finally {
-            adlUninit(ctx);
         }
+        IntByReference temp = new IntByReference();
+        if (lib.ADL2_OverdriveN_Temperature_Get(context, adapterIndex, Adl.ADL_OVERDRIVE_TEMPERATURE_EDGE,
+                temp) == Adl.ADL_OK) {
+            return temp.getValue() / 1000.0;
+        }
+        return -1d;
     }
 
     /**
      * Reads one field from the OverdriveN performance status.
      *
+     * @param context      ADL context from {@link #createContext()}
      * @param adapterIndex ADL adapter index
      * @param field        selects the field to read
      * @return the raw field value, or -1 if unavailable
      */
-    private static int performanceStatusField(int adapterIndex, ToIntFunction<ADLODNPerformanceStatus> field) {
+    private static int performanceStatusField(Pointer context, int adapterIndex,
+            ToIntFunction<ADLODNPerformanceStatus> field) {
         if (adapterIndex < 0) {
             return -1;
         }
         AdlLibrary lib = Holder.LIB;
-        Pointer ctx = adlInit();
-        if (ctx == null || lib == null) {
+        if (lib == null) {
             return -1;
         }
-        try {
-            if (!supportsOverdriveN(ctx, adapterIndex)) {
-                return -1;
-            }
-            ADLODNPerformanceStatus perf = new ADLODNPerformanceStatus();
-            if (lib.ADL2_OverdriveN_PerformanceStatus_Get(ctx, adapterIndex, perf) == Adl.ADL_OK) {
-                perf.read();
-                return field.applyAsInt(perf);
-            }
+        if (!supportsOverdriveN(context, adapterIndex)) {
             return -1;
-        } finally {
-            adlUninit(ctx);
         }
+        ADLODNPerformanceStatus perf = new ADLODNPerformanceStatus();
+        if (lib.ADL2_OverdriveN_PerformanceStatus_Get(context, adapterIndex, perf) == Adl.ADL_OK) {
+            perf.read();
+            return field.applyAsInt(perf);
+        }
+        return -1;
     }
 
     /**
      * Reads one clock from the OverdriveN performance status, in MHz. ADL reports clocks in 10 kHz units.
      *
+     * @param context      ADL context from {@link #createContext()}
      * @param adapterIndex ADL adapter index
      * @param clock        selects the clock field to read
      * @return the clock in MHz, or -1 if unavailable
      */
-    private static long performanceClockMhz(int adapterIndex, ToIntFunction<ADLODNPerformanceStatus> clock) {
-        int raw = performanceStatusField(adapterIndex, clock);
+    private static long performanceClockMhz(Pointer context, int adapterIndex,
+            ToIntFunction<ADLODNPerformanceStatus> clock) {
+        int raw = performanceStatusField(context, adapterIndex, clock);
         return raw < 0 ? -1L : raw / ADL_ODN_CLOCK_UNITS_PER_MHZ;
     }
 
@@ -329,95 +317,90 @@ public final class AdlUtilJNA {
      * Returns GPU core utilization as a percentage (0-100), or -1 if unavailable. The value is one field of the same
      * OverdriveN performance status struct the clock getters read.
      *
+     * @param context      ADL context from {@link #createContext()}
      * @param adapterIndex ADL adapter index
      * @return utilization percentage or -1
      */
-    public static double getGpuUtilization(int adapterIndex) {
-        return performanceStatusField(adapterIndex, perf -> perf.iGPUActivityPercent);
+    public static double getGpuUtilization(Pointer context, int adapterIndex) {
+        return performanceStatusField(context, adapterIndex, perf -> perf.iGPUActivityPercent);
     }
 
     /**
      * Returns GPU core clock speed in MHz, or -1 if unavailable. ADL reports clocks in 10 kHz units.
      *
+     * @param context      ADL context from {@link #createContext()}
      * @param adapterIndex ADL adapter index
      * @return core clock in MHz or -1
      */
-    public static long getCoreClockMhz(int adapterIndex) {
-        return performanceClockMhz(adapterIndex, perf -> perf.iCoreClock);
+    public static long getCoreClockMhz(Pointer context, int adapterIndex) {
+        return performanceClockMhz(context, adapterIndex, perf -> perf.iCoreClock);
     }
 
     /**
      * Returns GPU memory clock speed in MHz, or -1 if unavailable.
      *
+     * @param context      ADL context from {@link #createContext()}
      * @param adapterIndex ADL adapter index
      * @return memory clock in MHz or -1
      */
-    public static long getMemoryClockMhz(int adapterIndex) {
-        return performanceClockMhz(adapterIndex, perf -> perf.iMemoryClock);
+    public static long getMemoryClockMhz(Pointer context, int adapterIndex) {
+        return performanceClockMhz(context, adapterIndex, perf -> perf.iMemoryClock);
     }
 
     /**
      * Returns GPU power draw in watts, or -1 if unavailable. Uses the Overdrive 6 power API, which is available on
      * Overdrive 6 and newer adapters. Power is reported in units of 1/256 watts.
      *
+     * @param context      ADL context from {@link #createContext()}
      * @param adapterIndex ADL adapter index
      * @return power in watts or -1
      */
-    public static double getPowerDraw(int adapterIndex) {
+    public static double getPowerDraw(Pointer context, int adapterIndex) {
         if (adapterIndex < 0) {
             return -1d;
         }
         AdlLibrary lib = Holder.LIB;
-        Pointer ctx = adlInit();
-        if (ctx == null || lib == null) {
+        if (lib == null) {
             return -1d;
         }
-        try {
-            // Power draw uses the Overdrive 6 API, so gate on OD6 (or newer) rather than Overdrive N. This
-            // no longer rejects OD6-only cards; the return code still guards cards that don't implement the call.
-            if (!supportsOverdrive6(ctx, adapterIndex)) {
-                return -1d;
-            }
-            IntByReference power = new IntByReference();
-            if (lib.ADL2_Overdrive6_CurrentPower_Get(ctx, adapterIndex, 0, power) == Adl.ADL_OK) {
-                return power.getValue() / 256.0;
-            }
+        // Power draw uses the Overdrive 6 API, so gate on OD6 (or newer) rather than Overdrive N. This
+        // no longer rejects OD6-only cards; the return code still guards cards that don't implement the call.
+        if (!supportsOverdrive6(context, adapterIndex)) {
             return -1d;
-        } finally {
-            adlUninit(ctx);
         }
+        IntByReference power = new IntByReference();
+        if (lib.ADL2_Overdrive6_CurrentPower_Get(context, adapterIndex, 0, power) == Adl.ADL_OK) {
+            return power.getValue() / 256.0;
+        }
+        return -1d;
     }
 
     /**
      * Returns GPU fan speed as a percentage (0–100), or -1 if unavailable.
      *
+     * @param context      ADL context from {@link #createContext()}
      * @param adapterIndex ADL adapter index
      * @return fan speed percentage or -1
      */
-    public static double getFanSpeedPercent(int adapterIndex) {
+    public static double getFanSpeedPercent(Pointer context, int adapterIndex) {
         if (adapterIndex < 0) {
             return -1d;
         }
         AdlLibrary lib = Holder.LIB;
-        Pointer ctx = adlInit();
-        if (ctx == null || lib == null) {
+        if (lib == null) {
             return -1d;
         }
-        try {
-            if (!supportsOverdriveN(ctx, adapterIndex)) {
-                return -1d;
-            }
-            ADLODNFanControl fan = new ADLODNFanControl();
-            if (lib.ADL2_OverdriveN_FanControl_Get(ctx, adapterIndex, fan) == Adl.ADL_OK) {
-                fan.read();
-                if (fan.iFanControlMode == Adl.ADL_FAN_SPEED_MODE_PERCENT) {
-                    return fan.iCurrentFanSpeed;
-                }
-                // RPM mode: no max available here, return -1
-            }
+        if (!supportsOverdriveN(context, adapterIndex)) {
             return -1d;
-        } finally {
-            adlUninit(ctx);
         }
+        ADLODNFanControl fan = new ADLODNFanControl();
+        if (lib.ADL2_OverdriveN_FanControl_Get(context, adapterIndex, fan) == Adl.ADL_OK) {
+            fan.read();
+            if (fan.iFanControlMode == Adl.ADL_FAN_SPEED_MODE_PERCENT) {
+                return fan.iCurrentFanSpeed;
+            }
+            // RPM mode: no max available here, return -1
+        }
+        return -1d;
     }
 }

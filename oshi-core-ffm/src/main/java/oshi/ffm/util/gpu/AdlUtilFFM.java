@@ -186,24 +186,42 @@ public final class AdlUtilFFM {
         }
     }
 
-    private static @Nullable MemorySegment adlInit(Arena arena) {
+    /**
+     * Creates an ADL context with {@code ADL2_Main_Control_Create}. Every query in this class takes a context, which
+     * the caller holds for as long as it keeps querying, so that each query does not pay for creating and destroying
+     * one. Contexts are independent of each other, so a context held here does not interfere with other code in the
+     * process that uses ADL. Every context returned must be passed to {@link #destroyContext(MemorySegment)} exactly
+     * once.
+     *
+     * @return the ADL context, or {@code null} if ADL is unavailable or the context could not be created
+     */
+    public static @Nullable MemorySegment createContext() {
         MethodHandle create = ADL2_MAIN_CONTROL_CREATE;
         MemorySegment mallocStub = MALLOC_STUB;
         if (!AVAILABLE || create == null || mallocStub == null) {
             return null;
         }
-        return getOrDefault(() -> {
-            MemorySegment ctxRef = arena.allocate(ADDRESS);
-            int ret = (int) create.invokeExact(mallocStub, 1, ctxRef);
-            if (ret == ADL_OK) {
-                return ctxRef.get(ADDRESS, 0);
-            }
-            LOG.debug("ADL2_Main_Control_Create failed with code {}", ret);
-            return null;
-        }, null, LOG, "ADL init failed");
+        try (Arena arena = Arena.ofConfined()) {
+            return getOrDefault(() -> {
+                MemorySegment ctxRef = arena.allocate(ADDRESS);
+                int ret = (int) create.invokeExact(mallocStub, 1, ctxRef);
+                if (ret == ADL_OK) {
+                    // A zero-length segment in the global scope, so it outlives this arena
+                    return ctxRef.get(ADDRESS, 0);
+                }
+                LOG.debug("ADL2_Main_Control_Create failed with code {}", ret);
+                return null;
+            }, null, LOG, "ADL init failed");
+        }
     }
 
-    private static void adlUninit(MemorySegment context) {
+    /**
+     * Destroys a context with {@code ADL2_Main_Control_Destroy}. Must be called exactly once for each context returned
+     * by {@link #createContext()}, and the context must not be used afterward.
+     *
+     * @param context the ADL context returned by {@link #createContext()}
+     */
+    public static void destroyContext(MemorySegment context) {
         MethodHandle destroy = ADL2_MAIN_CONTROL_DESTROY;
         if (destroy == null) {
             return;
@@ -322,53 +340,39 @@ public final class AdlUtilFFM {
     /**
      * Finds the ADL adapter index for a given PCI bus number.
      *
+     * @param context      the ADL context from {@link #createContext()}
      * @param pciBusNumber the PCI bus number
      * @return the adapter index, or -1 if not found
      */
-    public static int findAdapterIndex(int pciBusNumber) {
+    public static int findAdapterIndex(MemorySegment context, int pciBusNumber) {
         if (!AVAILABLE) {
             return -1;
         }
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment ctx = adlInit(arena);
-            if (ctx == null) {
-                return -1;
-            }
-            try {
-                ensureAdaptersEnumerated(ctx, arena);
-                return BUS_TO_INDEX.get().getOrDefault(pciBusNumber, -1);
-            } finally {
-                adlUninit(ctx);
-            }
+            ensureAdaptersEnumerated(context, arena);
+            return BUS_TO_INDEX.get().getOrDefault(pciBusNumber, -1);
         }
     }
 
     /**
      * Gets the GPU edge temperature in degrees Celsius.
      *
+     * @param context      the ADL context from {@link #createContext()}
      * @param adapterIndex the adapter index
      * @return the temperature, or -1 on failure
      */
-    public static double getTemperature(int adapterIndex) {
+    public static double getTemperature(MemorySegment context, int adapterIndex) {
         MethodHandle tempGet = ADL2_OVERDRIVEN_TEMPERATURE_GET;
         if (adapterIndex < 0 || tempGet == null) {
             return -1d;
         }
         return callInArenaDoubleOrDefault(arena -> {
-            MemorySegment ctx = adlInit(arena);
-            if (ctx == null) {
+            if (!supportsOverdriveN(context, adapterIndex, arena)) {
                 return -1d;
             }
-            try {
-                if (!supportsOverdriveN(ctx, adapterIndex, arena)) {
-                    return -1d;
-                }
-                MemorySegment temp = arena.allocate(JAVA_INT);
-                if ((int) tempGet.invokeExact(ctx, adapterIndex, ADL_OVERDRIVE_TEMPERATURE_EDGE, temp) == ADL_OK) {
-                    return temp.get(JAVA_INT, 0) / 1000.0;
-                }
-            } finally {
-                adlUninit(ctx);
+            MemorySegment temp = arena.allocate(JAVA_INT);
+            if ((int) tempGet.invokeExact(context, adapterIndex, ADL_OVERDRIVE_TEMPERATURE_EDGE, temp) == ADL_OK) {
+                return temp.get(JAVA_INT, 0) / 1000.0;
             }
             return -1d;
         }, LOG, DEBUG, "ADL getTemperature failed", -1d);
@@ -377,31 +381,24 @@ public final class AdlUtilFFM {
     /**
      * Reads one field from the OverdriveN performance status.
      *
+     * @param context      the ADL context from {@link #createContext()}
      * @param adapterIndex ADL adapter index
      * @param fieldOffset  byte offset of the field within the status struct
      * @param what         the field being read, for the failure log
      * @return the raw field value, or -1 if unavailable
      */
-    private static long performanceStatusField(int adapterIndex, long fieldOffset, String what) {
+    private static long performanceStatusField(MemorySegment context, int adapterIndex, long fieldOffset, String what) {
         MethodHandle perfGet = ADL2_OVERDRIVEN_PERFORMANCE_STATUS_GET;
         if (adapterIndex < 0 || perfGet == null) {
             return -1L;
         }
         return callInArenaLongOrDefault(arena -> {
-            MemorySegment ctx = adlInit(arena);
-            if (ctx == null) {
+            if (!supportsOverdriveN(context, adapterIndex, arena)) {
                 return -1L;
             }
-            try {
-                if (!supportsOverdriveN(ctx, adapterIndex, arena)) {
-                    return -1L;
-                }
-                MemorySegment perf = arena.allocate(PERF_STATUS_SIZE);
-                if ((int) perfGet.invokeExact(ctx, adapterIndex, perf) == ADL_OK) {
-                    return (long) perf.get(JAVA_INT, fieldOffset);
-                }
-            } finally {
-                adlUninit(ctx);
+            MemorySegment perf = arena.allocate(PERF_STATUS_SIZE);
+            if ((int) perfGet.invokeExact(context, adapterIndex, perf) == ADL_OK) {
+                return (long) perf.get(JAVA_INT, fieldOffset);
             }
             return -1L;
         }, LOG, DEBUG, "ADL " + what + " failed", -1L);
@@ -410,13 +407,14 @@ public final class AdlUtilFFM {
     /**
      * Reads one clock from the OverdriveN performance status, in MHz. ADL reports clocks in 10 kHz units.
      *
+     * @param context      the ADL context from {@link #createContext()}
      * @param adapterIndex ADL adapter index
      * @param clockOffset  byte offset of the clock field within the status struct
      * @param what         the clock being read, for the failure log
      * @return the clock in MHz, or -1 if unavailable
      */
-    private static long performanceClockMhz(int adapterIndex, long clockOffset, String what) {
-        long raw = performanceStatusField(adapterIndex, clockOffset, what);
+    private static long performanceClockMhz(MemorySegment context, int adapterIndex, long clockOffset, String what) {
+        long raw = performanceStatusField(context, adapterIndex, clockOffset, what);
         return raw < 0 ? -1L : raw / ADL_ODN_CLOCK_UNITS_PER_MHZ;
     }
 
@@ -424,61 +422,57 @@ public final class AdlUtilFFM {
      * Gets the GPU core utilization as a percentage (0-100). The value is one field of the same OverdriveN performance
      * status struct the clock getters read.
      *
+     * @param context      the ADL context from {@link #createContext()}
      * @param adapterIndex the adapter index
      * @return the utilization percentage, or -1 on failure
      */
-    public static double getGpuUtilization(int adapterIndex) {
-        return (double) performanceStatusField(adapterIndex, PERF_GPU_ACTIVITY_OFFSET, "getGpuUtilization");
+    public static double getGpuUtilization(MemorySegment context, int adapterIndex) {
+        return (double) performanceStatusField(context, adapterIndex, PERF_GPU_ACTIVITY_OFFSET, "getGpuUtilization");
     }
 
     /**
      * Gets the GPU core clock frequency in MHz.
      *
+     * @param context      the ADL context from {@link #createContext()}
      * @param adapterIndex the adapter index
      * @return the core clock in MHz, or -1 on failure
      */
-    public static long getCoreClockMhz(int adapterIndex) {
-        return performanceClockMhz(adapterIndex, PERF_CORE_CLOCK_OFFSET, "getCoreClockMhz");
+    public static long getCoreClockMhz(MemorySegment context, int adapterIndex) {
+        return performanceClockMhz(context, adapterIndex, PERF_CORE_CLOCK_OFFSET, "getCoreClockMhz");
     }
 
     /**
      * Gets the GPU memory clock frequency in MHz.
      *
+     * @param context      the ADL context from {@link #createContext()}
      * @param adapterIndex the adapter index
      * @return the memory clock in MHz, or -1 on failure
      */
-    public static long getMemoryClockMhz(int adapterIndex) {
-        return performanceClockMhz(adapterIndex, PERF_MEMORY_CLOCK_OFFSET, "getMemoryClockMhz");
+    public static long getMemoryClockMhz(MemorySegment context, int adapterIndex) {
+        return performanceClockMhz(context, adapterIndex, PERF_MEMORY_CLOCK_OFFSET, "getMemoryClockMhz");
     }
 
     /**
      * Gets the GPU power draw in watts.
      *
+     * @param context      the ADL context from {@link #createContext()}
      * @param adapterIndex the adapter index
      * @return the power draw in watts, or -1 on failure
      */
-    public static double getPowerDraw(int adapterIndex) {
+    public static double getPowerDraw(MemorySegment context, int adapterIndex) {
         MethodHandle powerGet = ADL2_OVERDRIVE6_CURRENT_POWER_GET;
         if (adapterIndex < 0 || powerGet == null) {
             return -1d;
         }
         return callInArenaDoubleOrDefault(arena -> {
-            MemorySegment ctx = adlInit(arena);
-            if (ctx == null) {
+            // Power draw uses the Overdrive 6 API, so gate on OD6 (or newer) rather than Overdrive N. This
+            // no longer rejects OD6-only cards; the return code still guards cards that don't implement the call.
+            if (!supportsOverdrive6(context, adapterIndex, arena)) {
                 return -1d;
             }
-            try {
-                // Power draw uses the Overdrive 6 API, so gate on OD6 (or newer) rather than Overdrive N. This
-                // no longer rejects OD6-only cards; the return code still guards cards that don't implement the call.
-                if (!supportsOverdrive6(ctx, adapterIndex, arena)) {
-                    return -1d;
-                }
-                MemorySegment power = arena.allocate(JAVA_INT);
-                if ((int) powerGet.invokeExact(ctx, adapterIndex, 0, power) == ADL_OK) {
-                    return power.get(JAVA_INT, 0) / 256.0;
-                }
-            } finally {
-                adlUninit(ctx);
+            MemorySegment power = arena.allocate(JAVA_INT);
+            if ((int) powerGet.invokeExact(context, adapterIndex, 0, power) == ADL_OK) {
+                return power.get(JAVA_INT, 0) / 256.0;
             }
             return -1d;
         }, LOG, DEBUG, "ADL getPowerDraw failed", -1d);
@@ -487,32 +481,25 @@ public final class AdlUtilFFM {
     /**
      * Gets the GPU fan speed as a percentage.
      *
+     * @param context      the ADL context from {@link #createContext()}
      * @param adapterIndex the adapter index
      * @return the fan speed percentage, or -1 on failure
      */
-    public static double getFanSpeedPercent(int adapterIndex) {
+    public static double getFanSpeedPercent(MemorySegment context, int adapterIndex) {
         MethodHandle fanGet = ADL2_OVERDRIVEN_FAN_CONTROL_GET;
         if (adapterIndex < 0 || fanGet == null) {
             return -1d;
         }
         return callInArenaDoubleOrDefault(arena -> {
-            MemorySegment ctx = adlInit(arena);
-            if (ctx == null) {
+            if (!supportsOverdriveN(context, adapterIndex, arena)) {
                 return -1d;
             }
-            try {
-                if (!supportsOverdriveN(ctx, adapterIndex, arena)) {
-                    return -1d;
+            MemorySegment fan = arena.allocate(FAN_CONTROL_SIZE);
+            if ((int) fanGet.invokeExact(context, adapterIndex, fan) == ADL_OK) {
+                int mode = fan.get(JAVA_INT, FAN_CONTROL_MODE_OFFSET);
+                if (mode == ADL_FAN_SPEED_MODE_PERCENT) {
+                    return fan.get(JAVA_INT, FAN_CURRENT_SPEED_OFFSET);
                 }
-                MemorySegment fan = arena.allocate(FAN_CONTROL_SIZE);
-                if ((int) fanGet.invokeExact(ctx, adapterIndex, fan) == ADL_OK) {
-                    int mode = fan.get(JAVA_INT, FAN_CONTROL_MODE_OFFSET);
-                    if (mode == ADL_FAN_SPEED_MODE_PERCENT) {
-                        return fan.get(JAVA_INT, FAN_CURRENT_SPEED_OFFSET);
-                    }
-                }
-            } finally {
-                adlUninit(ctx);
             }
             return -1d;
         }, LOG, DEBUG, "ADL getFanSpeedPercent failed", -1d);
