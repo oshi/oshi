@@ -56,6 +56,7 @@ class LinuxGpuStatsTest {
 
         @Override
         protected void nvmlRelease() {
+            // nvmlRetain() never succeeds, so there is nothing to release
         }
 
         @Override
@@ -761,6 +762,7 @@ class LinuxGpuStatsTest {
 
             @Override
             protected void nvmlRelease() {
+                // this test does not count releases
             }
 
             @Override
