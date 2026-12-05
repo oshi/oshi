@@ -51,6 +51,8 @@ public abstract class WindowsGpuStats implements GpuStats {
     // Whether this session holds an NVML reference, released on close or when no device matches
     private boolean nvmlRetained;
     private volatile int cachedAdlIndex = Integer.MIN_VALUE;
+    // Whether this session holds an ADL context, released on close or when no adapter matches
+    private boolean adlRetained;
     private volatile @Nullable GpuTicks prevUtilTicks; // NOSONAR java:S3077 - published value is immutable
 
     /**
@@ -187,7 +189,21 @@ public abstract class WindowsGpuStats implements GpuStats {
     protected abstract boolean isAdlAvailable();
 
     /**
-     * Finds an ADL adapter index by PCI bus number.
+     * Opens an ADL context, held for the rest of the session and used by every ADL query it makes, so that the queries
+     * do not each create and destroy one.
+     *
+     * @return true if a context was opened, in which case {@link #adlRelease()} is called exactly once. If false, the
+     *         session makes no ADL queries.
+     */
+    protected abstract boolean adlRetain();
+
+    /**
+     * Destroys the context opened by a successful {@link #adlRetain()}.
+     */
+    protected abstract void adlRelease();
+
+    /**
+     * Finds an ADL adapter index by PCI bus number, using the context opened by {@link #adlRetain()}.
      *
      * @param pciBusNumber the PCI bus number
      * @return the adapter index, or -1 if not found
@@ -195,7 +211,7 @@ public abstract class WindowsGpuStats implements GpuStats {
     protected abstract int adlFindAdapterIndex(int pciBusNumber);
 
     /**
-     * Gets the GPU core utilization via ADL.
+     * Gets the GPU core utilization via ADL, using the context opened by {@link #adlRetain()}.
      *
      * @param adapterIndex the ADL adapter index
      * @return utilization percentage (0-100), or negative if unavailable
@@ -203,7 +219,7 @@ public abstract class WindowsGpuStats implements GpuStats {
     protected abstract double adlGetGpuUtilization(int adapterIndex);
 
     /**
-     * Gets the GPU temperature via ADL.
+     * Gets the GPU temperature via ADL, using the context opened by {@link #adlRetain()}.
      *
      * @param adapterIndex the ADL adapter index
      * @return temperature in degrees C, or negative if unavailable
@@ -211,7 +227,7 @@ public abstract class WindowsGpuStats implements GpuStats {
     protected abstract double adlGetTemperature(int adapterIndex);
 
     /**
-     * Gets the GPU power draw via ADL.
+     * Gets the GPU power draw via ADL, using the context opened by {@link #adlRetain()}.
      *
      * @param adapterIndex the ADL adapter index
      * @return power draw in watts, or negative if unavailable
@@ -219,7 +235,7 @@ public abstract class WindowsGpuStats implements GpuStats {
     protected abstract double adlGetPowerDraw(int adapterIndex);
 
     /**
-     * Gets the GPU core clock via ADL.
+     * Gets the GPU core clock via ADL, using the context opened by {@link #adlRetain()}.
      *
      * @param adapterIndex the ADL adapter index
      * @return core clock in MHz, or negative if unavailable
@@ -227,7 +243,7 @@ public abstract class WindowsGpuStats implements GpuStats {
     protected abstract long adlGetCoreClockMhz(int adapterIndex);
 
     /**
-     * Gets the GPU memory clock via ADL.
+     * Gets the GPU memory clock via ADL, using the context opened by {@link #adlRetain()}.
      *
      * @param adapterIndex the ADL adapter index
      * @return memory clock in MHz, or negative if unavailable
@@ -235,7 +251,7 @@ public abstract class WindowsGpuStats implements GpuStats {
     protected abstract long adlGetMemoryClockMhz(int adapterIndex);
 
     /**
-     * Gets the GPU fan speed via ADL.
+     * Gets the GPU fan speed via ADL, using the context opened by {@link #adlRetain()}.
      *
      * @param adapterIndex the ADL adapter index
      * @return fan speed percent, or negative if unavailable
@@ -249,6 +265,7 @@ public abstract class WindowsGpuStats implements GpuStats {
         if (!closed) {
             closed = true;
             releaseNvml();
+            releaseAdl();
         }
     }
 
@@ -517,14 +534,18 @@ public abstract class WindowsGpuStats implements GpuStats {
         // Hold one NVML reference for the session: without it, every query initializes and tears down the library.
         nvmlRetained = nvmlRetain();
         String id = null;
-        if (!pciBusId.isEmpty()) {
-            id = nvmlFindDevice(pciBusId);
-        }
-        if (id == null) {
-            id = nvmlFindDeviceByName(cardName);
-        }
-        if (id == null) {
-            releaseNvml();
+        try {
+            if (!pciBusId.isEmpty()) {
+                id = nvmlFindDevice(pciBusId);
+            }
+            if (id == null) {
+                id = nvmlFindDeviceByName(cardName);
+            }
+        } finally {
+            // Also on an exception, which leaves the lookup to be retried and would retain again
+            if (id == null) {
+                releaseNvml();
+            }
         }
         cachedNvmlDevice = id != null ? id : "";
         return id;
@@ -545,8 +566,28 @@ public abstract class WindowsGpuStats implements GpuStats {
             cachedAdlIndex = -1;
             return -1;
         }
-        cachedAdlIndex = adlFindAdapterIndex(pciBusNumber);
-        return cachedAdlIndex;
+        // Hold one ADL context for the session: without it, every query creates and destroys its own.
+        adlRetained = adlRetain();
+        int index = -1;
+        try {
+            if (adlRetained) {
+                index = adlFindAdapterIndex(pciBusNumber);
+            }
+        } finally {
+            // Also on an exception, which leaves the lookup to be retried and would open another context
+            if (index < 0) {
+                releaseAdl();
+            }
+        }
+        cachedAdlIndex = index;
+        return index;
+    }
+
+    private void releaseAdl() {
+        if (adlRetained) {
+            adlRetained = false;
+            adlRelease();
+        }
     }
 
     private double lhmFloatSensor(String sensorType, String sensorName) {

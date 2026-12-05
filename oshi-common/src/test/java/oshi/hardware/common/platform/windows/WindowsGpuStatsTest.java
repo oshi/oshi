@@ -143,6 +143,10 @@ class WindowsGpuStatsTest {
         private int nvmlRetainCount;
         private int nvmlReleaseCount;
         private int adlFindAdapterIndexCalls;
+        private boolean lookupThrows;
+        private boolean adlRetainSucceeds = true;
+        private int adlRetainCount;
+        private int adlReleaseCount;
 
         private List<String> engineInstances = Collections.emptyList();
         private Map<GpuEngineProperty, List<Long>> engineValues = Collections.emptyMap();
@@ -226,6 +230,9 @@ class WindowsGpuStatsTest {
         @Override
         protected @Nullable String nvmlFindDevice(String pciBusId) {
             nvmlFindDeviceCalls++;
+            if (lookupThrows) {
+                throw new IllegalStateException("lookup failed");
+            }
             return nvmlDeviceByBusId;
         }
 
@@ -270,8 +277,22 @@ class WindowsGpuStatsTest {
         }
 
         @Override
+        protected boolean adlRetain() {
+            adlRetainCount++;
+            return adlRetainSucceeds;
+        }
+
+        @Override
+        protected void adlRelease() {
+            adlReleaseCount++;
+        }
+
+        @Override
         protected int adlFindAdapterIndex(int pciBusNumber) {
             adlFindAdapterIndexCalls++;
+            if (lookupThrows) {
+                throw new IllegalStateException("lookup failed");
+            }
             return PCI_BUS_NUMBER == pciBusNumber ? ADL_INDEX : -1;
         }
 
@@ -585,7 +606,77 @@ class WindowsGpuStatsTest {
             stats.adl.temperature(70);
             assertThat(stats.getTemperature(), is(-1d));
             assertThat(stats.adlFindAdapterIndexCalls, is(0));
+            assertThat(stats.adlRetainCount, is(0));
         }
+    }
+
+    @Test
+    void testAdlContextHeldForSession() {
+        StubWindowsGpuStats stats = StubWindowsGpuStats.nvidia().withAdl();
+        stats.adl.temperature(70).powerDraw(200);
+        stats.getTemperature();
+        stats.getPowerDraw();
+        assertThat(stats.adlRetainCount, is(1));
+        assertThat(stats.adlReleaseCount, is(0));
+        stats.close();
+        stats.close();
+        assertThat(stats.adlReleaseCount, is(1));
+    }
+
+    @Test
+    void testNvmlReferenceReleasedWhenLookupThrows() {
+        StubWindowsGpuStats stats = StubWindowsGpuStats.nvidia().withNvml();
+        stats.lookupThrows = true;
+        assertThrows(IllegalStateException.class, stats::getTemperature);
+        assertThat(stats.nvmlRetainCount, is(1));
+        assertThat(stats.nvmlReleaseCount, is(1));
+        stats.lookupThrows = false;
+        stats.nvml.temperature(65);
+        assertThat(stats.getTemperature(), closeTo(65, EPS));
+        assertThat(stats.nvmlRetainCount, is(2));
+        stats.close();
+        assertThat(stats.nvmlReleaseCount, is(2));
+    }
+
+    @Test
+    void testAdlContextReleasedWhenLookupThrows() {
+        StubWindowsGpuStats stats = StubWindowsGpuStats.nvidia().withAdl();
+        stats.lookupThrows = true;
+        assertThrows(IllegalStateException.class, stats::getTemperature);
+        assertThat(stats.adlRetainCount, is(1));
+        assertThat(stats.adlReleaseCount, is(1));
+        stats.lookupThrows = false;
+        stats.adl.temperature(70);
+        assertThat(stats.getTemperature(), closeTo(70, EPS));
+        assertThat(stats.adlRetainCount, is(2));
+        stats.close();
+        assertThat(stats.adlReleaseCount, is(2));
+    }
+
+    @Test
+    void testAdlSkippedWhenRetainFails() {
+        // Without a context the session makes no ADL queries, and does not try again
+        StubWindowsGpuStats stats = StubWindowsGpuStats.nvidia().withAdl();
+        stats.adlRetainSucceeds = false;
+        stats.adl.temperature(70);
+        assertThat(stats.getTemperature(), is(-1d));
+        assertThat(stats.getTemperature(), is(-1d));
+        assertThat(stats.adlRetainCount, is(1));
+        assertThat(stats.adlFindAdapterIndexCalls, is(0));
+        stats.close();
+        assertThat(stats.adlReleaseCount, is(0));
+    }
+
+    @Test
+    void testAdlContextReleasedWhenNoAdapterMatches() {
+        StubWindowsGpuStats stats = new StubWindowsGpuStats(LUID, LHM_PARENT, PCI_BUS_NUMBER + 1, PCI_BUS_ID, CARD_NAME)
+                .withAdl();
+        stats.adl.temperature(70);
+        assertThat(stats.getTemperature(), is(-1d));
+        assertThat(stats.adlRetainCount, is(1));
+        assertThat(stats.adlReleaseCount, is(1));
+        stats.close();
+        assertThat(stats.adlReleaseCount, is(1));
     }
 
     // -------------------------------------------------------------------------

@@ -4,6 +4,7 @@
  */
 package oshi.hardware.platform.windows;
 
+import java.lang.foreign.MemorySegment;
 import java.util.List;
 import java.util.Map;
 
@@ -26,6 +27,9 @@ import oshi.util.tuples.Pair;
  */
 @ThreadSafe
 final class WindowsGpuStatsFFM extends WindowsGpuStats {
+
+    // The session's ADL context; only touched from the synchronized base class methods
+    private @Nullable MemorySegment adlContext;
 
     WindowsGpuStatsFFM(String luidPrefix, String lhmParent, int pciBusNumber, String pciBusId, String cardName) {
         super(luidPrefix, lhmParent, pciBusNumber, pciBusId, cardName);
@@ -107,37 +111,59 @@ final class WindowsGpuStatsFFM extends WindowsGpuStats {
     }
 
     @Override
+    protected boolean adlRetain() {
+        adlContext = AdlUtilFFM.createContext();
+        return adlContext != null;
+    }
+
+    @Override
+    protected void adlRelease() {
+        MemorySegment ctx = adlContext;
+        adlContext = null;
+        if (ctx != null) {
+            AdlUtilFFM.destroyContext(ctx);
+        }
+    }
+
+    @Override
     protected int adlFindAdapterIndex(int pciBusNumber) {
-        return AdlUtilFFM.findAdapterIndex(pciBusNumber);
+        MemorySegment ctx = adlContext;
+        return ctx == null ? -1 : AdlUtilFFM.findAdapterIndex(ctx, pciBusNumber);
     }
 
     @Override
     protected double adlGetGpuUtilization(int adapterIndex) {
-        return AdlUtilFFM.getGpuUtilization(adapterIndex);
+        MemorySegment ctx = adlContext;
+        return ctx == null ? -1d : AdlUtilFFM.getGpuUtilization(ctx, adapterIndex);
     }
 
     @Override
     protected double adlGetTemperature(int adapterIndex) {
-        return AdlUtilFFM.getTemperature(adapterIndex);
+        MemorySegment ctx = adlContext;
+        return ctx == null ? -1d : AdlUtilFFM.getTemperature(ctx, adapterIndex);
     }
 
     @Override
     protected double adlGetPowerDraw(int adapterIndex) {
-        return AdlUtilFFM.getPowerDraw(adapterIndex);
+        MemorySegment ctx = adlContext;
+        return ctx == null ? -1d : AdlUtilFFM.getPowerDraw(ctx, adapterIndex);
     }
 
     @Override
     protected long adlGetCoreClockMhz(int adapterIndex) {
-        return AdlUtilFFM.getCoreClockMhz(adapterIndex);
+        MemorySegment ctx = adlContext;
+        return ctx == null ? -1L : AdlUtilFFM.getCoreClockMhz(ctx, adapterIndex);
     }
 
     @Override
     protected long adlGetMemoryClockMhz(int adapterIndex) {
-        return AdlUtilFFM.getMemoryClockMhz(adapterIndex);
+        MemorySegment ctx = adlContext;
+        return ctx == null ? -1L : AdlUtilFFM.getMemoryClockMhz(ctx, adapterIndex);
     }
 
     @Override
     protected double adlGetFanSpeedPercent(int adapterIndex) {
-        return AdlUtilFFM.getFanSpeedPercent(adapterIndex);
+        MemorySegment ctx = adlContext;
+        return ctx == null ? -1d : AdlUtilFFM.getFanSpeedPercent(ctx, adapterIndex);
     }
 }

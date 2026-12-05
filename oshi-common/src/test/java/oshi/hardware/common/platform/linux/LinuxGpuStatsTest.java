@@ -115,6 +115,7 @@ class LinuxGpuStatsTest {
         private int findDeviceCallCount;
         private @Nullable String device = "nvml-device-0";
         private boolean retainSucceeds = true;
+        private boolean lookupThrows;
         private int retainCount;
         private int releaseCount;
 
@@ -156,6 +157,9 @@ class LinuxGpuStatsTest {
         @Override
         protected @Nullable String nvmlFindDevice(String busId) {
             findDeviceCallCount++;
+            if (lookupThrows) {
+                throw new IllegalStateException("lookup failed");
+            }
             return device;
         }
 
@@ -838,6 +842,21 @@ class LinuxGpuStatsTest {
         stats.close();
         assertThat(stats.retainCount, is(1));
         assertThat(stats.releaseCount, is(1));
+    }
+
+    @Test
+    void testNvmlReferenceReleasedWhenLookupThrows() {
+        NvmlLinuxGpuStats stats = new NvmlLinuxGpuStats("", "nvidia", "0000:01:00.0", "NVIDIA GPU");
+        stats.lookupThrows = true;
+        assertThrows(IllegalStateException.class, stats::getTemperature);
+        assertThat(stats.retainCount, is(1));
+        assertThat(stats.releaseCount, is(1));
+        // The lookup is retried, and the new reference is the only one held
+        stats.lookupThrows = false;
+        assertThat(stats.getTemperature(), closeTo(65.0, EPS));
+        assertThat(stats.retainCount, is(2));
+        stats.close();
+        assertThat(stats.releaseCount, is(2));
     }
 
     @Test
