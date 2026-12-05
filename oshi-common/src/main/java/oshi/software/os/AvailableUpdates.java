@@ -18,9 +18,10 @@ import oshi.annotation.concurrent.Immutable;
  * The updates to installed applications that the operating system's package manager knows are available, and when it
  * last checked its repositories for them.
  * <p>
- * The list reflects only what the system already knows: OSHI never refreshes a package index or contacts a repository.
- * An empty list therefore means either that the system is up to date or that it has not checked recently, which
- * {@link #getLastChecked()} distinguishes.
+ * This is a best-effort report. The list reflects only what the system already knows: OSHI never refreshes a package
+ * index or contacts a repository. An empty list can mean that the system is up to date, that it has not checked
+ * recently, or that the package manager could not be read; {@link #getLastChecked()} helps tell these apart, and is
+ * {@code 0} where nothing is known.
  */
 @PublicApi
 @Immutable

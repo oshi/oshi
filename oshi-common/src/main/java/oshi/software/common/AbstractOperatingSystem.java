@@ -292,7 +292,7 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
     /**
      * {@inheritDoc}
      * <p>
-     * The result is cached for the same period as {@link #getInstalledApplications()}.
+     * The result is cached for the same period as {@link #getInstalledApplications()}, one minute.
      */
     @Override
     public final AvailableUpdates getAvailableUpdates() {

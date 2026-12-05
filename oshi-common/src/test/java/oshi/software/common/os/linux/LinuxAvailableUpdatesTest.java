@@ -8,6 +8,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -137,6 +138,20 @@ class LinuxAvailableUpdatesTest {
         assertThat(updates, hasSize(2));
         assertUpdate(updates.get(0), "audit-libs", "", "4.2.2-2.fc45", Classification.OTHER, "aarch64");
         assertUpdate(updates.get(1), "curl", "", "8.21.0-10.fc45", Classification.SECURITY, "aarch64");
+
+        List<SoftwareUpdate> unclassified = LinuxAvailableUpdates.parseDnf(all, null, Collections.emptyList());
+        assertThat(unclassified, hasSize(2));
+        assertUpdate(unclassified.get(1), "curl", "", "8.21.0-10.fc45", Classification.UNKNOWN, "aarch64");
+    }
+
+    @Test
+    void testDnfSucceeded() {
+        List<String> output = List.of("Upgrades", "curl.aarch64          8.21.0-10.fc45 updates", "100");
+        assertThat(LinuxAvailableUpdates.dnfSucceeded(output), is(output.subList(0, 2)));
+        assertThat(LinuxAvailableUpdates.dnfSucceeded(List.of("0")), is(empty()));
+        assertThat(LinuxAvailableUpdates.dnfSucceeded(List.of("1")), is(nullValue()));
+        assertThat(LinuxAvailableUpdates.dnfSucceeded(List.of("Error: Cache-only enabled", "1")), is(nullValue()));
+        assertThat(LinuxAvailableUpdates.dnfSucceeded(Collections.emptyList()), is(nullValue()));
     }
 
     @Test
@@ -216,21 +231,22 @@ class LinuxAvailableUpdatesTest {
         assertThat(LinuxAvailableUpdates.aptLastChecked(lists.toString(), stamp.toString()), is(1_000_000L));
         touch(stamp, 5_000_000L);
         assertThat(LinuxAvailableUpdates.aptLastChecked(lists.toString(), stamp.toString()), is(5_000_000L));
+        Files.setLastModifiedTime(lists, FileTime.fromMillis(7_000_000L));
+        assertThat(LinuxAvailableUpdates.aptLastChecked(lists.toString(), stamp.toString()), is(7_000_000L));
         assertThat(
                 LinuxAvailableUpdates.aptLastChecked(dir.resolve("none").toString(), dir.resolve("nostamp").toString()),
                 is(0L));
     }
 
     @Test
-    void testDnfLastCheckedReadsPrimaryMetadataAcrossCaches(@TempDir Path dir) throws IOException {
-        Path dnf5 = dir.resolve("libdnf5");
-        Path dnf4 = dir.resolve("dnf");
-        touch(dnf5.resolve("updates-1234/repodata/abc-primary.xml.zck"), 3_000_000L);
-        touch(dnf5.resolve("updates-1234/repodata/repomd.xml"), 9_000_000L);
-        touch(dnf4.resolve("baseos-5678/repodata/def-primary.xml.gz"), 4_000_000L);
-        touch(dnf4.resolve("baseos.solv"), 8_000_000L);
+    void testDnfLastCheckedReadsPrimaryMetadata(@TempDir Path dir) throws IOException {
+        Path cache = dir.resolve("libdnf5");
+        touch(cache.resolve("updates-1234/repodata/abc-primary.xml.zck"), 3_000_000L);
+        touch(cache.resolve("updates-1234/repodata/repomd.xml"), 9_000_000L);
+        touch(cache.resolve("baseos-5678/repodata/def-primary.xml.gz"), 4_000_000L);
+        touch(cache.resolve("baseos.solv"), 8_000_000L);
 
-        assertThat(LinuxAvailableUpdates.dnfLastChecked(dnf5.toString(), dnf4.toString()), is(4_000_000L));
+        assertThat(LinuxAvailableUpdates.dnfLastChecked(cache.toString()), is(4_000_000L));
         assertThat(LinuxAvailableUpdates.dnfLastChecked(dir.resolve("none").toString()), is(0L));
     }
 

@@ -40,8 +40,10 @@ public final class LinuxAvailableUpdates {
     private static final String APT_SUCCESS_STAMP = "/var/lib/apt/periodic/update-success-stamp";
     /** Changes whenever a refresh brings a new index file. */
     private static final String APT_LISTS = "/var/lib/apt/lists";
-    /** dnf 5 and dnf 4 caches; each repository's primary metadata is touched whenever dnf checks it. */
-    private static final String[] DNF_CACHES = { "/var/cache/libdnf5", "/var/cache/dnf" };
+    /** dnf 5's system cache; each repository's primary metadata is touched whenever dnf checks it. */
+    private static final String DNF5_CACHE = "/var/cache/libdnf5";
+    /** dnf 4's system cache, touched the same way. */
+    private static final String DNF4_CACHE = "/var/cache/dnf";
     /** zypper's raw metadata, one directory per repository, its repomd.xml rewritten when a refresh succeeds. */
     private static final String ZYPP_RAW = "/var/cache/zypp/raw";
     /** apk's downloaded indexes, written when a refresh succeeds. */
@@ -83,11 +85,11 @@ public final class LinuxAvailableUpdates {
                 }
                 break;
             case "rpm":
+                if (hasCommand("dnf5")) {
+                    return queryDnf("dnf5", DNF5_CACHE, installedApps);
+                }
                 if (hasCommand("dnf")) {
-                    return new AvailableUpdates(dnfLastChecked(DNF_CACHES),
-                            parseDnf(ExecutingCommand.runNative("dnf -C -q check-update"),
-                                    ExecutingCommand.runNative("dnf -C -q check-update --security"),
-                                    installedApps.get()));
+                    return queryDnf("dnf", DNF4_CACHE, installedApps);
                 }
                 if (hasCommand("zypper")) {
                     return new AvailableUpdates(zypperLastChecked(ZYPP_RAW), parseZypper(
@@ -104,6 +106,35 @@ public final class LinuxAvailableUpdates {
                 break;
         }
         return AvailableUpdates.NONE;
+    }
+
+    /**
+     * Queries dnf, reading the system cache directly. Without {@code cachedir}, dnf 5 run by a non-root user copies the
+     * whole system cache into the user's home directory, and goes on reading that copy after the system cache is
+     * refreshed. dnf 4 already reads the system cache, so the option changes nothing for it.
+     */
+    private static AvailableUpdates queryDnf(String dnf, String cache, Supplier<List<ApplicationInfo>> installedApps) {
+        String checkUpdate = dnf + " -C -q --setopt=cachedir=" + cache + " check-update";
+        // dnf prints nothing both when no update is a security update and when the query fails, so print its status
+        List<String> security = ExecutingCommand
+                .runNative(new String[] { "sh", "-c", checkUpdate + " --security; echo $?" });
+        return new AvailableUpdates(dnfLastChecked(cache),
+                parseDnf(ExecutingCommand.runNative(checkUpdate), dnfSucceeded(security), installedApps.get()));
+    }
+
+    /**
+     * Separates the output of a dnf command from the exit status printed after it. {@code dnf check-update} exits with
+     * 0 when there are no updates and 100 when there are; anything else is a failure.
+     *
+     * @param lines the output, with the exit status on the last line
+     * @return the output without the status, or {@code null} if the command failed or did not run
+     */
+    static @Nullable List<String> dnfSucceeded(List<String> lines) {
+        if (lines.isEmpty()) {
+            return null;
+        }
+        int status = ParseUtil.parseIntOrDefault(lines.get(lines.size() - 1).trim(), -1);
+        return status == 0 || status == 100 ? lines.subList(0, lines.size() - 1) : null;
     }
 
     private static boolean hasCommand(String name) {
@@ -145,17 +176,20 @@ public final class LinuxAvailableUpdates {
     /**
      * Parses {@code dnf check-update}, which lists each update as {@code name.arch version repository}, run once for
      * all updates and once for the security updates only. dnf omits the installed version, so it is taken from the
-     * installed applications.
+     * installed applications. If the security query failed, every update is classified as unknown.
      *
      * @param all           the output listing every update
-     * @param security      the output listing the security updates
+     * @param security      the output listing the security updates, or {@code null} if that query failed
      * @param installedApps the installed applications
      * @return the updates
      */
-    static List<SoftwareUpdate> parseDnf(List<String> all, List<String> security, List<ApplicationInfo> installedApps) {
+    static List<SoftwareUpdate> parseDnf(List<String> all, @Nullable List<String> security,
+            List<ApplicationInfo> installedApps) {
         Set<String> securityKeys = new HashSet<>();
-        for (String[] fields : dnfEntries(security)) {
-            securityKeys.add(fields[0] + ' ' + fields[1]);
+        if (security != null) {
+            for (String[] fields : dnfEntries(security)) {
+                securityKeys.add(fields[0] + ' ' + fields[1]);
+            }
         }
         Map<String, String> installed = installedVersions(installedApps);
         List<SoftwareUpdate> updates = new ArrayList<>();
@@ -163,8 +197,14 @@ public final class LinuxAvailableUpdates {
             int dot = fields[0].lastIndexOf('.');
             String name = fields[0].substring(0, dot);
             String arch = fields[0].substring(dot + 1);
-            Classification classification = securityKeys.contains(fields[0] + ' ' + fields[1]) ? Classification.SECURITY
-                    : Classification.OTHER;
+            Classification classification;
+            if (security == null) {
+                classification = Classification.UNKNOWN;
+            } else if (securityKeys.contains(fields[0] + ' ' + fields[1])) {
+                classification = Classification.SECURITY;
+            } else {
+                classification = Classification.OTHER;
+            }
             updates.add(toUpdate(name, installed.get(name + '.' + arch), fields[1], classification, arch, fields[2]));
         }
         return updates;
@@ -282,13 +322,15 @@ public final class LinuxAvailableUpdates {
     }
 
     /**
-     * Gets when apt last checked its repositories: Ubuntu's success stamp where it exists, which a failed refresh does
-     * not touch, and otherwise when the index directory last changed. apt keeps each index file's server timestamp, and
-     * a failed refresh touches its {@code partial} directory, so neither of those is used.
+     * Gets when apt last checked its repositories: the later of Ubuntu's success stamp, which only a successful refresh
+     * touches, and the time the index directory last changed, which only a refresh that brings a new index file does.
+     * Neither is touched by a failed refresh, so the later of the two is never after the last successful check. apt
+     * keeps each index file's server timestamp, and a failed refresh touches its {@code partial} directory, so neither
+     * of those is used.
      *
      * @param lists        the path of apt's index directory
      * @param successStamp the path of Ubuntu's update success stamp
-     * @return the time in milliseconds since the epoch, or 0 if neither exists
+     * @return the later of the two times in milliseconds since the epoch, or 0 if neither exists
      */
     static long aptLastChecked(String lists, String successStamp) {
         return Math.max(new File(successStamp).lastModified(), new File(lists).lastModified());
@@ -298,16 +340,14 @@ public final class LinuxAvailableUpdates {
      * Gets when dnf last checked its repositories, the latest of the times its repositories' primary metadata was
      * touched, which dnf 4 and dnf 5 do whenever they check a repository, whether or not it changed.
      *
-     * @param caches the paths of dnf's cache directories
+     * @param cache the path of the dnf cache directory that the update query reads
      * @return the time in milliseconds since the epoch, or 0 if no metadata was found
      */
-    static long dnfLastChecked(String... caches) {
+    static long dnfLastChecked(String cache) {
         long latest = 0L;
-        for (String cache : caches) {
-            for (File repo : listFiles(new File(cache), null)) {
-                for (File file : listFiles(new File(repo, "repodata"), "primary")) {
-                    latest = Math.max(latest, file.lastModified());
-                }
+        for (File repo : listFiles(new File(cache), null)) {
+            for (File file : listFiles(new File(repo, "repodata"), "primary")) {
+                latest = Math.max(latest, file.lastModified());
             }
         }
         return latest;
