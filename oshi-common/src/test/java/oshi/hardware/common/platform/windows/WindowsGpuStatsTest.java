@@ -143,6 +143,7 @@ class WindowsGpuStatsTest {
         private int nvmlRetainCount;
         private int nvmlReleaseCount;
         private int adlFindAdapterIndexCalls;
+        private boolean lookupThrows;
         private boolean adlRetainSucceeds = true;
         private int adlRetainCount;
         private int adlReleaseCount;
@@ -229,6 +230,9 @@ class WindowsGpuStatsTest {
         @Override
         protected @Nullable String nvmlFindDevice(String pciBusId) {
             nvmlFindDeviceCalls++;
+            if (lookupThrows) {
+                throw new IllegalStateException("lookup failed");
+            }
             return nvmlDeviceByBusId;
         }
 
@@ -286,6 +290,9 @@ class WindowsGpuStatsTest {
         @Override
         protected int adlFindAdapterIndex(int pciBusNumber) {
             adlFindAdapterIndexCalls++;
+            if (lookupThrows) {
+                throw new IllegalStateException("lookup failed");
+            }
             return PCI_BUS_NUMBER == pciBusNumber ? ADL_INDEX : -1;
         }
 
@@ -614,6 +621,36 @@ class WindowsGpuStatsTest {
         stats.close();
         stats.close();
         assertThat(stats.adlReleaseCount, is(1));
+    }
+
+    @Test
+    void testNvmlReferenceReleasedWhenLookupThrows() {
+        StubWindowsGpuStats stats = StubWindowsGpuStats.nvidia().withNvml();
+        stats.lookupThrows = true;
+        assertThrows(IllegalStateException.class, stats::getTemperature);
+        assertThat(stats.nvmlRetainCount, is(1));
+        assertThat(stats.nvmlReleaseCount, is(1));
+        stats.lookupThrows = false;
+        stats.nvml.temperature(65);
+        assertThat(stats.getTemperature(), closeTo(65, EPS));
+        assertThat(stats.nvmlRetainCount, is(2));
+        stats.close();
+        assertThat(stats.nvmlReleaseCount, is(2));
+    }
+
+    @Test
+    void testAdlContextReleasedWhenLookupThrows() {
+        StubWindowsGpuStats stats = StubWindowsGpuStats.nvidia().withAdl();
+        stats.lookupThrows = true;
+        assertThrows(IllegalStateException.class, stats::getTemperature);
+        assertThat(stats.adlRetainCount, is(1));
+        assertThat(stats.adlReleaseCount, is(1));
+        stats.lookupThrows = false;
+        stats.adl.temperature(70);
+        assertThat(stats.getTemperature(), closeTo(70, EPS));
+        assertThat(stats.adlRetainCount, is(2));
+        stats.close();
+        assertThat(stats.adlReleaseCount, is(2));
     }
 
     @Test

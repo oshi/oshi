@@ -534,14 +534,18 @@ public abstract class WindowsGpuStats implements GpuStats {
         // Hold one NVML reference for the session: without it, every query initializes and tears down the library.
         nvmlRetained = nvmlRetain();
         String id = null;
-        if (!pciBusId.isEmpty()) {
-            id = nvmlFindDevice(pciBusId);
-        }
-        if (id == null) {
-            id = nvmlFindDeviceByName(cardName);
-        }
-        if (id == null) {
-            releaseNvml();
+        try {
+            if (!pciBusId.isEmpty()) {
+                id = nvmlFindDevice(pciBusId);
+            }
+            if (id == null) {
+                id = nvmlFindDeviceByName(cardName);
+            }
+        } finally {
+            // Also on an exception, which leaves the lookup to be retried and would retain again
+            if (id == null) {
+                releaseNvml();
+            }
         }
         cachedNvmlDevice = id != null ? id : "";
         return id;
@@ -564,9 +568,16 @@ public abstract class WindowsGpuStats implements GpuStats {
         }
         // Hold one ADL context for the session: without it, every query creates and destroys its own.
         adlRetained = adlRetain();
-        int index = adlRetained ? adlFindAdapterIndex(pciBusNumber) : -1;
-        if (index < 0) {
-            releaseAdl();
+        int index = -1;
+        try {
+            if (adlRetained) {
+                index = adlFindAdapterIndex(pciBusNumber);
+            }
+        } finally {
+            // Also on an exception, which leaves the lookup to be retried and would open another context
+            if (index < 0) {
+                releaseAdl();
+            }
         }
         cachedAdlIndex = index;
         return index;
