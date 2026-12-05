@@ -29,12 +29,14 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import oshi.software.os.ApplicationInfo;
+import oshi.software.os.AvailableUpdates;
 import oshi.software.os.FileSystem;
 import oshi.software.os.InternetProtocolStats;
 import oshi.software.os.NetworkParams;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OSThread;
 import oshi.software.os.OperatingSystem.OSVersionInfo;
+import oshi.software.os.SoftwareUpdate;
 import oshi.util.tuples.Pair;
 
 class AbstractOperatingSystemTest {
@@ -55,22 +57,29 @@ class AbstractOperatingSystemTest {
 
     private static AbstractOperatingSystem createOS(List<OSProcess> allProcesses,
             @Nullable Supplier<List<ApplicationInfo>> installedApps) {
-        return createOS(allProcesses, installedApps, new AtomicInteger(), false);
+        return createOS(allProcesses, installedApps, null, new AtomicInteger(), false);
     }
 
     /**
+     * @param availableUpdates   supplies the available updates, or {@code null} for the inherited default
      * @param treeQueries        counts calls to the child and descendant queries, or, when the defaults are inherited,
      *                           to {@code queryAllProcesses}
      * @param inheritTreeQueries whether the child and descendant queries are the inherited defaults rather than stubs
      *                           returning every process
      */
     private static AbstractOperatingSystem createOS(List<OSProcess> allProcesses,
-            @Nullable Supplier<List<ApplicationInfo>> installedApps, AtomicInteger treeQueries,
+            @Nullable Supplier<List<ApplicationInfo>> installedApps,
+            @Nullable Supplier<AvailableUpdates> availableUpdates, AtomicInteger treeQueries,
             boolean inheritTreeQueries) {
         return new AbstractOperatingSystem() {
             @Override
             protected List<ApplicationInfo> queryInstalledApps() {
                 return installedApps == null ? super.queryInstalledApps() : installedApps.get();
+            }
+
+            @Override
+            protected AvailableUpdates queryAvailableUpdates() {
+                return availableUpdates == null ? super.queryAvailableUpdates() : availableUpdates.get();
             }
 
             @Override
@@ -245,7 +254,7 @@ class AbstractOperatingSystemTest {
         // Parent 1 started at 100. Process 2 started after it; process 3 before it, so its parent ID was reused.
         List<OSProcess> procs = List.of(new StubProcess(1, 100L), new StubProcess(2, 200L), new StubProcess(3, 50L));
         AtomicInteger treeQueries = new AtomicInteger();
-        AbstractOperatingSystem os = createOS(procs, null, treeQueries, false);
+        AbstractOperatingSystem os = createOS(procs, null, null, treeQueries, false);
 
         List<OSProcess> children = os.getChildProcesses(1, null, null, 0);
         assertThat(children, hasSize(1));
@@ -264,7 +273,7 @@ class AbstractOperatingSystemTest {
         List<OSProcess> procs = List.of(new StubProcess(1, 0, 100L), new StubProcess(2, 1, 200L),
                 new StubProcess(3, 1, 300L), new StubProcess(4, 2, 400L), new StubProcess(5, 0, 500L));
         AtomicInteger enumerations = new AtomicInteger();
-        AbstractOperatingSystem os = createOS(procs, null, enumerations, true);
+        AbstractOperatingSystem os = createOS(procs, null, null, enumerations, true);
 
         assertThat(os.getChildProcesses(1, null, null, 0).stream().map(OSProcess::getProcessID).toList(),
                 containsInAnyOrder(2, 3));
@@ -473,6 +482,32 @@ class AbstractOperatingSystemTest {
         assertThat(apps, hasSize(1));
         assertThrows(UnsupportedOperationException.class, apps::clear);
         assertThat(os.getInstalledApplications(), sameInstance(apps));
+        assertThat(queries.get(), is(1));
+    }
+
+    @Test
+    void testAvailableUpdatesDefaultNone() {
+        AvailableUpdates updates = createOS(Collections.emptyList()).getAvailableUpdates();
+        assertThat(updates, sameInstance(AvailableUpdates.NONE));
+        assertThat(updates.getLastChecked(), is(0L));
+        assertThat(updates.getUpdates(), is(empty()));
+    }
+
+    @Test
+    void testAvailableUpdatesCachedAndUnmodifiable() {
+        AtomicInteger queries = new AtomicInteger();
+        AbstractOperatingSystem os = createOS(Collections.emptyList(), null, () -> {
+            queries.incrementAndGet();
+            return new AvailableUpdates(1_700_000_000_000L, new ArrayList<>(
+                    List.of(new SoftwareUpdate("pkg", "1.0", "1.1", SoftwareUpdate.Classification.SECURITY, null))));
+        }, new AtomicInteger(), false);
+        AvailableUpdates updates = os.getAvailableUpdates();
+        assertThat(updates.getLastChecked(), is(1_700_000_000_000L));
+        assertThat(updates.getUpdates(), hasSize(1));
+        assertThrows(UnsupportedOperationException.class, updates.getUpdates()::clear);
+        assertThrows(UnsupportedOperationException.class,
+                () -> updates.getUpdates().get(0).getAdditionalInfo().put("k", "v"));
+        assertThat(os.getAvailableUpdates(), sameInstance(updates));
         assertThat(queries.get(), is(1));
     }
 }

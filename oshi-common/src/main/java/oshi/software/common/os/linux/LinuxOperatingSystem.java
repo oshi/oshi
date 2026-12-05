@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.common.AbstractOperatingSystem;
 import oshi.software.os.ApplicationInfo;
+import oshi.software.os.AvailableUpdates;
 import oshi.software.os.CgroupInfo;
 import oshi.software.os.InternetProtocolStats;
 import oshi.software.os.OSProcess;
@@ -232,6 +233,11 @@ public abstract class LinuxOperatingSystem extends AbstractOperatingSystem {
     @Override
     protected List<ApplicationInfo> queryInstalledApps() {
         return LinuxInstalledApps.queryInstalledApps();
+    }
+
+    @Override
+    protected AvailableUpdates queryAvailableUpdates() {
+        return LinuxAvailableUpdates.queryAvailableUpdates(this::getInstalledApplications);
     }
 
     @Override

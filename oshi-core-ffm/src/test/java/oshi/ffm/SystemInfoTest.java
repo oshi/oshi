@@ -8,6 +8,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static oshi.util.SystemInfoHelper.printAvailableUpdates;
 import static oshi.util.SystemInfoHelper.printBluetoothDevices;
 import static oshi.util.SystemInfoHelper.printComputerSystem;
 import static oshi.util.SystemInfoHelper.printCpu;
@@ -130,6 +131,9 @@ public class SystemInfoTest {
 
         logger.info("Checking Installed Apps...");
         printInstalledApps(lines, os.getInstalledApplications());
+
+        logger.info("Checking Available Updates...");
+        printAvailableUpdates(lines, os.getAvailableUpdates());
 
         logger.info("Checking computer system...");
         printComputerSystem(lines, hal.getComputerSystem());

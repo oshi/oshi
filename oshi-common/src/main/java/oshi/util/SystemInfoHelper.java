@@ -34,6 +34,7 @@ import oshi.hardware.SoundCard;
 import oshi.hardware.UsbDevice;
 import oshi.hardware.VirtualMemory;
 import oshi.software.os.ApplicationInfo;
+import oshi.software.os.AvailableUpdates;
 import oshi.software.os.CgroupInfo;
 import oshi.software.os.FileSystem;
 import oshi.software.os.InternetProtocolStats;
@@ -95,6 +96,22 @@ public final class SystemInfoHelper {
         lines.add("Apps: ");
         for (int i = 0; i < 5 && i < installedApplications.size(); i++) {
             lines.add(" " + installedApplications.get(i).toString());
+        }
+    }
+
+    /**
+     * Prints the available updates to the output lines: when the system last checked, how many updates there are, and
+     * the first few.
+     *
+     * @param lines            the output list
+     * @param availableUpdates the available updates
+     */
+    public static void printAvailableUpdates(List<String> lines, AvailableUpdates availableUpdates) {
+        long lastChecked = availableUpdates.getLastChecked();
+        lines.add("Available updates: " + availableUpdates.getUpdates().size() + " (last checked: "
+                + (lastChecked > 0 ? Instant.ofEpochMilli(lastChecked) : "unknown") + ")");
+        for (int i = 0; i < 5 && i < availableUpdates.getUpdates().size(); i++) {
+            lines.add(" " + availableUpdates.getUpdates().get(i).toString());
         }
     }
 

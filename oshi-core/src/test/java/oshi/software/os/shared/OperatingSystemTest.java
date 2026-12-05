@@ -43,6 +43,8 @@ import org.junit.jupiter.api.condition.JRE;
 import com.sun.jna.Platform;
 
 import oshi.SystemInfo;
+import oshi.software.os.ApplicationInfo;
+import oshi.software.os.AvailableUpdates;
 import oshi.software.os.OSDesktopWindow;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OSProcess.State;
@@ -53,6 +55,7 @@ import oshi.software.os.OperatingSystem;
 import oshi.software.os.OperatingSystem.OSVersionInfo;
 import oshi.software.os.OperatingSystem.ProcessFiltering;
 import oshi.software.os.OperatingSystem.ProcessSorting;
+import oshi.software.os.SoftwareUpdate;
 import oshi.util.ParseUtil;
 import oshi.util.Util;
 
@@ -112,6 +115,29 @@ class OperatingSystemTest {
 
         assertThat("OS should have at least 1 currently running process", os.getProcesses(null, null, 0),
                 is(not(empty())));
+    }
+
+    @Test
+    void testAvailableUpdates() {
+        AvailableUpdates available = os.getAvailableUpdates();
+        // A day of slack for a clock set back since the last check
+        assertThat("Last check should not be in the future", available.getLastChecked(),
+                is(lessThan(System.currentTimeMillis() + 86_400_000L)));
+        assertThat("Last check should not be negative", available.getLastChecked(), is(greaterThanOrEqualTo(0L)));
+        if (available.getUpdates().isEmpty()) {
+            return;
+        }
+        Set<String> installed = new HashSet<>();
+        for (ApplicationInfo app : os.getInstalledApplications()) {
+            installed.add(app.getName() + '/' + app.getAdditionalInfo().get("architecture"));
+        }
+        for (SoftwareUpdate update : available.getUpdates()) {
+            assertThat("Update should have a name", update.getName(), is(not(emptyString())));
+            assertThat("Update should have an available version", update.getAvailableVersion(), is(not(emptyString())));
+            assertThat("Update should match an installed application by name and architecture",
+                    installed.contains(update.getName() + '/' + update.getAdditionalInfo().get("architecture")),
+                    is(true));
+        }
     }
 
     /**

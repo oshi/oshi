@@ -410,6 +410,32 @@ public interface OperatingSystem {
     }
 
     /**
+     * Retrieves the updates to installed applications that the operating system's package manager knows are available.
+     * This is a companion to {@link #getInstalledApplications()}: each update comes from the same package manager, and
+     * its {@link SoftwareUpdate#getName()} matches {@link ApplicationInfo#getName()}.
+     * <p>
+     * OSHI never contacts a repository or refreshes a package index. It reports what the system learned the last time
+     * its package index was refreshed, as {@link AvailableUpdates#getLastChecked()} reports. Keeping the index current
+     * is left to the system, through its own scheduled refresh or a command such as {@code apt-get update} or
+     * {@code dnf makecache}.
+     * <p>
+     * Supported on Linux with apt (Debian, Ubuntu), dnf (Fedora, RHEL and derivatives), zypper (openSUSE, SLES), apk
+     * (Alpine) and pacman (Arch). Security updates are identified on Linux with apt, from the {@code -security} suite
+     * of the update, and with dnf, from the repository's advisories; elsewhere the classification is
+     * {@link SoftwareUpdate.Classification#UNKNOWN}. As a non-root user, dnf keeps a small cache of its own under
+     * {@code /var/tmp} or the user's home directory.
+     * <p>
+     * On Windows, the installed applications come from the registry, which no package manager covers, and the closest,
+     * {@code winget}, cannot be queried without the network, so no updates are reported. Run
+     * {@code winget upgrade --source winget} to list them.
+     *
+     * @return the available updates, with no updates and a last-checked time of {@code 0} if unsupported
+     */
+    default AvailableUpdates getAvailableUpdates() {
+        return AvailableUpdates.NONE;
+    }
+
+    /**
      * Retrieves cgroup information for the current process.
      * <p>
      * On Linux, this returns detailed cgroup resource limits and usage metrics. On non-Linux platforms, this returns a
