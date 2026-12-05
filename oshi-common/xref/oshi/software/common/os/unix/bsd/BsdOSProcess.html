@@ -204,8 +204,8 @@
 <a class="jxr_linenumber" name="L196" href="#L196">196</a>         <em class="jxr_comment">// These are in KB, multiply</em>
 <a class="jxr_linenumber" name="L197" href="#L197">197</a>         <strong class="jxr_keyword">this</strong>.virtualSize = ParseUtil.parseLongOrDefault(psMap.get(BsdPsKeyword.VSZ), 0) * 1024;
 <a class="jxr_linenumber" name="L198" href="#L198">198</a>         <strong class="jxr_keyword">this</strong>.residentSetSize = ParseUtil.parseLongOrDefault(psMap.get(BsdPsKeyword.RSS), 0) * 1024;
-<a class="jxr_linenumber" name="L199" href="#L199">199</a>         <em class="jxr_comment">// Thread count comes from the nlwp column where present; platforms that omit it (OpenBSD,</em>
-<a class="jxr_linenumber" name="L200" href="#L200">200</a>         <em class="jxr_comment">// NetBSD) populate it via a separate ps query.</em>
+<a class="jxr_linenumber" name="L199" href="#L199">199</a>         <em class="jxr_comment">// Thread count comes from the nlwp column where present. OpenBSD's ps has none; its process list supplies</em>
+<a class="jxr_linenumber" name="L200" href="#L200">200</a>         <em class="jxr_comment">// the column from one thread listing, and a single process falls back to a separate ps query.</em>
 <a class="jxr_linenumber" name="L201" href="#L201">201</a>         <strong class="jxr_keyword">if</strong> (psMap.containsKey(BsdPsKeyword.NLWP)) {
 <a class="jxr_linenumber" name="L202" href="#L202">202</a>             <strong class="jxr_keyword">this</strong>.threadCount = ParseUtil.parseIntOrDefault(psMap.get(BsdPsKeyword.NLWP), 0);
 <a class="jxr_linenumber" name="L203" href="#L203">203</a>         } <strong class="jxr_keyword">else</strong> {
@@ -491,8 +491,8 @@
 <a class="jxr_linenumber" name="L483" href="#L483">483</a> 
 <a class="jxr_linenumber" name="L484" href="#L484">484</a>     <em class="jxr_javadoccomment">/**</em>
 <a class="jxr_linenumber" name="L485" href="#L485">485</a> <em class="jxr_javadoccomment">     * Populates {@link #threadCount} for platforms whose {@code ps} output lacks an {@code nlwp} column. The default is</em>
-<a class="jxr_linenumber" name="L486" href="#L486">486</a> <em class="jxr_javadoccomment">     * a no-op (the count is taken from the {@code nlwp} column); OpenBSD and NetBSD override this with a separate</em>
-<a class="jxr_linenumber" name="L487" href="#L487">487</a> <em class="jxr_javadoccomment">     * {@code ps} query.</em>
+<a class="jxr_linenumber" name="L486" href="#L486">486</a> <em class="jxr_javadoccomment">     * a no-op (the count is taken from the {@code nlwp} column); OpenBSD, whose {@code ps} has none, overrides this</em>
+<a class="jxr_linenumber" name="L487" href="#L487">487</a> <em class="jxr_javadoccomment">     * with a separate {@code ps} query.</em>
 <a class="jxr_linenumber" name="L488" href="#L488">488</a> <em class="jxr_javadoccomment">     */</em>
 <a class="jxr_linenumber" name="L489" href="#L489">489</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">void</strong> updateThreadCount() {
 <a class="jxr_linenumber" name="L490" href="#L490">490</a>         <em class="jxr_comment">// Default no-op; overridden where ps lacks an nlwp column</em>

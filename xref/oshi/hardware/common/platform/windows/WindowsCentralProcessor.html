@@ -316,332 +316,351 @@
 <a class="jxr_linenumber" name="L308" href="#L308">308</a> 
 <a class="jxr_linenumber" name="L309" href="#L309">309</a>     <em class="jxr_javadoccomment">/**</em>
 <a class="jxr_linenumber" name="L310" href="#L310">310</a> <em class="jxr_javadoccomment">     * Subclasses call {@code CallNtPowerInformation} for Processor information, returning the requested field for each</em>
-<a class="jxr_linenumber" name="L311" href="#L311">311</a> <em class="jxr_javadoccomment">     * logical processor.</em>
+<a class="jxr_linenumber" name="L311" href="#L311">311</a> <em class="jxr_javadoccomment">     * logical processor as the system reports it.</em>
 <a class="jxr_linenumber" name="L312" href="#L312">312</a> <em class="jxr_javadoccomment">     *</em>
 <a class="jxr_linenumber" name="L313" href="#L313">313</a> <em class="jxr_javadoccomment">     * @param fieldIndex the field index (1 = max MHz, 2 = current MHz)</em>
-<a class="jxr_linenumber" name="L314" href="#L314">314</a> <em class="jxr_javadoccomment">     * @return the array of frequency values, in Hz</em>
-<a class="jxr_linenumber" name="L315" href="#L315">315</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L316" href="#L316">316</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> <strong class="jxr_keyword">long</strong>[] queryNTPower(<strong class="jxr_keyword">int</strong> fieldIndex);
-<a class="jxr_linenumber" name="L317" href="#L317">317</a> 
-<a class="jxr_linenumber" name="L318" href="#L318">318</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L319" href="#L319">319</a> <em class="jxr_javadoccomment">     * Checks whether the OS version is Windows 7 or greater.</em>
-<a class="jxr_linenumber" name="L320" href="#L320">320</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L321" href="#L321">321</a> <em class="jxr_javadoccomment">     * @return true if Windows 7 or greater</em>
-<a class="jxr_linenumber" name="L322" href="#L322">322</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L323" href="#L323">323</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isWindows7OrGreater() {
-<a class="jxr_linenumber" name="L324" href="#L324">324</a>         <strong class="jxr_keyword">return</strong> isWindowsVersionOrGreater(6, 1);
-<a class="jxr_linenumber" name="L325" href="#L325">325</a>     }
-<a class="jxr_linenumber" name="L326" href="#L326">326</a> 
-<a class="jxr_linenumber" name="L327" href="#L327">327</a>     @Override
-<a class="jxr_linenumber" name="L328" href="#L328">328</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong>[] queryCurrentFreq() {
-<a class="jxr_linenumber" name="L329" href="#L329">329</a>         <strong class="jxr_keyword">if</strong> (isWindows7OrGreater()) {
-<a class="jxr_linenumber" name="L330" href="#L330">330</a>             <strong class="jxr_keyword">long</strong> maxFreq = <strong class="jxr_keyword">this</strong>.getMaxFreq();
-<a class="jxr_linenumber" name="L331" href="#L331">331</a>             <strong class="jxr_keyword">if</strong> (maxFreq &gt; 0) {
-<a class="jxr_linenumber" name="L332" href="#L332">332</a>                 <em class="jxr_comment">// Prefer % Processor Performance from WMI formatted table (Win8+, reports &gt;100% with turbo)</em>
-<a class="jxr_linenumber" name="L333" href="#L333">333</a>                 Pair&lt;List&lt;String&gt;, Map&lt;ProcessorPerformanceProperty, List&lt;Long&gt;&gt;&gt; perfPair = queryProcessorPerformanceCounters();
-<a class="jxr_linenumber" name="L334" href="#L334">334</a>                 List&lt;Long&gt; perfList = perfPair.getB().get(ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE);
-<a class="jxr_linenumber" name="L335" href="#L335">335</a>                 <strong class="jxr_keyword">long</strong>[] freqs = mapPercentToFreqs(perfPair.getA(), perfList, maxFreq);
-<a class="jxr_linenumber" name="L336" href="#L336">336</a>                 <strong class="jxr_keyword">if</strong> (freqs != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L337" href="#L337">337</a>                     <strong class="jxr_keyword">return</strong> freqs;
-<a class="jxr_linenumber" name="L338" href="#L338">338</a>                 }
-<a class="jxr_linenumber" name="L339" href="#L339">339</a>                 <em class="jxr_comment">// Fall back to % of Maximum Frequency (Win7, caps at 100%)</em>
-<a class="jxr_linenumber" name="L340" href="#L340">340</a>                 Pair&lt;List&lt;String&gt;, Map&lt;ProcessorFrequencyProperty, List&lt;Long&gt;&gt;&gt; freqPair = queryFrequencyCounters();
-<a class="jxr_linenumber" name="L341" href="#L341">341</a>                 List&lt;Long&gt; percentMaxList = freqPair.getB().get(ProcessorFrequencyProperty.PERCENTOFMAXIMUMFREQUENCY);
-<a class="jxr_linenumber" name="L342" href="#L342">342</a>                 freqs = mapPercentToFreqs(freqPair.getA(), percentMaxList, maxFreq);
-<a class="jxr_linenumber" name="L343" href="#L343">343</a>                 <strong class="jxr_keyword">if</strong> (freqs != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L344" href="#L344">344</a>                     <strong class="jxr_keyword">return</strong> freqs;
-<a class="jxr_linenumber" name="L345" href="#L345">345</a>                 }
-<a class="jxr_linenumber" name="L346" href="#L346">346</a>             }
-<a class="jxr_linenumber" name="L347" href="#L347">347</a>         }
-<a class="jxr_linenumber" name="L348" href="#L348">348</a>         <em class="jxr_comment">// If &lt;Win7 or anything failed in PDH/WMI, use the native call</em>
-<a class="jxr_linenumber" name="L349" href="#L349">349</a>         <strong class="jxr_keyword">return</strong> queryNTPower(2); <em class="jxr_comment">// Current is field index 2</em>
-<a class="jxr_linenumber" name="L350" href="#L350">350</a>     }
-<a class="jxr_linenumber" name="L351" href="#L351">351</a> 
-<a class="jxr_linenumber" name="L352" href="#L352">352</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">long</strong> @Nullable [] mapPercentToFreqs(List&lt;String&gt; instances, @Nullable List&lt;Long&gt; percentList,
-<a class="jxr_linenumber" name="L353" href="#L353">353</a>             <strong class="jxr_keyword">long</strong> maxFreq) {
-<a class="jxr_linenumber" name="L354" href="#L354">354</a>         <strong class="jxr_keyword">if</strong> (instances.isEmpty() || percentList == <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L355" href="#L355">355</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L356" href="#L356">356</a>         }
-<a class="jxr_linenumber" name="L357" href="#L357">357</a>         <strong class="jxr_keyword">long</strong>[] freqs = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[getLogicalProcessorCount()];
-<a class="jxr_linenumber" name="L358" href="#L358">358</a>         <strong class="jxr_keyword">boolean</strong> populated = false;
-<a class="jxr_linenumber" name="L359" href="#L359">359</a>         <em class="jxr_comment">// instances and percentList are parallel lists; read by position i and map the instance name to the logical</em>
-<a class="jxr_linenumber" name="L360" href="#L360">360</a>         <em class="jxr_comment">// processor index the same way processTickData does (numa "group,proc" via the map, else the plain number).</em>
-<a class="jxr_linenumber" name="L361" href="#L361">361</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; instances.size(); i++) {
-<a class="jxr_linenumber" name="L362" href="#L362">362</a>             String instance = instances.get(i);
-<a class="jxr_linenumber" name="L363" href="#L363">363</a>             <strong class="jxr_keyword">int</strong> cpu;
-<a class="jxr_linenumber" name="L364" href="#L364">364</a>             <strong class="jxr_keyword">if</strong> (instance.contains(<span class="jxr_string">","</span>)) {
-<a class="jxr_linenumber" name="L365" href="#L365">365</a>                 <strong class="jxr_keyword">if</strong> (!getNumaNodeProcToLogicalProcMap().containsKey(instance)) {
-<a class="jxr_linenumber" name="L366" href="#L366">366</a>                     <strong class="jxr_keyword">continue</strong>;
-<a class="jxr_linenumber" name="L367" href="#L367">367</a>                 }
-<a class="jxr_linenumber" name="L368" href="#L368">368</a>                 cpu = getNumaNodeProcToLogicalProcMap().get(instance);
-<a class="jxr_linenumber" name="L369" href="#L369">369</a>             } <strong class="jxr_keyword">else</strong> {
-<a class="jxr_linenumber" name="L370" href="#L370">370</a>                 cpu = ParseUtil.parseIntOrDefault(instance, -1);
-<a class="jxr_linenumber" name="L371" href="#L371">371</a>             }
-<a class="jxr_linenumber" name="L372" href="#L372">372</a>             <strong class="jxr_keyword">if</strong> (cpu &lt; 0 || cpu &gt;= getLogicalProcessorCount() || i &gt;= percentList.size()) {
-<a class="jxr_linenumber" name="L373" href="#L373">373</a>                 <strong class="jxr_keyword">continue</strong>;
-<a class="jxr_linenumber" name="L374" href="#L374">374</a>             }
-<a class="jxr_linenumber" name="L375" href="#L375">375</a>             freqs[cpu] = percentList.get(i) * maxFreq / 100L;
-<a class="jxr_linenumber" name="L376" href="#L376">376</a>             <strong class="jxr_keyword">if</strong> (freqs[cpu] &gt; 0) {
-<a class="jxr_linenumber" name="L377" href="#L377">377</a>                 populated = <strong class="jxr_keyword">true</strong>;
-<a class="jxr_linenumber" name="L378" href="#L378">378</a>             }
-<a class="jxr_linenumber" name="L379" href="#L379">379</a>         }
-<a class="jxr_linenumber" name="L380" href="#L380">380</a>         <strong class="jxr_keyword">return</strong> populated ? freqs : <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L381" href="#L381">381</a>     }
-<a class="jxr_linenumber" name="L382" href="#L382">382</a> 
-<a class="jxr_linenumber" name="L383" href="#L383">383</a>     @Override
-<a class="jxr_linenumber" name="L384" href="#L384">384</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong> queryMaxFreq() {
-<a class="jxr_linenumber" name="L385" href="#L385">385</a>         <strong class="jxr_keyword">long</strong>[] freqs = queryNTPower(1); <em class="jxr_comment">// Max is field index 1</em>
-<a class="jxr_linenumber" name="L386" href="#L386">386</a>         <strong class="jxr_keyword">return</strong> Arrays.stream(freqs).max().orElse(-1L);
-<a class="jxr_linenumber" name="L387" href="#L387">387</a>     }
-<a class="jxr_linenumber" name="L388" href="#L388">388</a> 
-<a class="jxr_linenumber" name="L389" href="#L389">389</a>     @Override
-<a class="jxr_linenumber" name="L390" href="#L390">390</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong>[][] queryProcessorCpuLoadTicks() {
-<a class="jxr_linenumber" name="L391" href="#L391">391</a>         <em class="jxr_comment">// These are used in all cases</em>
-<a class="jxr_linenumber" name="L392" href="#L392">392</a>         List&lt;String&gt; instances;
-<a class="jxr_linenumber" name="L393" href="#L393">393</a>         List&lt;Long&gt; systemList;
-<a class="jxr_linenumber" name="L394" href="#L394">394</a>         List&lt;Long&gt; userList;
-<a class="jxr_linenumber" name="L395" href="#L395">395</a>         List&lt;Long&gt; irqList;
-<a class="jxr_linenumber" name="L396" href="#L396">396</a>         List&lt;Long&gt; softIrqList;
-<a class="jxr_linenumber" name="L397" href="#L397">397</a>         List&lt;Long&gt; idleList;
-<a class="jxr_linenumber" name="L398" href="#L398">398</a>         <em class="jxr_comment">// These are only used with USE_CPU_UTILITY</em>
-<a class="jxr_linenumber" name="L399" href="#L399">399</a>         List&lt;Long&gt; baseList = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L400" href="#L400">400</a>         List&lt;Long&gt; systemUtility = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L401" href="#L401">401</a>         List&lt;Long&gt; processorUtility = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L402" href="#L402">402</a>         List&lt;Long&gt; processorUtilityBase = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L403" href="#L403">403</a>         List&lt;Long&gt; initSystemList = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L404" href="#L404">404</a>         List&lt;Long&gt; initUserList = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L405" href="#L405">405</a>         List&lt;Long&gt; initBase = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L406" href="#L406">406</a>         List&lt;Long&gt; initSystemUtility = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L407" href="#L407">407</a>         List&lt;Long&gt; initProcessorUtility = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L408" href="#L408">408</a>         List&lt;Long&gt; initProcessorUtilityBase = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L409" href="#L409">409</a>         <strong class="jxr_keyword">if</strong> (USE_CPU_UTILITY &amp;&amp; processorUtilityCounters != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L410" href="#L410">410</a>             Pair&lt;List&lt;String&gt;, Map&lt;ProcessorUtilityTickCountProperty, List&lt;Long&gt;&gt;&gt; instanceValuePair = processorUtilityCounters
-<a class="jxr_linenumber" name="L411" href="#L411">411</a>                     .get();
-<a class="jxr_linenumber" name="L412" href="#L412">412</a>             instances = instanceValuePair.getA();
-<a class="jxr_linenumber" name="L413" href="#L413">413</a>             Map&lt;ProcessorUtilityTickCountProperty, List&lt;Long&gt;&gt; valueMap = instanceValuePair.getB();
-<a class="jxr_linenumber" name="L414" href="#L414">414</a>             systemList = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTPRIVILEGEDTIME);
-<a class="jxr_linenumber" name="L415" href="#L415">415</a>             userList = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTUSERTIME);
-<a class="jxr_linenumber" name="L416" href="#L416">416</a>             irqList = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTINTERRUPTTIME);
-<a class="jxr_linenumber" name="L417" href="#L417">417</a>             softIrqList = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTDPCTIME);
-<a class="jxr_linenumber" name="L418" href="#L418">418</a>             <em class="jxr_comment">// % Processor Time is actually Idle time</em>
-<a class="jxr_linenumber" name="L419" href="#L419">419</a>             idleList = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTPROCESSORTIME);
-<a class="jxr_linenumber" name="L420" href="#L420">420</a>             baseList = valueMap.get(ProcessorUtilityTickCountProperty.TIMESTAMP_SYS100NS);
-<a class="jxr_linenumber" name="L421" href="#L421">421</a>             <em class="jxr_comment">// Utility ticks, if configured</em>
-<a class="jxr_linenumber" name="L422" href="#L422">422</a>             systemUtility = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTPRIVILEGEDUTILITY);
-<a class="jxr_linenumber" name="L423" href="#L423">423</a>             processorUtility = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTPROCESSORUTILITY);
-<a class="jxr_linenumber" name="L424" href="#L424">424</a>             processorUtilityBase = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTPROCESSORUTILITY_BASE);
-<a class="jxr_linenumber" name="L425" href="#L425">425</a> 
-<a class="jxr_linenumber" name="L426" href="#L426">426</a>             initSystemList = getInitialUtilityCounters().get(ProcessorUtilityTickCountProperty.PERCENTPRIVILEGEDTIME);
-<a class="jxr_linenumber" name="L427" href="#L427">427</a>             initUserList = getInitialUtilityCounters().get(ProcessorUtilityTickCountProperty.PERCENTUSERTIME);
-<a class="jxr_linenumber" name="L428" href="#L428">428</a>             initBase = getInitialUtilityCounters().get(ProcessorUtilityTickCountProperty.TIMESTAMP_SYS100NS);
-<a class="jxr_linenumber" name="L429" href="#L429">429</a>             initSystemUtility = getInitialUtilityCounters()
-<a class="jxr_linenumber" name="L430" href="#L430">430</a>                     .get(ProcessorUtilityTickCountProperty.PERCENTPRIVILEGEDUTILITY);
-<a class="jxr_linenumber" name="L431" href="#L431">431</a>             initProcessorUtility = getInitialUtilityCounters()
-<a class="jxr_linenumber" name="L432" href="#L432">432</a>                     .get(ProcessorUtilityTickCountProperty.PERCENTPROCESSORUTILITY);
-<a class="jxr_linenumber" name="L433" href="#L433">433</a>             initProcessorUtilityBase = getInitialUtilityCounters()
-<a class="jxr_linenumber" name="L434" href="#L434">434</a>                     .get(ProcessorUtilityTickCountProperty.PERCENTPROCESSORUTILITY_BASE);
-<a class="jxr_linenumber" name="L435" href="#L435">435</a>         } <strong class="jxr_keyword">else</strong> {
-<a class="jxr_linenumber" name="L436" href="#L436">436</a>             Pair&lt;List&lt;String&gt;, Map&lt;ProcessorTickCountProperty, List&lt;Long&gt;&gt;&gt; instanceValuePair = queryProcessorCounters();
-<a class="jxr_linenumber" name="L437" href="#L437">437</a>             instances = instanceValuePair.getA();
-<a class="jxr_linenumber" name="L438" href="#L438">438</a>             Map&lt;ProcessorTickCountProperty, List&lt;Long&gt;&gt; valueMap = instanceValuePair.getB();
-<a class="jxr_linenumber" name="L439" href="#L439">439</a>             systemList = valueMap.get(ProcessorTickCountProperty.PERCENTPRIVILEGEDTIME);
-<a class="jxr_linenumber" name="L440" href="#L440">440</a>             userList = valueMap.get(ProcessorTickCountProperty.PERCENTUSERTIME);
-<a class="jxr_linenumber" name="L441" href="#L441">441</a>             irqList = valueMap.get(ProcessorTickCountProperty.PERCENTINTERRUPTTIME);
-<a class="jxr_linenumber" name="L442" href="#L442">442</a>             softIrqList = valueMap.get(ProcessorTickCountProperty.PERCENTDPCTIME);
-<a class="jxr_linenumber" name="L443" href="#L443">443</a>             <em class="jxr_comment">// % Processor Time is actually Idle time</em>
-<a class="jxr_linenumber" name="L444" href="#L444">444</a>             idleList = valueMap.get(ProcessorTickCountProperty.PERCENTPROCESSORTIME);
-<a class="jxr_linenumber" name="L445" href="#L445">445</a>         }
-<a class="jxr_linenumber" name="L446" href="#L446">446</a> 
-<a class="jxr_linenumber" name="L447" href="#L447">447</a>         <strong class="jxr_keyword">return</strong> processTickData(instances, systemList, userList, irqList, softIrqList, idleList, baseList, systemUtility,
-<a class="jxr_linenumber" name="L448" href="#L448">448</a>                 processorUtility, processorUtilityBase, initSystemList, initUserList, initBase, initSystemUtility,
-<a class="jxr_linenumber" name="L449" href="#L449">449</a>                 initProcessorUtility, initProcessorUtilityBase);
-<a class="jxr_linenumber" name="L450" href="#L450">450</a>     }
-<a class="jxr_linenumber" name="L451" href="#L451">451</a> 
-<a class="jxr_linenumber" name="L452" href="#L452">452</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L453" href="#L453">453</a> <em class="jxr_javadoccomment">     * Processes raw perfmon tick data into the standard tick array format. Handles both legacy and utility-based</em>
-<a class="jxr_linenumber" name="L454" href="#L454">454</a> <em class="jxr_javadoccomment">     * approaches.</em>
-<a class="jxr_linenumber" name="L455" href="#L455">455</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L456" href="#L456">456</a> <em class="jxr_javadoccomment">     * @param instances                the perfmon instance names</em>
-<a class="jxr_linenumber" name="L457" href="#L457">457</a> <em class="jxr_javadoccomment">     * @param systemList               system (privileged) time ticks</em>
-<a class="jxr_linenumber" name="L458" href="#L458">458</a> <em class="jxr_javadoccomment">     * @param userList                 user time ticks</em>
-<a class="jxr_linenumber" name="L459" href="#L459">459</a> <em class="jxr_javadoccomment">     * @param irqList                  IRQ time ticks</em>
-<a class="jxr_linenumber" name="L460" href="#L460">460</a> <em class="jxr_javadoccomment">     * @param softIrqList              soft IRQ (DPC) time ticks</em>
-<a class="jxr_linenumber" name="L461" href="#L461">461</a> <em class="jxr_javadoccomment">     * @param idleList                 idle time ticks</em>
-<a class="jxr_linenumber" name="L462" href="#L462">462</a> <em class="jxr_javadoccomment">     * @param baseList                 timestamp base (for utility mode), may be null</em>
-<a class="jxr_linenumber" name="L463" href="#L463">463</a> <em class="jxr_javadoccomment">     * @param systemUtility            system utility ticks, may be null</em>
-<a class="jxr_linenumber" name="L464" href="#L464">464</a> <em class="jxr_javadoccomment">     * @param processorUtility         processor utility ticks, may be null</em>
-<a class="jxr_linenumber" name="L465" href="#L465">465</a> <em class="jxr_javadoccomment">     * @param processorUtilityBase     processor utility base, may be null</em>
-<a class="jxr_linenumber" name="L466" href="#L466">466</a> <em class="jxr_javadoccomment">     * @param initSystemList           initial system ticks (for utility mode), may be null</em>
-<a class="jxr_linenumber" name="L467" href="#L467">467</a> <em class="jxr_javadoccomment">     * @param initUserList             initial user ticks (for utility mode), may be null</em>
-<a class="jxr_linenumber" name="L468" href="#L468">468</a> <em class="jxr_javadoccomment">     * @param initBase                 initial base (for utility mode), may be null</em>
-<a class="jxr_linenumber" name="L469" href="#L469">469</a> <em class="jxr_javadoccomment">     * @param initSystemUtility        initial system utility, may be null</em>
-<a class="jxr_linenumber" name="L470" href="#L470">470</a> <em class="jxr_javadoccomment">     * @param initProcessorUtility     initial processor utility, may be null</em>
-<a class="jxr_linenumber" name="L471" href="#L471">471</a> <em class="jxr_javadoccomment">     * @param initProcessorUtilityBase initial processor utility base, may be null</em>
-<a class="jxr_linenumber" name="L472" href="#L472">472</a> <em class="jxr_javadoccomment">     * @return the processed tick array</em>
-<a class="jxr_linenumber" name="L473" href="#L473">473</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L474" href="#L474">474</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">long</strong>[][] processTickData(List&lt;String&gt; instances, @Nullable List&lt;Long&gt; systemList,
-<a class="jxr_linenumber" name="L475" href="#L475">475</a>             @Nullable List&lt;Long&gt; userList, @Nullable List&lt;Long&gt; irqList, @Nullable List&lt;Long&gt; softIrqList,
-<a class="jxr_linenumber" name="L476" href="#L476">476</a>             @Nullable List&lt;Long&gt; idleList, @Nullable List&lt;Long&gt; baseList, @Nullable List&lt;Long&gt; systemUtility,
-<a class="jxr_linenumber" name="L477" href="#L477">477</a>             @Nullable List&lt;Long&gt; processorUtility, @Nullable List&lt;Long&gt; processorUtilityBase,
-<a class="jxr_linenumber" name="L478" href="#L478">478</a>             @Nullable List&lt;Long&gt; initSystemList, @Nullable List&lt;Long&gt; initUserList, @Nullable List&lt;Long&gt; initBase,
-<a class="jxr_linenumber" name="L479" href="#L479">479</a>             @Nullable List&lt;Long&gt; initSystemUtility, @Nullable List&lt;Long&gt; initProcessorUtility,
-<a class="jxr_linenumber" name="L480" href="#L480">480</a>             @Nullable List&lt;Long&gt; initProcessorUtilityBase) {
-<a class="jxr_linenumber" name="L481" href="#L481">481</a> 
-<a class="jxr_linenumber" name="L482" href="#L482">482</a>         <strong class="jxr_keyword">int</strong> ncpu = getLogicalProcessorCount();
-<a class="jxr_linenumber" name="L483" href="#L483">483</a>         <strong class="jxr_keyword">long</strong>[][] ticks = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[ncpu][TickType.values().length];
-<a class="jxr_linenumber" name="L484" href="#L484">484</a>         <strong class="jxr_keyword">if</strong> (instances.isEmpty() || systemList == <strong class="jxr_keyword">null</strong> || userList == <strong class="jxr_keyword">null</strong> || irqList == <strong class="jxr_keyword">null</strong> || softIrqList == <strong class="jxr_keyword">null</strong>
-<a class="jxr_linenumber" name="L485" href="#L485">485</a>                 || idleList == <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L486" href="#L486">486</a>             <strong class="jxr_keyword">return</strong> ticks;
-<a class="jxr_linenumber" name="L487" href="#L487">487</a>         }
-<a class="jxr_linenumber" name="L488" href="#L488">488</a>         <strong class="jxr_keyword">int</strong> size = instances.size();
-<a class="jxr_linenumber" name="L489" href="#L489">489</a>         <strong class="jxr_keyword">if</strong> (systemList.size() &lt; size || userList.size() &lt; size || irqList.size() &lt; size || softIrqList.size() &lt; size
-<a class="jxr_linenumber" name="L490" href="#L490">490</a>                 || idleList.size() &lt; size) {
-<a class="jxr_linenumber" name="L491" href="#L491">491</a>             <strong class="jxr_keyword">return</strong> ticks;
-<a class="jxr_linenumber" name="L492" href="#L492">492</a>         }
-<a class="jxr_linenumber" name="L493" href="#L493">493</a>         <em class="jxr_comment">// The utility counters only refine the ticks read above. If any of them is missing or short, report the</em>
-<a class="jxr_linenumber" name="L494" href="#L494">494</a>         <em class="jxr_comment">// raw ticks rather than nothing; previously an absent utility counter discarded the whole sample.</em>
-<a class="jxr_linenumber" name="L495" href="#L495">495</a>         <strong class="jxr_keyword">boolean</strong> utilityAvailable = USE_CPU_UTILITY
-<a class="jxr_linenumber" name="L496" href="#L496">496</a>                 &amp;&amp; hasAll(size, baseList, systemUtility, processorUtility, processorUtilityBase, initSystemList,
-<a class="jxr_linenumber" name="L497" href="#L497">497</a>                         initUserList, initBase, initSystemUtility, initProcessorUtility, initProcessorUtilityBase);
-<a class="jxr_linenumber" name="L498" href="#L498">498</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; instances.size(); i++) {
-<a class="jxr_linenumber" name="L499" href="#L499">499</a>             String instance = instances.get(i);
-<a class="jxr_linenumber" name="L500" href="#L500">500</a>             <strong class="jxr_keyword">int</strong> cpu;
-<a class="jxr_linenumber" name="L501" href="#L501">501</a>             <strong class="jxr_keyword">if</strong> (instance.contains(<span class="jxr_string">","</span>)) {
-<a class="jxr_linenumber" name="L502" href="#L502">502</a>                 <strong class="jxr_keyword">if</strong> (!getNumaNodeProcToLogicalProcMap().containsKey(instance)) {
-<a class="jxr_linenumber" name="L503" href="#L503">503</a>                     <strong class="jxr_keyword">continue</strong>;
-<a class="jxr_linenumber" name="L504" href="#L504">504</a>                 }
-<a class="jxr_linenumber" name="L505" href="#L505">505</a>                 cpu = getNumaNodeProcToLogicalProcMap().get(instance);
-<a class="jxr_linenumber" name="L506" href="#L506">506</a>             } <strong class="jxr_keyword">else</strong> {
-<a class="jxr_linenumber" name="L507" href="#L507">507</a>                 cpu = ParseUtil.parseIntOrDefault(instance, -1);
-<a class="jxr_linenumber" name="L508" href="#L508">508</a>             }
-<a class="jxr_linenumber" name="L509" href="#L509">509</a>             <strong class="jxr_keyword">if</strong> (cpu &lt; 0 || cpu &gt;= ncpu) {
-<a class="jxr_linenumber" name="L510" href="#L510">510</a>                 <strong class="jxr_keyword">continue</strong>;
-<a class="jxr_linenumber" name="L511" href="#L511">511</a>             }
-<a class="jxr_linenumber" name="L512" href="#L512">512</a>             ticks[cpu][TickType.SYSTEM.getIndex()] = systemList.get(i);
-<a class="jxr_linenumber" name="L513" href="#L513">513</a>             ticks[cpu][TickType.USER.getIndex()] = userList.get(i);
-<a class="jxr_linenumber" name="L514" href="#L514">514</a>             ticks[cpu][TickType.IRQ.getIndex()] = irqList.get(i);
-<a class="jxr_linenumber" name="L515" href="#L515">515</a>             ticks[cpu][TickType.SOFTIRQ.getIndex()] = softIrqList.get(i);
-<a class="jxr_linenumber" name="L516" href="#L516">516</a>             ticks[cpu][TickType.IDLE.getIndex()] = idleList.get(i);
-<a class="jxr_linenumber" name="L517" href="#L517">517</a> 
-<a class="jxr_linenumber" name="L518" href="#L518">518</a>             <strong class="jxr_keyword">if</strong> (utilityAvailable &amp;&amp; baseList != <strong class="jxr_keyword">null</strong> &amp;&amp; initBase != <strong class="jxr_keyword">null</strong> &amp;&amp; processorUtilityBase != <strong class="jxr_keyword">null</strong>
-<a class="jxr_linenumber" name="L519" href="#L519">519</a>                     &amp;&amp; initProcessorUtilityBase != <strong class="jxr_keyword">null</strong> &amp;&amp; processorUtility != <strong class="jxr_keyword">null</strong> &amp;&amp; initProcessorUtility != <strong class="jxr_keyword">null</strong>
-<a class="jxr_linenumber" name="L520" href="#L520">520</a>                     &amp;&amp; systemUtility != <strong class="jxr_keyword">null</strong> &amp;&amp; initSystemUtility != <strong class="jxr_keyword">null</strong> &amp;&amp; initUserList != <strong class="jxr_keyword">null</strong>
-<a class="jxr_linenumber" name="L521" href="#L521">521</a>                     &amp;&amp; initSystemList != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L522" href="#L522">522</a>                 <strong class="jxr_keyword">long</strong> deltaT = baseList.get(i) - initBase.get(i);
-<a class="jxr_linenumber" name="L523" href="#L523">523</a>                 <strong class="jxr_keyword">if</strong> (deltaT &gt; 0) {
-<a class="jxr_linenumber" name="L524" href="#L524">524</a>                     <strong class="jxr_keyword">long</strong> deltaBase = processorUtilityBase.get(i) - initProcessorUtilityBase.get(i);
-<a class="jxr_linenumber" name="L525" href="#L525">525</a>                     <strong class="jxr_keyword">long</strong> multiplier = lazilyCalculateMultiplier(deltaBase, deltaT);
-<a class="jxr_linenumber" name="L526" href="#L526">526</a>                     <strong class="jxr_keyword">if</strong> (multiplier &gt; 0) {
-<a class="jxr_linenumber" name="L527" href="#L527">527</a>                         <strong class="jxr_keyword">long</strong> deltaProc = processorUtility.get(i) - initProcessorUtility.get(i);
-<a class="jxr_linenumber" name="L528" href="#L528">528</a>                         <strong class="jxr_keyword">long</strong> deltaSys = systemUtility.get(i) - initSystemUtility.get(i);
-<a class="jxr_linenumber" name="L529" href="#L529">529</a>                         <strong class="jxr_keyword">long</strong> newUser = initUserList.get(i) + multiplier * (deltaProc - deltaSys) / 100;
-<a class="jxr_linenumber" name="L530" href="#L530">530</a>                         <strong class="jxr_keyword">long</strong> newSystem = initSystemList.get(i) + multiplier * deltaSys / 100;
-<a class="jxr_linenumber" name="L531" href="#L531">531</a>                         <strong class="jxr_keyword">long</strong> delta = newUser - ticks[cpu][TickType.USER.getIndex()];
-<a class="jxr_linenumber" name="L532" href="#L532">532</a>                         ticks[cpu][TickType.USER.getIndex()] = newUser;
-<a class="jxr_linenumber" name="L533" href="#L533">533</a>                         delta += newSystem - ticks[cpu][TickType.SYSTEM.getIndex()];
-<a class="jxr_linenumber" name="L534" href="#L534">534</a>                         ticks[cpu][TickType.SYSTEM.getIndex()] = newSystem;
-<a class="jxr_linenumber" name="L535" href="#L535">535</a>                         ticks[cpu][TickType.IDLE.getIndex()] -= delta;
-<a class="jxr_linenumber" name="L536" href="#L536">536</a>                     }
-<a class="jxr_linenumber" name="L537" href="#L537">537</a>                 }
-<a class="jxr_linenumber" name="L538" href="#L538">538</a>             }
-<a class="jxr_linenumber" name="L539" href="#L539">539</a> 
-<a class="jxr_linenumber" name="L540" href="#L540">540</a>             <em class="jxr_comment">// Decrement IRQ from system to avoid double counting in the total array</em>
-<a class="jxr_linenumber" name="L541" href="#L541">541</a>             ticks[cpu][TickType.SYSTEM.getIndex()] -= ticks[cpu][TickType.IRQ.getIndex()]
-<a class="jxr_linenumber" name="L542" href="#L542">542</a>                     + ticks[cpu][TickType.SOFTIRQ.getIndex()];
-<a class="jxr_linenumber" name="L543" href="#L543">543</a> 
-<a class="jxr_linenumber" name="L544" href="#L544">544</a>             <em class="jxr_comment">// Raw value is cumulative 100NS-ticks</em>
-<a class="jxr_linenumber" name="L545" href="#L545">545</a>             <em class="jxr_comment">// Divide by 10_000 to get milliseconds</em>
-<a class="jxr_linenumber" name="L546" href="#L546">546</a>             ticks[cpu][TickType.SYSTEM.getIndex()] /= 10_000L;
-<a class="jxr_linenumber" name="L547" href="#L547">547</a>             ticks[cpu][TickType.USER.getIndex()] /= 10_000L;
-<a class="jxr_linenumber" name="L548" href="#L548">548</a>             ticks[cpu][TickType.IRQ.getIndex()] /= 10_000L;
-<a class="jxr_linenumber" name="L549" href="#L549">549</a>             ticks[cpu][TickType.SOFTIRQ.getIndex()] /= 10_000L;
-<a class="jxr_linenumber" name="L550" href="#L550">550</a>             ticks[cpu][TickType.IDLE.getIndex()] /= 10_000L;
-<a class="jxr_linenumber" name="L551" href="#L551">551</a>         }
-<a class="jxr_linenumber" name="L552" href="#L552">552</a>         <strong class="jxr_keyword">return</strong> ticks;
-<a class="jxr_linenumber" name="L553" href="#L553">553</a>     }
-<a class="jxr_linenumber" name="L554" href="#L554">554</a> 
-<a class="jxr_linenumber" name="L555" href="#L555">555</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L556" href="#L556">556</a> <em class="jxr_javadoccomment">     * Reports whether every one of the given counter lists was read and holds at least {@code size} values.</em>
-<a class="jxr_linenumber" name="L557" href="#L557">557</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L558" href="#L558">558</a> <em class="jxr_javadoccomment">     * @param size  the number of processor instances to be indexed</em>
-<a class="jxr_linenumber" name="L559" href="#L559">559</a> <em class="jxr_javadoccomment">     * @param lists the counter lists to check</em>
-<a class="jxr_linenumber" name="L560" href="#L560">560</a> <em class="jxr_javadoccomment">     * @return true if all are present and long enough</em>
-<a class="jxr_linenumber" name="L561" href="#L561">561</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L562" href="#L562">562</a>     <em class="jxr_comment">// Only iterates the array and reads from it; nothing is stored into it and it does not escape, so the</em>
-<a class="jxr_linenumber" name="L563" href="#L563">563</a>     <em class="jxr_comment">// generic varargs array cannot be polluted.</em>
-<a class="jxr_linenumber" name="L564" href="#L564">564</a>     @SafeVarargs
-<a class="jxr_linenumber" name="L565" href="#L565">565</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> hasAll(<strong class="jxr_keyword">int</strong> size, @Nullable List&lt;Long&gt;... lists) {
-<a class="jxr_linenumber" name="L566" href="#L566">566</a>         <strong class="jxr_keyword">for</strong> (List&lt;Long&gt; list : lists) {
-<a class="jxr_linenumber" name="L567" href="#L567">567</a>             <strong class="jxr_keyword">if</strong> (list == <strong class="jxr_keyword">null</strong> || list.size() &lt; size) {
-<a class="jxr_linenumber" name="L568" href="#L568">568</a>                 <strong class="jxr_keyword">return</strong> false;
-<a class="jxr_linenumber" name="L569" href="#L569">569</a>             }
+<a class="jxr_linenumber" name="L314" href="#L314">314</a> <em class="jxr_javadoccomment">     * @return the array of frequency values, in Hz, zero where the system reports none; every value is -1 if the call</em>
+<a class="jxr_linenumber" name="L315" href="#L315">315</a> <em class="jxr_javadoccomment">     *         failed</em>
+<a class="jxr_linenumber" name="L316" href="#L316">316</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L317" href="#L317">317</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> <strong class="jxr_keyword">long</strong>[] queryProcessorPowerInformation(<strong class="jxr_keyword">int</strong> fieldIndex);
+<a class="jxr_linenumber" name="L318" href="#L318">318</a> 
+<a class="jxr_linenumber" name="L319" href="#L319">319</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L320" href="#L320">320</a> <em class="jxr_javadoccomment">     * Reads the requested field of {@code CallNtPowerInformation} for each logical processor, using the vendor</em>
+<a class="jxr_linenumber" name="L321" href="#L321">321</a> <em class="jxr_javadoccomment">     * frequency where the system reports none.</em>
+<a class="jxr_linenumber" name="L322" href="#L322">322</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L323" href="#L323">323</a> <em class="jxr_javadoccomment">     * @param fieldIndex the field index (1 = max MHz, 2 = current MHz)</em>
+<a class="jxr_linenumber" name="L324" href="#L324">324</a> <em class="jxr_javadoccomment">     * @return the array of frequency values, in Hz</em>
+<a class="jxr_linenumber" name="L325" href="#L325">325</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L326" href="#L326">326</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">long</strong>[] queryNTPower(<strong class="jxr_keyword">int</strong> fieldIndex) {
+<a class="jxr_linenumber" name="L327" href="#L327">327</a>         <strong class="jxr_keyword">long</strong>[] freqs = queryProcessorPowerInformation(fieldIndex);
+<a class="jxr_linenumber" name="L328" href="#L328">328</a>         <strong class="jxr_keyword">long</strong> vendorFreq = getProcessorIdentifier().getVendorFreq();
+<a class="jxr_linenumber" name="L329" href="#L329">329</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; freqs.length; i++) {
+<a class="jxr_linenumber" name="L330" href="#L330">330</a>             <strong class="jxr_keyword">if</strong> (freqs[i] == 0) {
+<a class="jxr_linenumber" name="L331" href="#L331">331</a>                 freqs[i] = vendorFreq;
+<a class="jxr_linenumber" name="L332" href="#L332">332</a>             }
+<a class="jxr_linenumber" name="L333" href="#L333">333</a>         }
+<a class="jxr_linenumber" name="L334" href="#L334">334</a>         <strong class="jxr_keyword">return</strong> freqs;
+<a class="jxr_linenumber" name="L335" href="#L335">335</a>     }
+<a class="jxr_linenumber" name="L336" href="#L336">336</a> 
+<a class="jxr_linenumber" name="L337" href="#L337">337</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L338" href="#L338">338</a> <em class="jxr_javadoccomment">     * Checks whether the OS version is Windows 7 or greater.</em>
+<a class="jxr_linenumber" name="L339" href="#L339">339</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L340" href="#L340">340</a> <em class="jxr_javadoccomment">     * @return true if Windows 7 or greater</em>
+<a class="jxr_linenumber" name="L341" href="#L341">341</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L342" href="#L342">342</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isWindows7OrGreater() {
+<a class="jxr_linenumber" name="L343" href="#L343">343</a>         <strong class="jxr_keyword">return</strong> isWindowsVersionOrGreater(6, 1);
+<a class="jxr_linenumber" name="L344" href="#L344">344</a>     }
+<a class="jxr_linenumber" name="L345" href="#L345">345</a> 
+<a class="jxr_linenumber" name="L346" href="#L346">346</a>     @Override
+<a class="jxr_linenumber" name="L347" href="#L347">347</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong>[] queryCurrentFreq() {
+<a class="jxr_linenumber" name="L348" href="#L348">348</a>         <strong class="jxr_keyword">if</strong> (isWindows7OrGreater()) {
+<a class="jxr_linenumber" name="L349" href="#L349">349</a>             <strong class="jxr_keyword">long</strong> maxFreq = <strong class="jxr_keyword">this</strong>.getMaxFreq();
+<a class="jxr_linenumber" name="L350" href="#L350">350</a>             <strong class="jxr_keyword">if</strong> (maxFreq &gt; 0) {
+<a class="jxr_linenumber" name="L351" href="#L351">351</a>                 <em class="jxr_comment">// Prefer % Processor Performance from WMI formatted table (Win8+, reports &gt;100% with turbo)</em>
+<a class="jxr_linenumber" name="L352" href="#L352">352</a>                 Pair&lt;List&lt;String&gt;, Map&lt;ProcessorPerformanceProperty, List&lt;Long&gt;&gt;&gt; perfPair = queryProcessorPerformanceCounters();
+<a class="jxr_linenumber" name="L353" href="#L353">353</a>                 List&lt;Long&gt; perfList = perfPair.getB().get(ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE);
+<a class="jxr_linenumber" name="L354" href="#L354">354</a>                 <strong class="jxr_keyword">long</strong>[] freqs = mapPercentToFreqs(perfPair.getA(), perfList, maxFreq);
+<a class="jxr_linenumber" name="L355" href="#L355">355</a>                 <strong class="jxr_keyword">if</strong> (freqs != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L356" href="#L356">356</a>                     <strong class="jxr_keyword">return</strong> freqs;
+<a class="jxr_linenumber" name="L357" href="#L357">357</a>                 }
+<a class="jxr_linenumber" name="L358" href="#L358">358</a>                 <em class="jxr_comment">// Fall back to % of Maximum Frequency (Win7, caps at 100%)</em>
+<a class="jxr_linenumber" name="L359" href="#L359">359</a>                 Pair&lt;List&lt;String&gt;, Map&lt;ProcessorFrequencyProperty, List&lt;Long&gt;&gt;&gt; freqPair = queryFrequencyCounters();
+<a class="jxr_linenumber" name="L360" href="#L360">360</a>                 List&lt;Long&gt; percentMaxList = freqPair.getB().get(ProcessorFrequencyProperty.PERCENTOFMAXIMUMFREQUENCY);
+<a class="jxr_linenumber" name="L361" href="#L361">361</a>                 freqs = mapPercentToFreqs(freqPair.getA(), percentMaxList, maxFreq);
+<a class="jxr_linenumber" name="L362" href="#L362">362</a>                 <strong class="jxr_keyword">if</strong> (freqs != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L363" href="#L363">363</a>                     <strong class="jxr_keyword">return</strong> freqs;
+<a class="jxr_linenumber" name="L364" href="#L364">364</a>                 }
+<a class="jxr_linenumber" name="L365" href="#L365">365</a>             }
+<a class="jxr_linenumber" name="L366" href="#L366">366</a>         }
+<a class="jxr_linenumber" name="L367" href="#L367">367</a>         <em class="jxr_comment">// If &lt;Win7 or anything failed in PDH/WMI, use the native call</em>
+<a class="jxr_linenumber" name="L368" href="#L368">368</a>         <strong class="jxr_keyword">return</strong> queryNTPower(2); <em class="jxr_comment">// Current is field index 2</em>
+<a class="jxr_linenumber" name="L369" href="#L369">369</a>     }
+<a class="jxr_linenumber" name="L370" href="#L370">370</a> 
+<a class="jxr_linenumber" name="L371" href="#L371">371</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">long</strong> @Nullable [] mapPercentToFreqs(List&lt;String&gt; instances, @Nullable List&lt;Long&gt; percentList,
+<a class="jxr_linenumber" name="L372" href="#L372">372</a>             <strong class="jxr_keyword">long</strong> maxFreq) {
+<a class="jxr_linenumber" name="L373" href="#L373">373</a>         <strong class="jxr_keyword">if</strong> (instances.isEmpty() || percentList == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L374" href="#L374">374</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L375" href="#L375">375</a>         }
+<a class="jxr_linenumber" name="L376" href="#L376">376</a>         <strong class="jxr_keyword">long</strong>[] freqs = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[getLogicalProcessorCount()];
+<a class="jxr_linenumber" name="L377" href="#L377">377</a>         <strong class="jxr_keyword">boolean</strong> populated = false;
+<a class="jxr_linenumber" name="L378" href="#L378">378</a>         <em class="jxr_comment">// instances and percentList are parallel lists; read by position i and map the instance name to the logical</em>
+<a class="jxr_linenumber" name="L379" href="#L379">379</a>         <em class="jxr_comment">// processor index the same way processTickData does (numa "group,proc" via the map, else the plain number).</em>
+<a class="jxr_linenumber" name="L380" href="#L380">380</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; instances.size(); i++) {
+<a class="jxr_linenumber" name="L381" href="#L381">381</a>             String instance = instances.get(i);
+<a class="jxr_linenumber" name="L382" href="#L382">382</a>             <strong class="jxr_keyword">int</strong> cpu;
+<a class="jxr_linenumber" name="L383" href="#L383">383</a>             <strong class="jxr_keyword">if</strong> (instance.contains(<span class="jxr_string">","</span>)) {
+<a class="jxr_linenumber" name="L384" href="#L384">384</a>                 <strong class="jxr_keyword">if</strong> (!getNumaNodeProcToLogicalProcMap().containsKey(instance)) {
+<a class="jxr_linenumber" name="L385" href="#L385">385</a>                     <strong class="jxr_keyword">continue</strong>;
+<a class="jxr_linenumber" name="L386" href="#L386">386</a>                 }
+<a class="jxr_linenumber" name="L387" href="#L387">387</a>                 cpu = getNumaNodeProcToLogicalProcMap().get(instance);
+<a class="jxr_linenumber" name="L388" href="#L388">388</a>             } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L389" href="#L389">389</a>                 cpu = ParseUtil.parseIntOrDefault(instance, -1);
+<a class="jxr_linenumber" name="L390" href="#L390">390</a>             }
+<a class="jxr_linenumber" name="L391" href="#L391">391</a>             <strong class="jxr_keyword">if</strong> (cpu &lt; 0 || cpu &gt;= getLogicalProcessorCount() || i &gt;= percentList.size()) {
+<a class="jxr_linenumber" name="L392" href="#L392">392</a>                 <strong class="jxr_keyword">continue</strong>;
+<a class="jxr_linenumber" name="L393" href="#L393">393</a>             }
+<a class="jxr_linenumber" name="L394" href="#L394">394</a>             freqs[cpu] = percentList.get(i) * maxFreq / 100L;
+<a class="jxr_linenumber" name="L395" href="#L395">395</a>             <strong class="jxr_keyword">if</strong> (freqs[cpu] &gt; 0) {
+<a class="jxr_linenumber" name="L396" href="#L396">396</a>                 populated = <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L397" href="#L397">397</a>             }
+<a class="jxr_linenumber" name="L398" href="#L398">398</a>         }
+<a class="jxr_linenumber" name="L399" href="#L399">399</a>         <strong class="jxr_keyword">return</strong> populated ? freqs : <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L400" href="#L400">400</a>     }
+<a class="jxr_linenumber" name="L401" href="#L401">401</a> 
+<a class="jxr_linenumber" name="L402" href="#L402">402</a>     @Override
+<a class="jxr_linenumber" name="L403" href="#L403">403</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong> queryMaxFreq() {
+<a class="jxr_linenumber" name="L404" href="#L404">404</a>         <strong class="jxr_keyword">long</strong>[] freqs = queryNTPower(1); <em class="jxr_comment">// Max is field index 1</em>
+<a class="jxr_linenumber" name="L405" href="#L405">405</a>         <strong class="jxr_keyword">return</strong> Arrays.stream(freqs).max().orElse(-1L);
+<a class="jxr_linenumber" name="L406" href="#L406">406</a>     }
+<a class="jxr_linenumber" name="L407" href="#L407">407</a> 
+<a class="jxr_linenumber" name="L408" href="#L408">408</a>     @Override
+<a class="jxr_linenumber" name="L409" href="#L409">409</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong>[][] queryProcessorCpuLoadTicks() {
+<a class="jxr_linenumber" name="L410" href="#L410">410</a>         <em class="jxr_comment">// These are used in all cases</em>
+<a class="jxr_linenumber" name="L411" href="#L411">411</a>         List&lt;String&gt; instances;
+<a class="jxr_linenumber" name="L412" href="#L412">412</a>         List&lt;Long&gt; systemList;
+<a class="jxr_linenumber" name="L413" href="#L413">413</a>         List&lt;Long&gt; userList;
+<a class="jxr_linenumber" name="L414" href="#L414">414</a>         List&lt;Long&gt; irqList;
+<a class="jxr_linenumber" name="L415" href="#L415">415</a>         List&lt;Long&gt; softIrqList;
+<a class="jxr_linenumber" name="L416" href="#L416">416</a>         List&lt;Long&gt; idleList;
+<a class="jxr_linenumber" name="L417" href="#L417">417</a>         <em class="jxr_comment">// These are only used with USE_CPU_UTILITY</em>
+<a class="jxr_linenumber" name="L418" href="#L418">418</a>         List&lt;Long&gt; baseList = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L419" href="#L419">419</a>         List&lt;Long&gt; systemUtility = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L420" href="#L420">420</a>         List&lt;Long&gt; processorUtility = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L421" href="#L421">421</a>         List&lt;Long&gt; processorUtilityBase = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L422" href="#L422">422</a>         List&lt;Long&gt; initSystemList = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L423" href="#L423">423</a>         List&lt;Long&gt; initUserList = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L424" href="#L424">424</a>         List&lt;Long&gt; initBase = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L425" href="#L425">425</a>         List&lt;Long&gt; initSystemUtility = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L426" href="#L426">426</a>         List&lt;Long&gt; initProcessorUtility = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L427" href="#L427">427</a>         List&lt;Long&gt; initProcessorUtilityBase = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L428" href="#L428">428</a>         <strong class="jxr_keyword">if</strong> (USE_CPU_UTILITY &amp;&amp; processorUtilityCounters != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L429" href="#L429">429</a>             Pair&lt;List&lt;String&gt;, Map&lt;ProcessorUtilityTickCountProperty, List&lt;Long&gt;&gt;&gt; instanceValuePair = processorUtilityCounters
+<a class="jxr_linenumber" name="L430" href="#L430">430</a>                     .get();
+<a class="jxr_linenumber" name="L431" href="#L431">431</a>             instances = instanceValuePair.getA();
+<a class="jxr_linenumber" name="L432" href="#L432">432</a>             Map&lt;ProcessorUtilityTickCountProperty, List&lt;Long&gt;&gt; valueMap = instanceValuePair.getB();
+<a class="jxr_linenumber" name="L433" href="#L433">433</a>             systemList = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTPRIVILEGEDTIME);
+<a class="jxr_linenumber" name="L434" href="#L434">434</a>             userList = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTUSERTIME);
+<a class="jxr_linenumber" name="L435" href="#L435">435</a>             irqList = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTINTERRUPTTIME);
+<a class="jxr_linenumber" name="L436" href="#L436">436</a>             softIrqList = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTDPCTIME);
+<a class="jxr_linenumber" name="L437" href="#L437">437</a>             <em class="jxr_comment">// % Processor Time is actually Idle time</em>
+<a class="jxr_linenumber" name="L438" href="#L438">438</a>             idleList = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTPROCESSORTIME);
+<a class="jxr_linenumber" name="L439" href="#L439">439</a>             baseList = valueMap.get(ProcessorUtilityTickCountProperty.TIMESTAMP_SYS100NS);
+<a class="jxr_linenumber" name="L440" href="#L440">440</a>             <em class="jxr_comment">// Utility ticks, if configured</em>
+<a class="jxr_linenumber" name="L441" href="#L441">441</a>             systemUtility = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTPRIVILEGEDUTILITY);
+<a class="jxr_linenumber" name="L442" href="#L442">442</a>             processorUtility = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTPROCESSORUTILITY);
+<a class="jxr_linenumber" name="L443" href="#L443">443</a>             processorUtilityBase = valueMap.get(ProcessorUtilityTickCountProperty.PERCENTPROCESSORUTILITY_BASE);
+<a class="jxr_linenumber" name="L444" href="#L444">444</a> 
+<a class="jxr_linenumber" name="L445" href="#L445">445</a>             initSystemList = getInitialUtilityCounters().get(ProcessorUtilityTickCountProperty.PERCENTPRIVILEGEDTIME);
+<a class="jxr_linenumber" name="L446" href="#L446">446</a>             initUserList = getInitialUtilityCounters().get(ProcessorUtilityTickCountProperty.PERCENTUSERTIME);
+<a class="jxr_linenumber" name="L447" href="#L447">447</a>             initBase = getInitialUtilityCounters().get(ProcessorUtilityTickCountProperty.TIMESTAMP_SYS100NS);
+<a class="jxr_linenumber" name="L448" href="#L448">448</a>             initSystemUtility = getInitialUtilityCounters()
+<a class="jxr_linenumber" name="L449" href="#L449">449</a>                     .get(ProcessorUtilityTickCountProperty.PERCENTPRIVILEGEDUTILITY);
+<a class="jxr_linenumber" name="L450" href="#L450">450</a>             initProcessorUtility = getInitialUtilityCounters()
+<a class="jxr_linenumber" name="L451" href="#L451">451</a>                     .get(ProcessorUtilityTickCountProperty.PERCENTPROCESSORUTILITY);
+<a class="jxr_linenumber" name="L452" href="#L452">452</a>             initProcessorUtilityBase = getInitialUtilityCounters()
+<a class="jxr_linenumber" name="L453" href="#L453">453</a>                     .get(ProcessorUtilityTickCountProperty.PERCENTPROCESSORUTILITY_BASE);
+<a class="jxr_linenumber" name="L454" href="#L454">454</a>         } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L455" href="#L455">455</a>             Pair&lt;List&lt;String&gt;, Map&lt;ProcessorTickCountProperty, List&lt;Long&gt;&gt;&gt; instanceValuePair = queryProcessorCounters();
+<a class="jxr_linenumber" name="L456" href="#L456">456</a>             instances = instanceValuePair.getA();
+<a class="jxr_linenumber" name="L457" href="#L457">457</a>             Map&lt;ProcessorTickCountProperty, List&lt;Long&gt;&gt; valueMap = instanceValuePair.getB();
+<a class="jxr_linenumber" name="L458" href="#L458">458</a>             systemList = valueMap.get(ProcessorTickCountProperty.PERCENTPRIVILEGEDTIME);
+<a class="jxr_linenumber" name="L459" href="#L459">459</a>             userList = valueMap.get(ProcessorTickCountProperty.PERCENTUSERTIME);
+<a class="jxr_linenumber" name="L460" href="#L460">460</a>             irqList = valueMap.get(ProcessorTickCountProperty.PERCENTINTERRUPTTIME);
+<a class="jxr_linenumber" name="L461" href="#L461">461</a>             softIrqList = valueMap.get(ProcessorTickCountProperty.PERCENTDPCTIME);
+<a class="jxr_linenumber" name="L462" href="#L462">462</a>             <em class="jxr_comment">// % Processor Time is actually Idle time</em>
+<a class="jxr_linenumber" name="L463" href="#L463">463</a>             idleList = valueMap.get(ProcessorTickCountProperty.PERCENTPROCESSORTIME);
+<a class="jxr_linenumber" name="L464" href="#L464">464</a>         }
+<a class="jxr_linenumber" name="L465" href="#L465">465</a> 
+<a class="jxr_linenumber" name="L466" href="#L466">466</a>         <strong class="jxr_keyword">return</strong> processTickData(instances, systemList, userList, irqList, softIrqList, idleList, baseList, systemUtility,
+<a class="jxr_linenumber" name="L467" href="#L467">467</a>                 processorUtility, processorUtilityBase, initSystemList, initUserList, initBase, initSystemUtility,
+<a class="jxr_linenumber" name="L468" href="#L468">468</a>                 initProcessorUtility, initProcessorUtilityBase);
+<a class="jxr_linenumber" name="L469" href="#L469">469</a>     }
+<a class="jxr_linenumber" name="L470" href="#L470">470</a> 
+<a class="jxr_linenumber" name="L471" href="#L471">471</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L472" href="#L472">472</a> <em class="jxr_javadoccomment">     * Processes raw perfmon tick data into the standard tick array format. Handles both legacy and utility-based</em>
+<a class="jxr_linenumber" name="L473" href="#L473">473</a> <em class="jxr_javadoccomment">     * approaches.</em>
+<a class="jxr_linenumber" name="L474" href="#L474">474</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L475" href="#L475">475</a> <em class="jxr_javadoccomment">     * @param instances                the perfmon instance names</em>
+<a class="jxr_linenumber" name="L476" href="#L476">476</a> <em class="jxr_javadoccomment">     * @param systemList               system (privileged) time ticks</em>
+<a class="jxr_linenumber" name="L477" href="#L477">477</a> <em class="jxr_javadoccomment">     * @param userList                 user time ticks</em>
+<a class="jxr_linenumber" name="L478" href="#L478">478</a> <em class="jxr_javadoccomment">     * @param irqList                  IRQ time ticks</em>
+<a class="jxr_linenumber" name="L479" href="#L479">479</a> <em class="jxr_javadoccomment">     * @param softIrqList              soft IRQ (DPC) time ticks</em>
+<a class="jxr_linenumber" name="L480" href="#L480">480</a> <em class="jxr_javadoccomment">     * @param idleList                 idle time ticks</em>
+<a class="jxr_linenumber" name="L481" href="#L481">481</a> <em class="jxr_javadoccomment">     * @param baseList                 timestamp base (for utility mode), may be null</em>
+<a class="jxr_linenumber" name="L482" href="#L482">482</a> <em class="jxr_javadoccomment">     * @param systemUtility            system utility ticks, may be null</em>
+<a class="jxr_linenumber" name="L483" href="#L483">483</a> <em class="jxr_javadoccomment">     * @param processorUtility         processor utility ticks, may be null</em>
+<a class="jxr_linenumber" name="L484" href="#L484">484</a> <em class="jxr_javadoccomment">     * @param processorUtilityBase     processor utility base, may be null</em>
+<a class="jxr_linenumber" name="L485" href="#L485">485</a> <em class="jxr_javadoccomment">     * @param initSystemList           initial system ticks (for utility mode), may be null</em>
+<a class="jxr_linenumber" name="L486" href="#L486">486</a> <em class="jxr_javadoccomment">     * @param initUserList             initial user ticks (for utility mode), may be null</em>
+<a class="jxr_linenumber" name="L487" href="#L487">487</a> <em class="jxr_javadoccomment">     * @param initBase                 initial base (for utility mode), may be null</em>
+<a class="jxr_linenumber" name="L488" href="#L488">488</a> <em class="jxr_javadoccomment">     * @param initSystemUtility        initial system utility, may be null</em>
+<a class="jxr_linenumber" name="L489" href="#L489">489</a> <em class="jxr_javadoccomment">     * @param initProcessorUtility     initial processor utility, may be null</em>
+<a class="jxr_linenumber" name="L490" href="#L490">490</a> <em class="jxr_javadoccomment">     * @param initProcessorUtilityBase initial processor utility base, may be null</em>
+<a class="jxr_linenumber" name="L491" href="#L491">491</a> <em class="jxr_javadoccomment">     * @return the processed tick array</em>
+<a class="jxr_linenumber" name="L492" href="#L492">492</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L493" href="#L493">493</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">long</strong>[][] processTickData(List&lt;String&gt; instances, @Nullable List&lt;Long&gt; systemList,
+<a class="jxr_linenumber" name="L494" href="#L494">494</a>             @Nullable List&lt;Long&gt; userList, @Nullable List&lt;Long&gt; irqList, @Nullable List&lt;Long&gt; softIrqList,
+<a class="jxr_linenumber" name="L495" href="#L495">495</a>             @Nullable List&lt;Long&gt; idleList, @Nullable List&lt;Long&gt; baseList, @Nullable List&lt;Long&gt; systemUtility,
+<a class="jxr_linenumber" name="L496" href="#L496">496</a>             @Nullable List&lt;Long&gt; processorUtility, @Nullable List&lt;Long&gt; processorUtilityBase,
+<a class="jxr_linenumber" name="L497" href="#L497">497</a>             @Nullable List&lt;Long&gt; initSystemList, @Nullable List&lt;Long&gt; initUserList, @Nullable List&lt;Long&gt; initBase,
+<a class="jxr_linenumber" name="L498" href="#L498">498</a>             @Nullable List&lt;Long&gt; initSystemUtility, @Nullable List&lt;Long&gt; initProcessorUtility,
+<a class="jxr_linenumber" name="L499" href="#L499">499</a>             @Nullable List&lt;Long&gt; initProcessorUtilityBase) {
+<a class="jxr_linenumber" name="L500" href="#L500">500</a> 
+<a class="jxr_linenumber" name="L501" href="#L501">501</a>         <strong class="jxr_keyword">int</strong> ncpu = getLogicalProcessorCount();
+<a class="jxr_linenumber" name="L502" href="#L502">502</a>         <strong class="jxr_keyword">long</strong>[][] ticks = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[ncpu][TickType.values().length];
+<a class="jxr_linenumber" name="L503" href="#L503">503</a>         <strong class="jxr_keyword">if</strong> (instances.isEmpty() || systemList == <strong class="jxr_keyword">null</strong> || userList == <strong class="jxr_keyword">null</strong> || irqList == <strong class="jxr_keyword">null</strong> || softIrqList == <strong class="jxr_keyword">null</strong>
+<a class="jxr_linenumber" name="L504" href="#L504">504</a>                 || idleList == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L505" href="#L505">505</a>             <strong class="jxr_keyword">return</strong> ticks;
+<a class="jxr_linenumber" name="L506" href="#L506">506</a>         }
+<a class="jxr_linenumber" name="L507" href="#L507">507</a>         <strong class="jxr_keyword">int</strong> size = instances.size();
+<a class="jxr_linenumber" name="L508" href="#L508">508</a>         <strong class="jxr_keyword">if</strong> (systemList.size() &lt; size || userList.size() &lt; size || irqList.size() &lt; size || softIrqList.size() &lt; size
+<a class="jxr_linenumber" name="L509" href="#L509">509</a>                 || idleList.size() &lt; size) {
+<a class="jxr_linenumber" name="L510" href="#L510">510</a>             <strong class="jxr_keyword">return</strong> ticks;
+<a class="jxr_linenumber" name="L511" href="#L511">511</a>         }
+<a class="jxr_linenumber" name="L512" href="#L512">512</a>         <em class="jxr_comment">// The utility counters only refine the ticks read above. If any of them is missing or short, report the</em>
+<a class="jxr_linenumber" name="L513" href="#L513">513</a>         <em class="jxr_comment">// raw ticks rather than nothing; previously an absent utility counter discarded the whole sample.</em>
+<a class="jxr_linenumber" name="L514" href="#L514">514</a>         <strong class="jxr_keyword">boolean</strong> utilityAvailable = USE_CPU_UTILITY
+<a class="jxr_linenumber" name="L515" href="#L515">515</a>                 &amp;&amp; hasAll(size, baseList, systemUtility, processorUtility, processorUtilityBase, initSystemList,
+<a class="jxr_linenumber" name="L516" href="#L516">516</a>                         initUserList, initBase, initSystemUtility, initProcessorUtility, initProcessorUtilityBase);
+<a class="jxr_linenumber" name="L517" href="#L517">517</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; instances.size(); i++) {
+<a class="jxr_linenumber" name="L518" href="#L518">518</a>             String instance = instances.get(i);
+<a class="jxr_linenumber" name="L519" href="#L519">519</a>             <strong class="jxr_keyword">int</strong> cpu;
+<a class="jxr_linenumber" name="L520" href="#L520">520</a>             <strong class="jxr_keyword">if</strong> (instance.contains(<span class="jxr_string">","</span>)) {
+<a class="jxr_linenumber" name="L521" href="#L521">521</a>                 <strong class="jxr_keyword">if</strong> (!getNumaNodeProcToLogicalProcMap().containsKey(instance)) {
+<a class="jxr_linenumber" name="L522" href="#L522">522</a>                     <strong class="jxr_keyword">continue</strong>;
+<a class="jxr_linenumber" name="L523" href="#L523">523</a>                 }
+<a class="jxr_linenumber" name="L524" href="#L524">524</a>                 cpu = getNumaNodeProcToLogicalProcMap().get(instance);
+<a class="jxr_linenumber" name="L525" href="#L525">525</a>             } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L526" href="#L526">526</a>                 cpu = ParseUtil.parseIntOrDefault(instance, -1);
+<a class="jxr_linenumber" name="L527" href="#L527">527</a>             }
+<a class="jxr_linenumber" name="L528" href="#L528">528</a>             <strong class="jxr_keyword">if</strong> (cpu &lt; 0 || cpu &gt;= ncpu) {
+<a class="jxr_linenumber" name="L529" href="#L529">529</a>                 <strong class="jxr_keyword">continue</strong>;
+<a class="jxr_linenumber" name="L530" href="#L530">530</a>             }
+<a class="jxr_linenumber" name="L531" href="#L531">531</a>             ticks[cpu][TickType.SYSTEM.getIndex()] = systemList.get(i);
+<a class="jxr_linenumber" name="L532" href="#L532">532</a>             ticks[cpu][TickType.USER.getIndex()] = userList.get(i);
+<a class="jxr_linenumber" name="L533" href="#L533">533</a>             ticks[cpu][TickType.IRQ.getIndex()] = irqList.get(i);
+<a class="jxr_linenumber" name="L534" href="#L534">534</a>             ticks[cpu][TickType.SOFTIRQ.getIndex()] = softIrqList.get(i);
+<a class="jxr_linenumber" name="L535" href="#L535">535</a>             ticks[cpu][TickType.IDLE.getIndex()] = idleList.get(i);
+<a class="jxr_linenumber" name="L536" href="#L536">536</a> 
+<a class="jxr_linenumber" name="L537" href="#L537">537</a>             <strong class="jxr_keyword">if</strong> (utilityAvailable &amp;&amp; baseList != <strong class="jxr_keyword">null</strong> &amp;&amp; initBase != <strong class="jxr_keyword">null</strong> &amp;&amp; processorUtilityBase != <strong class="jxr_keyword">null</strong>
+<a class="jxr_linenumber" name="L538" href="#L538">538</a>                     &amp;&amp; initProcessorUtilityBase != <strong class="jxr_keyword">null</strong> &amp;&amp; processorUtility != <strong class="jxr_keyword">null</strong> &amp;&amp; initProcessorUtility != <strong class="jxr_keyword">null</strong>
+<a class="jxr_linenumber" name="L539" href="#L539">539</a>                     &amp;&amp; systemUtility != <strong class="jxr_keyword">null</strong> &amp;&amp; initSystemUtility != <strong class="jxr_keyword">null</strong> &amp;&amp; initUserList != <strong class="jxr_keyword">null</strong>
+<a class="jxr_linenumber" name="L540" href="#L540">540</a>                     &amp;&amp; initSystemList != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L541" href="#L541">541</a>                 <strong class="jxr_keyword">long</strong> deltaT = baseList.get(i) - initBase.get(i);
+<a class="jxr_linenumber" name="L542" href="#L542">542</a>                 <strong class="jxr_keyword">if</strong> (deltaT &gt; 0) {
+<a class="jxr_linenumber" name="L543" href="#L543">543</a>                     <strong class="jxr_keyword">long</strong> deltaBase = processorUtilityBase.get(i) - initProcessorUtilityBase.get(i);
+<a class="jxr_linenumber" name="L544" href="#L544">544</a>                     <strong class="jxr_keyword">long</strong> multiplier = lazilyCalculateMultiplier(deltaBase, deltaT);
+<a class="jxr_linenumber" name="L545" href="#L545">545</a>                     <strong class="jxr_keyword">if</strong> (multiplier &gt; 0) {
+<a class="jxr_linenumber" name="L546" href="#L546">546</a>                         <strong class="jxr_keyword">long</strong> deltaProc = processorUtility.get(i) - initProcessorUtility.get(i);
+<a class="jxr_linenumber" name="L547" href="#L547">547</a>                         <strong class="jxr_keyword">long</strong> deltaSys = systemUtility.get(i) - initSystemUtility.get(i);
+<a class="jxr_linenumber" name="L548" href="#L548">548</a>                         <strong class="jxr_keyword">long</strong> newUser = initUserList.get(i) + multiplier * (deltaProc - deltaSys) / 100;
+<a class="jxr_linenumber" name="L549" href="#L549">549</a>                         <strong class="jxr_keyword">long</strong> newSystem = initSystemList.get(i) + multiplier * deltaSys / 100;
+<a class="jxr_linenumber" name="L550" href="#L550">550</a>                         <strong class="jxr_keyword">long</strong> delta = newUser - ticks[cpu][TickType.USER.getIndex()];
+<a class="jxr_linenumber" name="L551" href="#L551">551</a>                         ticks[cpu][TickType.USER.getIndex()] = newUser;
+<a class="jxr_linenumber" name="L552" href="#L552">552</a>                         delta += newSystem - ticks[cpu][TickType.SYSTEM.getIndex()];
+<a class="jxr_linenumber" name="L553" href="#L553">553</a>                         ticks[cpu][TickType.SYSTEM.getIndex()] = newSystem;
+<a class="jxr_linenumber" name="L554" href="#L554">554</a>                         ticks[cpu][TickType.IDLE.getIndex()] -= delta;
+<a class="jxr_linenumber" name="L555" href="#L555">555</a>                     }
+<a class="jxr_linenumber" name="L556" href="#L556">556</a>                 }
+<a class="jxr_linenumber" name="L557" href="#L557">557</a>             }
+<a class="jxr_linenumber" name="L558" href="#L558">558</a> 
+<a class="jxr_linenumber" name="L559" href="#L559">559</a>             <em class="jxr_comment">// Decrement IRQ from system to avoid double counting in the total array</em>
+<a class="jxr_linenumber" name="L560" href="#L560">560</a>             ticks[cpu][TickType.SYSTEM.getIndex()] -= ticks[cpu][TickType.IRQ.getIndex()]
+<a class="jxr_linenumber" name="L561" href="#L561">561</a>                     + ticks[cpu][TickType.SOFTIRQ.getIndex()];
+<a class="jxr_linenumber" name="L562" href="#L562">562</a> 
+<a class="jxr_linenumber" name="L563" href="#L563">563</a>             <em class="jxr_comment">// Raw value is cumulative 100NS-ticks</em>
+<a class="jxr_linenumber" name="L564" href="#L564">564</a>             <em class="jxr_comment">// Divide by 10_000 to get milliseconds</em>
+<a class="jxr_linenumber" name="L565" href="#L565">565</a>             ticks[cpu][TickType.SYSTEM.getIndex()] /= 10_000L;
+<a class="jxr_linenumber" name="L566" href="#L566">566</a>             ticks[cpu][TickType.USER.getIndex()] /= 10_000L;
+<a class="jxr_linenumber" name="L567" href="#L567">567</a>             ticks[cpu][TickType.IRQ.getIndex()] /= 10_000L;
+<a class="jxr_linenumber" name="L568" href="#L568">568</a>             ticks[cpu][TickType.SOFTIRQ.getIndex()] /= 10_000L;
+<a class="jxr_linenumber" name="L569" href="#L569">569</a>             ticks[cpu][TickType.IDLE.getIndex()] /= 10_000L;
 <a class="jxr_linenumber" name="L570" href="#L570">570</a>         }
-<a class="jxr_linenumber" name="L571" href="#L571">571</a>         <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L571" href="#L571">571</a>         <strong class="jxr_keyword">return</strong> ticks;
 <a class="jxr_linenumber" name="L572" href="#L572">572</a>     }
 <a class="jxr_linenumber" name="L573" href="#L573">573</a> 
 <a class="jxr_linenumber" name="L574" href="#L574">574</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L575" href="#L575">575</a> <em class="jxr_javadoccomment">     * Every processor feature {@code IsProcessorFeaturePresent()} accepts, mirroring the {@code PF_} defines in</em>
-<a class="jxr_linenumber" name="L576" href="#L576">576</a> <em class="jxr_javadoccomment">     * {@code winnt.h}. Windows returns false for a feature its build does not know, so the whole set can be queried on</em>
-<a class="jxr_linenumber" name="L577" href="#L577">577</a> <em class="jxr_javadoccomment">     * any version.</em>
-<a class="jxr_linenumber" name="L578" href="#L578">578</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L579" href="#L579">579</a>     <strong class="jxr_keyword">private</strong> enum ProcessorFeature {
-<a class="jxr_linenumber" name="L580" href="#L580">580</a>         PF_FLOATING_POINT_PRECISION_ERRATA(0), PF_FLOATING_POINT_EMULATED(1), PF_COMPARE_EXCHANGE_DOUBLE(2),
-<a class="jxr_linenumber" name="L581" href="#L581">581</a>         PF_MMX_INSTRUCTIONS_AVAILABLE(3), PF_PPC_MOVEMEM_64BIT_OK(4), PF_ALPHA_BYTE_INSTRUCTIONS(5),
-<a class="jxr_linenumber" name="L582" href="#L582">582</a>         PF_XMMI_INSTRUCTIONS_AVAILABLE(6), PF_3DNOW_INSTRUCTIONS_AVAILABLE(7), PF_RDTSC_INSTRUCTION_AVAILABLE(8),
-<a class="jxr_linenumber" name="L583" href="#L583">583</a>         PF_PAE_ENABLED(9), PF_XMMI64_INSTRUCTIONS_AVAILABLE(10), PF_SSE_DAZ_MODE_AVAILABLE(11), PF_NX_ENABLED(12),
-<a class="jxr_linenumber" name="L584" href="#L584">584</a>         PF_SSE3_INSTRUCTIONS_AVAILABLE(13), PF_COMPARE_EXCHANGE128(14), PF_COMPARE64_EXCHANGE128(15),
-<a class="jxr_linenumber" name="L585" href="#L585">585</a>         PF_CHANNELS_ENABLED(16), PF_XSAVE_ENABLED(17), PF_ARM_VFP_32_REGISTERS_AVAILABLE(18),
-<a class="jxr_linenumber" name="L586" href="#L586">586</a>         PF_ARM_NEON_INSTRUCTIONS_AVAILABLE(19), PF_SECOND_LEVEL_ADDRESS_TRANSLATION(20), PF_VIRT_FIRMWARE_ENABLED(21),
-<a class="jxr_linenumber" name="L587" href="#L587">587</a>         PF_RDWRFSGSBASE_AVAILABLE(22), PF_FASTFAIL_AVAILABLE(23), PF_ARM_DIVIDE_INSTRUCTION_AVAILABLE(24),
-<a class="jxr_linenumber" name="L588" href="#L588">588</a>         PF_ARM_64BIT_LOADSTORE_ATOMIC(25), PF_ARM_EXTERNAL_CACHE_AVAILABLE(26), PF_ARM_FMAC_INSTRUCTIONS_AVAILABLE(27),
-<a class="jxr_linenumber" name="L589" href="#L589">589</a>         PF_RDRAND_INSTRUCTION_AVAILABLE(28), PF_ARM_V8_INSTRUCTIONS_AVAILABLE(29),
-<a class="jxr_linenumber" name="L590" href="#L590">590</a>         PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE(30), PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE(31),
-<a class="jxr_linenumber" name="L591" href="#L591">591</a>         PF_RDTSCP_INSTRUCTION_AVAILABLE(32), PF_RDPID_INSTRUCTION_AVAILABLE(33),
-<a class="jxr_linenumber" name="L592" href="#L592">592</a>         PF_ARM_V81_ATOMIC_INSTRUCTIONS_AVAILABLE(34), PF_MONITORX_INSTRUCTION_AVAILABLE(35),
-<a class="jxr_linenumber" name="L593" href="#L593">593</a>         PF_SSSE3_INSTRUCTIONS_AVAILABLE(36), PF_SSE4_1_INSTRUCTIONS_AVAILABLE(37), PF_SSE4_2_INSTRUCTIONS_AVAILABLE(38),
-<a class="jxr_linenumber" name="L594" href="#L594">594</a>         PF_AVX_INSTRUCTIONS_AVAILABLE(39), PF_AVX2_INSTRUCTIONS_AVAILABLE(40), PF_AVX512F_INSTRUCTIONS_AVAILABLE(41),
-<a class="jxr_linenumber" name="L595" href="#L595">595</a>         PF_ERMS_AVAILABLE(42), PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE(43), PF_ARM_V83_JSCVT_INSTRUCTIONS_AVAILABLE(44),
-<a class="jxr_linenumber" name="L596" href="#L596">596</a>         PF_ARM_V83_LRCPC_INSTRUCTIONS_AVAILABLE(45), PF_ARM_SVE_INSTRUCTIONS_AVAILABLE(46),
-<a class="jxr_linenumber" name="L597" href="#L597">597</a>         PF_ARM_SVE2_INSTRUCTIONS_AVAILABLE(47), PF_ARM_SVE2_1_INSTRUCTIONS_AVAILABLE(48),
-<a class="jxr_linenumber" name="L598" href="#L598">598</a>         PF_ARM_SVE_AES_INSTRUCTIONS_AVAILABLE(49), PF_ARM_SVE_PMULL128_INSTRUCTIONS_AVAILABLE(50),
-<a class="jxr_linenumber" name="L599" href="#L599">599</a>         PF_ARM_SVE_BITPERM_INSTRUCTIONS_AVAILABLE(51), PF_ARM_SVE_BF16_INSTRUCTIONS_AVAILABLE(52),
-<a class="jxr_linenumber" name="L600" href="#L600">600</a>         PF_ARM_SVE_EBF16_INSTRUCTIONS_AVAILABLE(53), PF_ARM_SVE_B16B16_INSTRUCTIONS_AVAILABLE(54),
-<a class="jxr_linenumber" name="L601" href="#L601">601</a>         PF_ARM_SVE_SHA3_INSTRUCTIONS_AVAILABLE(55), PF_ARM_SVE_SM4_INSTRUCTIONS_AVAILABLE(56),
-<a class="jxr_linenumber" name="L602" href="#L602">602</a>         PF_ARM_SVE_I8MM_INSTRUCTIONS_AVAILABLE(57), PF_ARM_SVE_F32MM_INSTRUCTIONS_AVAILABLE(58),
-<a class="jxr_linenumber" name="L603" href="#L603">603</a>         PF_ARM_SVE_F64MM_INSTRUCTIONS_AVAILABLE(59), PF_BMI2_INSTRUCTIONS_AVAILABLE(60),
-<a class="jxr_linenumber" name="L604" href="#L604">604</a>         PF_MOVDIR64B_INSTRUCTION_AVAILABLE(61), PF_ARM_LSE2_AVAILABLE(62), PF_RESERVED_FEATURE(63),
-<a class="jxr_linenumber" name="L605" href="#L605">605</a>         PF_ARM_SHA3_INSTRUCTIONS_AVAILABLE(64), PF_ARM_SHA512_INSTRUCTIONS_AVAILABLE(65),
-<a class="jxr_linenumber" name="L606" href="#L606">606</a>         PF_ARM_V82_I8MM_INSTRUCTIONS_AVAILABLE(66), PF_ARM_V82_FP16_INSTRUCTIONS_AVAILABLE(67),
-<a class="jxr_linenumber" name="L607" href="#L607">607</a>         PF_ARM_V86_BF16_INSTRUCTIONS_AVAILABLE(68), PF_ARM_V86_EBF16_INSTRUCTIONS_AVAILABLE(69),
-<a class="jxr_linenumber" name="L608" href="#L608">608</a>         PF_ARM_SME_INSTRUCTIONS_AVAILABLE(70), PF_ARM_SME2_INSTRUCTIONS_AVAILABLE(71),
-<a class="jxr_linenumber" name="L609" href="#L609">609</a>         PF_ARM_SME2_1_INSTRUCTIONS_AVAILABLE(72), PF_ARM_SME2_2_INSTRUCTIONS_AVAILABLE(73),
-<a class="jxr_linenumber" name="L610" href="#L610">610</a>         PF_ARM_SME_AES_INSTRUCTIONS_AVAILABLE(74), PF_ARM_SME_SBITPERM_INSTRUCTIONS_AVAILABLE(75),
-<a class="jxr_linenumber" name="L611" href="#L611">611</a>         PF_ARM_SME_SF8MM4_INSTRUCTIONS_AVAILABLE(76), PF_ARM_SME_SF8MM8_INSTRUCTIONS_AVAILABLE(77),
-<a class="jxr_linenumber" name="L612" href="#L612">612</a>         PF_ARM_SME_SF8DP2_INSTRUCTIONS_AVAILABLE(78), PF_ARM_SME_SF8DP4_INSTRUCTIONS_AVAILABLE(79),
-<a class="jxr_linenumber" name="L613" href="#L613">613</a>         PF_ARM_SME_SF8FMA_INSTRUCTIONS_AVAILABLE(80), PF_ARM_SME_F8F32_INSTRUCTIONS_AVAILABLE(81),
-<a class="jxr_linenumber" name="L614" href="#L614">614</a>         PF_ARM_SME_F8F16_INSTRUCTIONS_AVAILABLE(82), PF_ARM_SME_F16F16_INSTRUCTIONS_AVAILABLE(83),
-<a class="jxr_linenumber" name="L615" href="#L615">615</a>         PF_ARM_SME_B16B16_INSTRUCTIONS_AVAILABLE(84), PF_ARM_SME_F64F64_INSTRUCTIONS_AVAILABLE(85),
-<a class="jxr_linenumber" name="L616" href="#L616">616</a>         PF_ARM_SME_I16I64_INSTRUCTIONS_AVAILABLE(86), PF_ARM_SME_LUTv2_INSTRUCTIONS_AVAILABLE(87),
-<a class="jxr_linenumber" name="L617" href="#L617">617</a>         PF_ARM_SME_FA64_INSTRUCTIONS_AVAILABLE(88), PF_UMONITOR_INSTRUCTION_AVAILABLE(89);
-<a class="jxr_linenumber" name="L618" href="#L618">618</a> 
-<a class="jxr_linenumber" name="L619" href="#L619">619</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> value;
-<a class="jxr_linenumber" name="L620" href="#L620">620</a> 
-<a class="jxr_linenumber" name="L621" href="#L621">621</a>         ProcessorFeature(<strong class="jxr_keyword">int</strong> value) {
-<a class="jxr_linenumber" name="L622" href="#L622">622</a>             <strong class="jxr_keyword">this</strong>.value = value;
-<a class="jxr_linenumber" name="L623" href="#L623">623</a>         }
-<a class="jxr_linenumber" name="L624" href="#L624">624</a>     }
-<a class="jxr_linenumber" name="L625" href="#L625">625</a> 
-<a class="jxr_linenumber" name="L626" href="#L626">626</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L627" href="#L627">627</a> <em class="jxr_javadoccomment">     * Collects the processor features reported as present.</em>
-<a class="jxr_linenumber" name="L628" href="#L628">628</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L629" href="#L629">629</a> <em class="jxr_javadoccomment">     * @param featurePresent Tests one feature value, normally the platform's {@code IsProcessorFeaturePresent()}</em>
-<a class="jxr_linenumber" name="L630" href="#L630">630</a> <em class="jxr_javadoccomment">     * @return The names of the features present, in ascending feature order</em>
-<a class="jxr_linenumber" name="L631" href="#L631">631</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L632" href="#L632">632</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> List&lt;String&gt; queryFeatureFlags(IntPredicate featurePresent) {
-<a class="jxr_linenumber" name="L633" href="#L633">633</a>         <strong class="jxr_keyword">return</strong> Arrays.stream(ProcessorFeature.values()).filter(feature -&gt; featurePresent.test(feature.value))
-<a class="jxr_linenumber" name="L634" href="#L634">634</a>                 .map(ProcessorFeature::name).collect(Collectors.toList());
-<a class="jxr_linenumber" name="L635" href="#L635">635</a>     }
-<a class="jxr_linenumber" name="L636" href="#L636">636</a> }
+<a class="jxr_linenumber" name="L575" href="#L575">575</a> <em class="jxr_javadoccomment">     * Reports whether every one of the given counter lists was read and holds at least {@code size} values.</em>
+<a class="jxr_linenumber" name="L576" href="#L576">576</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L577" href="#L577">577</a> <em class="jxr_javadoccomment">     * @param size  the number of processor instances to be indexed</em>
+<a class="jxr_linenumber" name="L578" href="#L578">578</a> <em class="jxr_javadoccomment">     * @param lists the counter lists to check</em>
+<a class="jxr_linenumber" name="L579" href="#L579">579</a> <em class="jxr_javadoccomment">     * @return true if all are present and long enough</em>
+<a class="jxr_linenumber" name="L580" href="#L580">580</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L581" href="#L581">581</a>     <em class="jxr_comment">// Only iterates the array and reads from it; nothing is stored into it and it does not escape, so the</em>
+<a class="jxr_linenumber" name="L582" href="#L582">582</a>     <em class="jxr_comment">// generic varargs array cannot be polluted.</em>
+<a class="jxr_linenumber" name="L583" href="#L583">583</a>     @SafeVarargs
+<a class="jxr_linenumber" name="L584" href="#L584">584</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> hasAll(<strong class="jxr_keyword">int</strong> size, @Nullable List&lt;Long&gt;... lists) {
+<a class="jxr_linenumber" name="L585" href="#L585">585</a>         <strong class="jxr_keyword">for</strong> (List&lt;Long&gt; list : lists) {
+<a class="jxr_linenumber" name="L586" href="#L586">586</a>             <strong class="jxr_keyword">if</strong> (list == <strong class="jxr_keyword">null</strong> || list.size() &lt; size) {
+<a class="jxr_linenumber" name="L587" href="#L587">587</a>                 <strong class="jxr_keyword">return</strong> false;
+<a class="jxr_linenumber" name="L588" href="#L588">588</a>             }
+<a class="jxr_linenumber" name="L589" href="#L589">589</a>         }
+<a class="jxr_linenumber" name="L590" href="#L590">590</a>         <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L591" href="#L591">591</a>     }
+<a class="jxr_linenumber" name="L592" href="#L592">592</a> 
+<a class="jxr_linenumber" name="L593" href="#L593">593</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L594" href="#L594">594</a> <em class="jxr_javadoccomment">     * Every processor feature {@code IsProcessorFeaturePresent()} accepts, mirroring the {@code PF_} defines in</em>
+<a class="jxr_linenumber" name="L595" href="#L595">595</a> <em class="jxr_javadoccomment">     * {@code winnt.h}. Windows returns false for a feature its build does not know, so the whole set can be queried on</em>
+<a class="jxr_linenumber" name="L596" href="#L596">596</a> <em class="jxr_javadoccomment">     * any version.</em>
+<a class="jxr_linenumber" name="L597" href="#L597">597</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L598" href="#L598">598</a>     <strong class="jxr_keyword">private</strong> enum ProcessorFeature {
+<a class="jxr_linenumber" name="L599" href="#L599">599</a>         PF_FLOATING_POINT_PRECISION_ERRATA(0), PF_FLOATING_POINT_EMULATED(1), PF_COMPARE_EXCHANGE_DOUBLE(2),
+<a class="jxr_linenumber" name="L600" href="#L600">600</a>         PF_MMX_INSTRUCTIONS_AVAILABLE(3), PF_PPC_MOVEMEM_64BIT_OK(4), PF_ALPHA_BYTE_INSTRUCTIONS(5),
+<a class="jxr_linenumber" name="L601" href="#L601">601</a>         PF_XMMI_INSTRUCTIONS_AVAILABLE(6), PF_3DNOW_INSTRUCTIONS_AVAILABLE(7), PF_RDTSC_INSTRUCTION_AVAILABLE(8),
+<a class="jxr_linenumber" name="L602" href="#L602">602</a>         PF_PAE_ENABLED(9), PF_XMMI64_INSTRUCTIONS_AVAILABLE(10), PF_SSE_DAZ_MODE_AVAILABLE(11), PF_NX_ENABLED(12),
+<a class="jxr_linenumber" name="L603" href="#L603">603</a>         PF_SSE3_INSTRUCTIONS_AVAILABLE(13), PF_COMPARE_EXCHANGE128(14), PF_COMPARE64_EXCHANGE128(15),
+<a class="jxr_linenumber" name="L604" href="#L604">604</a>         PF_CHANNELS_ENABLED(16), PF_XSAVE_ENABLED(17), PF_ARM_VFP_32_REGISTERS_AVAILABLE(18),
+<a class="jxr_linenumber" name="L605" href="#L605">605</a>         PF_ARM_NEON_INSTRUCTIONS_AVAILABLE(19), PF_SECOND_LEVEL_ADDRESS_TRANSLATION(20), PF_VIRT_FIRMWARE_ENABLED(21),
+<a class="jxr_linenumber" name="L606" href="#L606">606</a>         PF_RDWRFSGSBASE_AVAILABLE(22), PF_FASTFAIL_AVAILABLE(23), PF_ARM_DIVIDE_INSTRUCTION_AVAILABLE(24),
+<a class="jxr_linenumber" name="L607" href="#L607">607</a>         PF_ARM_64BIT_LOADSTORE_ATOMIC(25), PF_ARM_EXTERNAL_CACHE_AVAILABLE(26), PF_ARM_FMAC_INSTRUCTIONS_AVAILABLE(27),
+<a class="jxr_linenumber" name="L608" href="#L608">608</a>         PF_RDRAND_INSTRUCTION_AVAILABLE(28), PF_ARM_V8_INSTRUCTIONS_AVAILABLE(29),
+<a class="jxr_linenumber" name="L609" href="#L609">609</a>         PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE(30), PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE(31),
+<a class="jxr_linenumber" name="L610" href="#L610">610</a>         PF_RDTSCP_INSTRUCTION_AVAILABLE(32), PF_RDPID_INSTRUCTION_AVAILABLE(33),
+<a class="jxr_linenumber" name="L611" href="#L611">611</a>         PF_ARM_V81_ATOMIC_INSTRUCTIONS_AVAILABLE(34), PF_MONITORX_INSTRUCTION_AVAILABLE(35),
+<a class="jxr_linenumber" name="L612" href="#L612">612</a>         PF_SSSE3_INSTRUCTIONS_AVAILABLE(36), PF_SSE4_1_INSTRUCTIONS_AVAILABLE(37), PF_SSE4_2_INSTRUCTIONS_AVAILABLE(38),
+<a class="jxr_linenumber" name="L613" href="#L613">613</a>         PF_AVX_INSTRUCTIONS_AVAILABLE(39), PF_AVX2_INSTRUCTIONS_AVAILABLE(40), PF_AVX512F_INSTRUCTIONS_AVAILABLE(41),
+<a class="jxr_linenumber" name="L614" href="#L614">614</a>         PF_ERMS_AVAILABLE(42), PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE(43), PF_ARM_V83_JSCVT_INSTRUCTIONS_AVAILABLE(44),
+<a class="jxr_linenumber" name="L615" href="#L615">615</a>         PF_ARM_V83_LRCPC_INSTRUCTIONS_AVAILABLE(45), PF_ARM_SVE_INSTRUCTIONS_AVAILABLE(46),
+<a class="jxr_linenumber" name="L616" href="#L616">616</a>         PF_ARM_SVE2_INSTRUCTIONS_AVAILABLE(47), PF_ARM_SVE2_1_INSTRUCTIONS_AVAILABLE(48),
+<a class="jxr_linenumber" name="L617" href="#L617">617</a>         PF_ARM_SVE_AES_INSTRUCTIONS_AVAILABLE(49), PF_ARM_SVE_PMULL128_INSTRUCTIONS_AVAILABLE(50),
+<a class="jxr_linenumber" name="L618" href="#L618">618</a>         PF_ARM_SVE_BITPERM_INSTRUCTIONS_AVAILABLE(51), PF_ARM_SVE_BF16_INSTRUCTIONS_AVAILABLE(52),
+<a class="jxr_linenumber" name="L619" href="#L619">619</a>         PF_ARM_SVE_EBF16_INSTRUCTIONS_AVAILABLE(53), PF_ARM_SVE_B16B16_INSTRUCTIONS_AVAILABLE(54),
+<a class="jxr_linenumber" name="L620" href="#L620">620</a>         PF_ARM_SVE_SHA3_INSTRUCTIONS_AVAILABLE(55), PF_ARM_SVE_SM4_INSTRUCTIONS_AVAILABLE(56),
+<a class="jxr_linenumber" name="L621" href="#L621">621</a>         PF_ARM_SVE_I8MM_INSTRUCTIONS_AVAILABLE(57), PF_ARM_SVE_F32MM_INSTRUCTIONS_AVAILABLE(58),
+<a class="jxr_linenumber" name="L622" href="#L622">622</a>         PF_ARM_SVE_F64MM_INSTRUCTIONS_AVAILABLE(59), PF_BMI2_INSTRUCTIONS_AVAILABLE(60),
+<a class="jxr_linenumber" name="L623" href="#L623">623</a>         PF_MOVDIR64B_INSTRUCTION_AVAILABLE(61), PF_ARM_LSE2_AVAILABLE(62), PF_RESERVED_FEATURE(63),
+<a class="jxr_linenumber" name="L624" href="#L624">624</a>         PF_ARM_SHA3_INSTRUCTIONS_AVAILABLE(64), PF_ARM_SHA512_INSTRUCTIONS_AVAILABLE(65),
+<a class="jxr_linenumber" name="L625" href="#L625">625</a>         PF_ARM_V82_I8MM_INSTRUCTIONS_AVAILABLE(66), PF_ARM_V82_FP16_INSTRUCTIONS_AVAILABLE(67),
+<a class="jxr_linenumber" name="L626" href="#L626">626</a>         PF_ARM_V86_BF16_INSTRUCTIONS_AVAILABLE(68), PF_ARM_V86_EBF16_INSTRUCTIONS_AVAILABLE(69),
+<a class="jxr_linenumber" name="L627" href="#L627">627</a>         PF_ARM_SME_INSTRUCTIONS_AVAILABLE(70), PF_ARM_SME2_INSTRUCTIONS_AVAILABLE(71),
+<a class="jxr_linenumber" name="L628" href="#L628">628</a>         PF_ARM_SME2_1_INSTRUCTIONS_AVAILABLE(72), PF_ARM_SME2_2_INSTRUCTIONS_AVAILABLE(73),
+<a class="jxr_linenumber" name="L629" href="#L629">629</a>         PF_ARM_SME_AES_INSTRUCTIONS_AVAILABLE(74), PF_ARM_SME_SBITPERM_INSTRUCTIONS_AVAILABLE(75),
+<a class="jxr_linenumber" name="L630" href="#L630">630</a>         PF_ARM_SME_SF8MM4_INSTRUCTIONS_AVAILABLE(76), PF_ARM_SME_SF8MM8_INSTRUCTIONS_AVAILABLE(77),
+<a class="jxr_linenumber" name="L631" href="#L631">631</a>         PF_ARM_SME_SF8DP2_INSTRUCTIONS_AVAILABLE(78), PF_ARM_SME_SF8DP4_INSTRUCTIONS_AVAILABLE(79),
+<a class="jxr_linenumber" name="L632" href="#L632">632</a>         PF_ARM_SME_SF8FMA_INSTRUCTIONS_AVAILABLE(80), PF_ARM_SME_F8F32_INSTRUCTIONS_AVAILABLE(81),
+<a class="jxr_linenumber" name="L633" href="#L633">633</a>         PF_ARM_SME_F8F16_INSTRUCTIONS_AVAILABLE(82), PF_ARM_SME_F16F16_INSTRUCTIONS_AVAILABLE(83),
+<a class="jxr_linenumber" name="L634" href="#L634">634</a>         PF_ARM_SME_B16B16_INSTRUCTIONS_AVAILABLE(84), PF_ARM_SME_F64F64_INSTRUCTIONS_AVAILABLE(85),
+<a class="jxr_linenumber" name="L635" href="#L635">635</a>         PF_ARM_SME_I16I64_INSTRUCTIONS_AVAILABLE(86), PF_ARM_SME_LUTv2_INSTRUCTIONS_AVAILABLE(87),
+<a class="jxr_linenumber" name="L636" href="#L636">636</a>         PF_ARM_SME_FA64_INSTRUCTIONS_AVAILABLE(88), PF_UMONITOR_INSTRUCTION_AVAILABLE(89);
+<a class="jxr_linenumber" name="L637" href="#L637">637</a> 
+<a class="jxr_linenumber" name="L638" href="#L638">638</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> value;
+<a class="jxr_linenumber" name="L639" href="#L639">639</a> 
+<a class="jxr_linenumber" name="L640" href="#L640">640</a>         ProcessorFeature(<strong class="jxr_keyword">int</strong> value) {
+<a class="jxr_linenumber" name="L641" href="#L641">641</a>             <strong class="jxr_keyword">this</strong>.value = value;
+<a class="jxr_linenumber" name="L642" href="#L642">642</a>         }
+<a class="jxr_linenumber" name="L643" href="#L643">643</a>     }
+<a class="jxr_linenumber" name="L644" href="#L644">644</a> 
+<a class="jxr_linenumber" name="L645" href="#L645">645</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L646" href="#L646">646</a> <em class="jxr_javadoccomment">     * Collects the processor features reported as present.</em>
+<a class="jxr_linenumber" name="L647" href="#L647">647</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L648" href="#L648">648</a> <em class="jxr_javadoccomment">     * @param featurePresent Tests one feature value, normally the platform's {@code IsProcessorFeaturePresent()}</em>
+<a class="jxr_linenumber" name="L649" href="#L649">649</a> <em class="jxr_javadoccomment">     * @return The names of the features present, in ascending feature order</em>
+<a class="jxr_linenumber" name="L650" href="#L650">650</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L651" href="#L651">651</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> List&lt;String&gt; queryFeatureFlags(IntPredicate featurePresent) {
+<a class="jxr_linenumber" name="L652" href="#L652">652</a>         <strong class="jxr_keyword">return</strong> Arrays.stream(ProcessorFeature.values()).filter(feature -&gt; featurePresent.test(feature.value))
+<a class="jxr_linenumber" name="L653" href="#L653">653</a>                 .map(ProcessorFeature::name).collect(Collectors.toList());
+<a class="jxr_linenumber" name="L654" href="#L654">654</a>     }
+<a class="jxr_linenumber" name="L655" href="#L655">655</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

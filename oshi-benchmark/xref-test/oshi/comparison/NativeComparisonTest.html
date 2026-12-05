@@ -978,7 +978,7 @@
 <a class="jxr_linenumber" name="L970" href="#L970">970</a>             <strong class="jxr_keyword">for</strong> (OSSession j : jnaSessions) {
 <a class="jxr_linenumber" name="L971" href="#L971">971</a>                 String key = j.getUserName() + <span class="jxr_string">"|"</span> + j.getTerminalDevice();
 <a class="jxr_linenumber" name="L972" href="#L972">972</a>                 OSSession f = ffmByKey.get(key);
-<a class="jxr_linenumber" name="L973" href="#L973">973</a>                 assertThat(f).as(<span class="jxr_string">"session %s"</span>, key).isNotNull();
+<a class="jxr_linenumber" name="L973" href="#L973">973</a>                 assertThat(f).as(<span class="jxr_string">"session %s; jna=%s ffm=%s"</span>, key, jnaSessions, ffmSessions).isNotNull();
 <a class="jxr_linenumber" name="L974" href="#L974">974</a>                 assertThat(f.getHost()).as(<span class="jxr_string">"session[%s].host"</span>, key).isEqualTo(j.getHost());
 <a class="jxr_linenumber" name="L975" href="#L975">975</a>                 <em class="jxr_comment">// Login times should be within 1 second of each other</em>
 <a class="jxr_linenumber" name="L976" href="#L976">976</a>                 assertThat(Math.abs(f.getLoginTime() - j.getLoginTime())).as(<span class="jxr_string">"session[%s].loginTime"</span>, key)
@@ -1020,149 +1020,152 @@
 <a class="jxr_linenumber" name="L1012" href="#L1012">1012</a>         assertThat(ffmThread).isNotNull();
 <a class="jxr_linenumber" name="L1013" href="#L1013">1013</a>         assertThat(ffmThread.getThreadId()).isEqualTo(jnaThread.getThreadId());
 <a class="jxr_linenumber" name="L1014" href="#L1014">1014</a>         assertThat(ffmThread.getOwningProcessId()).isEqualTo(jnaThread.getOwningProcessId());
-<a class="jxr_linenumber" name="L1015" href="#L1015">1015</a>         assertThat(ffmThread.getName()).isEqualTo(jnaThread.getName());
-<a class="jxr_linenumber" name="L1016" href="#L1016">1016</a>     }
-<a class="jxr_linenumber" name="L1017" href="#L1017">1017</a> 
-<a class="jxr_linenumber" name="L1018" href="#L1018">1018</a>     <em class="jxr_comment">// ---- OS: Desktop Windows ----</em>
-<a class="jxr_linenumber" name="L1019" href="#L1019">1019</a> 
-<a class="jxr_linenumber" name="L1020" href="#L1020">1020</a>     @Test
-<a class="jxr_linenumber" name="L1021" href="#L1021">1021</a>     <strong class="jxr_keyword">void</strong> desktopWindows() {
-<a class="jxr_linenumber" name="L1022" href="#L1022">1022</a>         <em class="jxr_comment">// Desktop windows can change rapidly; just verify both return non-null lists</em>
-<a class="jxr_linenumber" name="L1023" href="#L1023">1023</a>         assertThat(ffmOs.getDesktopWindows(<strong class="jxr_keyword">true</strong>)).isNotNull();
-<a class="jxr_linenumber" name="L1024" href="#L1024">1024</a>         assertThat(jnaOs.getDesktopWindows(<strong class="jxr_keyword">true</strong>)).isNotNull();
-<a class="jxr_linenumber" name="L1025" href="#L1025">1025</a>     }
-<a class="jxr_linenumber" name="L1026" href="#L1026">1026</a> 
-<a class="jxr_linenumber" name="L1027" href="#L1027">1027</a>     <em class="jxr_comment">// ---- OS: Installed Applications ----</em>
-<a class="jxr_linenumber" name="L1028" href="#L1028">1028</a> 
-<a class="jxr_linenumber" name="L1029" href="#L1029">1029</a>     @Test
-<a class="jxr_linenumber" name="L1030" href="#L1030">1030</a>     <strong class="jxr_keyword">void</strong> installedApplications() {
-<a class="jxr_linenumber" name="L1031" href="#L1031">1031</a>         Set&lt;String&gt; jna = jnaOs.getInstalledApplications().stream().map(ApplicationInfo::getName)
-<a class="jxr_linenumber" name="L1032" href="#L1032">1032</a>                 .collect(Collectors.toSet());
-<a class="jxr_linenumber" name="L1033" href="#L1033">1033</a>         Set&lt;String&gt; ffm = ffmOs.getInstalledApplications().stream().map(ApplicationInfo::getName)
-<a class="jxr_linenumber" name="L1034" href="#L1034">1034</a>                 .collect(Collectors.toSet());
-<a class="jxr_linenumber" name="L1035" href="#L1035">1035</a>         <em class="jxr_comment">// Apps can be installed/uninstalled between calls; compare name sets with tolerance</em>
-<a class="jxr_linenumber" name="L1036" href="#L1036">1036</a>         assertWithinRatio(ffm.size(), jna.size(), 0.05, <span class="jxr_string">"installedApplications.size"</span>);
-<a class="jxr_linenumber" name="L1037" href="#L1037">1037</a>     }
-<a class="jxr_linenumber" name="L1038" href="#L1038">1038</a> 
-<a class="jxr_linenumber" name="L1039" href="#L1039">1039</a>     <em class="jxr_comment">// ---- OS: Processes (structural) ----</em>
-<a class="jxr_linenumber" name="L1040" href="#L1040">1040</a> 
-<a class="jxr_linenumber" name="L1041" href="#L1041">1041</a>     @RetryingComparison
-<a class="jxr_linenumber" name="L1042" href="#L1042">1042</a>     <strong class="jxr_keyword">void</strong> processListStructure() {
-<a class="jxr_linenumber" name="L1043" href="#L1043">1043</a>         <em class="jxr_comment">// Both should return a non-empty process list</em>
-<a class="jxr_linenumber" name="L1044" href="#L1044">1044</a>         List&lt;OSProcess&gt; jna = jnaOs.getProcesses(<strong class="jxr_keyword">null</strong>, <strong class="jxr_keyword">null</strong>, 0);
-<a class="jxr_linenumber" name="L1045" href="#L1045">1045</a>         List&lt;OSProcess&gt; ffm = ffmOs.getProcesses(<strong class="jxr_keyword">null</strong>, <strong class="jxr_keyword">null</strong>, 0);
-<a class="jxr_linenumber" name="L1046" href="#L1046">1046</a>         assertThat(ffm).isNotEmpty();
-<a class="jxr_linenumber" name="L1047" href="#L1047">1047</a>         <em class="jxr_comment">// A VM runs few enough processes that one starting or exiting between the reads moves the ratio by several %</em>
-<a class="jxr_linenumber" name="L1048" href="#L1048">1048</a>         assertWithinRatio(ffm.size(), jna.size(), 0.15, <span class="jxr_string">"processCount"</span>);
-<a class="jxr_linenumber" name="L1049" href="#L1049">1049</a> 
-<a class="jxr_linenumber" name="L1050" href="#L1050">1050</a>         <em class="jxr_comment">// The longest-lived processes should be present in both lists</em>
-<a class="jxr_linenumber" name="L1051" href="#L1051">1051</a>         List&lt;OSProcess&gt; jnaSorted = jna.stream().sorted(Comparator.comparingLong(OSProcess::getStartTime)).limit(10)
-<a class="jxr_linenumber" name="L1052" href="#L1052">1052</a>                 .toList();
-<a class="jxr_linenumber" name="L1053" href="#L1053">1053</a>         Map&lt;Integer, OSProcess&gt; ffmByPid = ffm.stream()
-<a class="jxr_linenumber" name="L1054" href="#L1054">1054</a>                 .collect(Collectors.toMap(OSProcess::getProcessID, Function.identity(), (a, b) -&gt; a));
-<a class="jxr_linenumber" name="L1055" href="#L1055">1055</a>         <strong class="jxr_keyword">for</strong> (OSProcess j : jnaSorted) {
-<a class="jxr_linenumber" name="L1056" href="#L1056">1056</a>             OSProcess f = ffmByPid.get(j.getProcessID());
-<a class="jxr_linenumber" name="L1057" href="#L1057">1057</a>             <strong class="jxr_keyword">if</strong> (f != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L1058" href="#L1058">1058</a>                 <em class="jxr_comment">// Kernel worker threads (kworker) are renamed dynamically based on current work; skip name check</em>
-<a class="jxr_linenumber" name="L1059" href="#L1059">1059</a>                 <strong class="jxr_keyword">if</strong> (!j.getName().startsWith(<span class="jxr_string">"kworker/"</span>)) {
-<a class="jxr_linenumber" name="L1060" href="#L1060">1060</a>                     assertThat(f.getName()).as(<span class="jxr_string">"process[%d].name"</span>, j.getProcessID()).isEqualTo(j.getName());
-<a class="jxr_linenumber" name="L1061" href="#L1061">1061</a>                 }
-<a class="jxr_linenumber" name="L1062" href="#L1062">1062</a>                 assertStartTimeMatches(f.getStartTime(), j.getStartTime(),
-<a class="jxr_linenumber" name="L1063" href="#L1063">1063</a>                         <span class="jxr_string">"process["</span> + j.getProcessID() + <span class="jxr_string">"].startTime"</span>);
-<a class="jxr_linenumber" name="L1064" href="#L1064">1064</a>             }
-<a class="jxr_linenumber" name="L1065" href="#L1065">1065</a>         }
-<a class="jxr_linenumber" name="L1066" href="#L1066">1066</a>     }
-<a class="jxr_linenumber" name="L1067" href="#L1067">1067</a> 
-<a class="jxr_linenumber" name="L1068" href="#L1068">1068</a>     <em class="jxr_comment">// ---- OS: Threads of current process ----</em>
-<a class="jxr_linenumber" name="L1069" href="#L1069">1069</a> 
-<a class="jxr_linenumber" name="L1070" href="#L1070">1070</a>     @RetryingComparison
-<a class="jxr_linenumber" name="L1071" href="#L1071">1071</a>     <strong class="jxr_keyword">void</strong> currentProcessThreads() {
-<a class="jxr_linenumber" name="L1072" href="#L1072">1072</a>         <strong class="jxr_keyword">int</strong> pid = jnaOs.getProcessId();
-<a class="jxr_linenumber" name="L1073" href="#L1073">1073</a>         OSProcess jna = jnaOs.getProcess(pid);
-<a class="jxr_linenumber" name="L1074" href="#L1074">1074</a>         OSProcess ffm = ffmOs.getProcess(pid);
-<a class="jxr_linenumber" name="L1075" href="#L1075">1075</a>         List&lt;OSThread&gt; jnaThreads = jna.getThreadDetails();
-<a class="jxr_linenumber" name="L1076" href="#L1076">1076</a>         List&lt;OSThread&gt; ffmThreads = ffm.getThreadDetails();
-<a class="jxr_linenumber" name="L1077" href="#L1077">1077</a>         <em class="jxr_comment">// A ps taken while the JVM is inside posix_spawn sees every LWP as the kernel's zombie view (see</em>
-<a class="jxr_linenumber" name="L1078" href="#L1078">1078</a>         <em class="jxr_comment">// isDegradedOnNetBsd), and the invalid-thread filter then leaves none; a live JVM always has threads</em>
-<a class="jxr_linenumber" name="L1079" href="#L1079">1079</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> attempt = 0; attempt &lt; 10 &amp;&amp; isNetBsd() &amp;&amp; (jnaThreads.isEmpty() || ffmThreads.isEmpty()); attempt++) {
-<a class="jxr_linenumber" name="L1080" href="#L1080">1080</a>             Util.sleep(50);
-<a class="jxr_linenumber" name="L1081" href="#L1081">1081</a>             jnaThreads = jna.getThreadDetails();
-<a class="jxr_linenumber" name="L1082" href="#L1082">1082</a>             ffmThreads = ffm.getThreadDetails();
-<a class="jxr_linenumber" name="L1083" href="#L1083">1083</a>         }
-<a class="jxr_linenumber" name="L1084" href="#L1084">1084</a>         <em class="jxr_comment">// Two empty lists would compare equal without comparing anything</em>
-<a class="jxr_linenumber" name="L1085" href="#L1085">1085</a>         assertThat(jnaThreads).as(<span class="jxr_string">"JNA threadDetails"</span>).isNotEmpty();
-<a class="jxr_linenumber" name="L1086" href="#L1086">1086</a>         assertThat(ffmThreads).as(<span class="jxr_string">"FFM threadDetails"</span>).isNotEmpty();
-<a class="jxr_linenumber" name="L1087" href="#L1087">1087</a>         <em class="jxr_comment">// Thread count can change between the reads, by a large fraction of a small count</em>
-<a class="jxr_linenumber" name="L1088" href="#L1088">1088</a>         assertWithinRatio(ffmThreads.size(), jnaThreads.size(), 0.20, <span class="jxr_string">"threadDetails.size"</span>);
-<a class="jxr_linenumber" name="L1089" href="#L1089">1089</a>     }
-<a class="jxr_linenumber" name="L1090" href="#L1090">1090</a> 
-<a class="jxr_linenumber" name="L1091" href="#L1091">1091</a>     <em class="jxr_comment">// ---- Conditions ----</em>
-<a class="jxr_linenumber" name="L1092" href="#L1092">1092</a> 
-<a class="jxr_linenumber" name="L1093" href="#L1093">1093</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L1094" href="#L1094">1094</a> <em class="jxr_javadoccomment">     * The platforms with both a JNA and an FFM implementation to compare. A condition rather than {@code @EnabledOnOs},</em>
-<a class="jxr_linenumber" name="L1095" href="#L1095">1095</a> <em class="jxr_javadoccomment">     * whose OS enum has no NetBSD or DragonFly BSD constant.</em>
-<a class="jxr_linenumber" name="L1096" href="#L1096">1096</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L1097" href="#L1097">1097</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isComparedPlatform() {
-<a class="jxr_linenumber" name="L1098" href="#L1098">1098</a>         <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">switch</strong> (PlatformEnum.getCurrentPlatform()) {
-<a class="jxr_linenumber" name="L1099" href="#L1099">1099</a>             <strong class="jxr_keyword">case</strong> LINUX, MACOS, WINDOWS, FREEBSD, OPENBSD, NETBSD, DRAGONFLYBSD, SOLARIS, AIX -&gt; <strong class="jxr_keyword">true</strong>;
-<a class="jxr_linenumber" name="L1100" href="#L1100">1100</a>             <strong class="jxr_keyword">default</strong> -&gt; false;
-<a class="jxr_linenumber" name="L1101" href="#L1101">1101</a>         };
-<a class="jxr_linenumber" name="L1102" href="#L1102">1102</a>     }
-<a class="jxr_linenumber" name="L1103" href="#L1103">1103</a> 
-<a class="jxr_linenumber" name="L1104" href="#L1104">1104</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isLinux() {
-<a class="jxr_linenumber" name="L1105" href="#L1105">1105</a>         <strong class="jxr_keyword">return</strong> PlatformEnum.getCurrentPlatform() == PlatformEnum.LINUX;
-<a class="jxr_linenumber" name="L1106" href="#L1106">1106</a>     }
-<a class="jxr_linenumber" name="L1107" href="#L1107">1107</a> 
-<a class="jxr_linenumber" name="L1108" href="#L1108">1108</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isBsd() {
-<a class="jxr_linenumber" name="L1109" href="#L1109">1109</a>         PlatformEnum p = PlatformEnum.getCurrentPlatform();
-<a class="jxr_linenumber" name="L1110" href="#L1110">1110</a>         <strong class="jxr_keyword">return</strong> p == PlatformEnum.FREEBSD || p == PlatformEnum.OPENBSD || p == PlatformEnum.NETBSD
-<a class="jxr_linenumber" name="L1111" href="#L1111">1111</a>                 || p == PlatformEnum.DRAGONFLYBSD;
-<a class="jxr_linenumber" name="L1112" href="#L1112">1112</a>     }
-<a class="jxr_linenumber" name="L1113" href="#L1113">1113</a> 
-<a class="jxr_linenumber" name="L1114" href="#L1114">1114</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L1115" href="#L1115">1115</a> <em class="jxr_javadoccomment">     * Whether either snapshot was taken while the JVM was inside {@code posix_spawn}, which the other tests here do</em>
-<a class="jxr_linenumber" name="L1116" href="#L1116">1116</a> <em class="jxr_javadoccomment">     * constantly. NetBSD's kernel then reports the process as if it were a zombie, leaving the memory, priority and LWP</em>
-<a class="jxr_linenumber" name="L1117" href="#L1117">1117</a> <em class="jxr_javadoccomment">     * fields zero ({@code fill_kproc2}), and refuses to hand out its arguments, so {@code ps} substitutes</em>
-<a class="jxr_linenumber" name="L1118" href="#L1118">1118</a> <em class="jxr_javadoccomment">     * {@code (comm)} for both the command and the command-line columns ({@code sysctl_kern_proc_args} returning EBUSY).</em>
-<a class="jxr_linenumber" name="L1119" href="#L1119">1119</a> <em class="jxr_javadoccomment">     * A live JVM has neither a zero address space nor a parenthesized name, so both mark a snapshot worth taking again.</em>
-<a class="jxr_linenumber" name="L1120" href="#L1120">1120</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L1121" href="#L1121">1121</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isDegradedOnNetBsd(@Nullable OSProcess jna, @Nullable OSProcess ffm) {
-<a class="jxr_linenumber" name="L1122" href="#L1122">1122</a>         <strong class="jxr_keyword">if</strong> (!isNetBsd()) {
-<a class="jxr_linenumber" name="L1123" href="#L1123">1123</a>             <strong class="jxr_keyword">return</strong> false;
-<a class="jxr_linenumber" name="L1124" href="#L1124">1124</a>         }
-<a class="jxr_linenumber" name="L1125" href="#L1125">1125</a>         <strong class="jxr_keyword">if</strong> (jna == <strong class="jxr_keyword">null</strong> || ffm == <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L1126" href="#L1126">1126</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L1015" href="#L1015">1015</a>         <em class="jxr_comment">// A Windows thread's name ends with its index among its process's threads at the moment of the read, which</em>
+<a class="jxr_linenumber" name="L1016" href="#L1016">1016</a>         <em class="jxr_comment">// shifts when a thread starts or exits between the two reads</em>
+<a class="jxr_linenumber" name="L1017" href="#L1017">1017</a>         assertThat(ffmThread.getName().replaceFirst(<span class="jxr_string">"/&#92;&#92;d+$"</span>, <span class="jxr_string">""</span>))
+<a class="jxr_linenumber" name="L1018" href="#L1018">1018</a>                 .isEqualTo(jnaThread.getName().replaceFirst(<span class="jxr_string">"/&#92;&#92;d+$"</span>, <span class="jxr_string">""</span>));
+<a class="jxr_linenumber" name="L1019" href="#L1019">1019</a>     }
+<a class="jxr_linenumber" name="L1020" href="#L1020">1020</a> 
+<a class="jxr_linenumber" name="L1021" href="#L1021">1021</a>     <em class="jxr_comment">// ---- OS: Desktop Windows ----</em>
+<a class="jxr_linenumber" name="L1022" href="#L1022">1022</a> 
+<a class="jxr_linenumber" name="L1023" href="#L1023">1023</a>     @Test
+<a class="jxr_linenumber" name="L1024" href="#L1024">1024</a>     <strong class="jxr_keyword">void</strong> desktopWindows() {
+<a class="jxr_linenumber" name="L1025" href="#L1025">1025</a>         <em class="jxr_comment">// Desktop windows can change rapidly; just verify both return non-null lists</em>
+<a class="jxr_linenumber" name="L1026" href="#L1026">1026</a>         assertThat(ffmOs.getDesktopWindows(<strong class="jxr_keyword">true</strong>)).isNotNull();
+<a class="jxr_linenumber" name="L1027" href="#L1027">1027</a>         assertThat(jnaOs.getDesktopWindows(<strong class="jxr_keyword">true</strong>)).isNotNull();
+<a class="jxr_linenumber" name="L1028" href="#L1028">1028</a>     }
+<a class="jxr_linenumber" name="L1029" href="#L1029">1029</a> 
+<a class="jxr_linenumber" name="L1030" href="#L1030">1030</a>     <em class="jxr_comment">// ---- OS: Installed Applications ----</em>
+<a class="jxr_linenumber" name="L1031" href="#L1031">1031</a> 
+<a class="jxr_linenumber" name="L1032" href="#L1032">1032</a>     @Test
+<a class="jxr_linenumber" name="L1033" href="#L1033">1033</a>     <strong class="jxr_keyword">void</strong> installedApplications() {
+<a class="jxr_linenumber" name="L1034" href="#L1034">1034</a>         Set&lt;String&gt; jna = jnaOs.getInstalledApplications().stream().map(ApplicationInfo::getName)
+<a class="jxr_linenumber" name="L1035" href="#L1035">1035</a>                 .collect(Collectors.toSet());
+<a class="jxr_linenumber" name="L1036" href="#L1036">1036</a>         Set&lt;String&gt; ffm = ffmOs.getInstalledApplications().stream().map(ApplicationInfo::getName)
+<a class="jxr_linenumber" name="L1037" href="#L1037">1037</a>                 .collect(Collectors.toSet());
+<a class="jxr_linenumber" name="L1038" href="#L1038">1038</a>         <em class="jxr_comment">// Apps can be installed/uninstalled between calls; compare name sets with tolerance</em>
+<a class="jxr_linenumber" name="L1039" href="#L1039">1039</a>         assertWithinRatio(ffm.size(), jna.size(), 0.05, <span class="jxr_string">"installedApplications.size"</span>);
+<a class="jxr_linenumber" name="L1040" href="#L1040">1040</a>     }
+<a class="jxr_linenumber" name="L1041" href="#L1041">1041</a> 
+<a class="jxr_linenumber" name="L1042" href="#L1042">1042</a>     <em class="jxr_comment">// ---- OS: Processes (structural) ----</em>
+<a class="jxr_linenumber" name="L1043" href="#L1043">1043</a> 
+<a class="jxr_linenumber" name="L1044" href="#L1044">1044</a>     @RetryingComparison
+<a class="jxr_linenumber" name="L1045" href="#L1045">1045</a>     <strong class="jxr_keyword">void</strong> processListStructure() {
+<a class="jxr_linenumber" name="L1046" href="#L1046">1046</a>         <em class="jxr_comment">// Both should return a non-empty process list</em>
+<a class="jxr_linenumber" name="L1047" href="#L1047">1047</a>         List&lt;OSProcess&gt; jna = jnaOs.getProcesses(<strong class="jxr_keyword">null</strong>, <strong class="jxr_keyword">null</strong>, 0);
+<a class="jxr_linenumber" name="L1048" href="#L1048">1048</a>         List&lt;OSProcess&gt; ffm = ffmOs.getProcesses(<strong class="jxr_keyword">null</strong>, <strong class="jxr_keyword">null</strong>, 0);
+<a class="jxr_linenumber" name="L1049" href="#L1049">1049</a>         assertThat(ffm).isNotEmpty();
+<a class="jxr_linenumber" name="L1050" href="#L1050">1050</a>         <em class="jxr_comment">// A VM runs few enough processes that one starting or exiting between the reads moves the ratio by several %</em>
+<a class="jxr_linenumber" name="L1051" href="#L1051">1051</a>         assertWithinRatio(ffm.size(), jna.size(), 0.15, <span class="jxr_string">"processCount"</span>);
+<a class="jxr_linenumber" name="L1052" href="#L1052">1052</a> 
+<a class="jxr_linenumber" name="L1053" href="#L1053">1053</a>         <em class="jxr_comment">// The longest-lived processes should be present in both lists</em>
+<a class="jxr_linenumber" name="L1054" href="#L1054">1054</a>         List&lt;OSProcess&gt; jnaSorted = jna.stream().sorted(Comparator.comparingLong(OSProcess::getStartTime)).limit(10)
+<a class="jxr_linenumber" name="L1055" href="#L1055">1055</a>                 .toList();
+<a class="jxr_linenumber" name="L1056" href="#L1056">1056</a>         Map&lt;Integer, OSProcess&gt; ffmByPid = ffm.stream()
+<a class="jxr_linenumber" name="L1057" href="#L1057">1057</a>                 .collect(Collectors.toMap(OSProcess::getProcessID, Function.identity(), (a, b) -&gt; a));
+<a class="jxr_linenumber" name="L1058" href="#L1058">1058</a>         <strong class="jxr_keyword">for</strong> (OSProcess j : jnaSorted) {
+<a class="jxr_linenumber" name="L1059" href="#L1059">1059</a>             OSProcess f = ffmByPid.get(j.getProcessID());
+<a class="jxr_linenumber" name="L1060" href="#L1060">1060</a>             <strong class="jxr_keyword">if</strong> (f != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L1061" href="#L1061">1061</a>                 <em class="jxr_comment">// Kernel worker threads (kworker) are renamed dynamically based on current work; skip name check</em>
+<a class="jxr_linenumber" name="L1062" href="#L1062">1062</a>                 <strong class="jxr_keyword">if</strong> (!j.getName().startsWith(<span class="jxr_string">"kworker/"</span>)) {
+<a class="jxr_linenumber" name="L1063" href="#L1063">1063</a>                     assertThat(f.getName()).as(<span class="jxr_string">"process[%d].name"</span>, j.getProcessID()).isEqualTo(j.getName());
+<a class="jxr_linenumber" name="L1064" href="#L1064">1064</a>                 }
+<a class="jxr_linenumber" name="L1065" href="#L1065">1065</a>                 assertStartTimeMatches(f.getStartTime(), j.getStartTime(),
+<a class="jxr_linenumber" name="L1066" href="#L1066">1066</a>                         <span class="jxr_string">"process["</span> + j.getProcessID() + <span class="jxr_string">"].startTime"</span>);
+<a class="jxr_linenumber" name="L1067" href="#L1067">1067</a>             }
+<a class="jxr_linenumber" name="L1068" href="#L1068">1068</a>         }
+<a class="jxr_linenumber" name="L1069" href="#L1069">1069</a>     }
+<a class="jxr_linenumber" name="L1070" href="#L1070">1070</a> 
+<a class="jxr_linenumber" name="L1071" href="#L1071">1071</a>     <em class="jxr_comment">// ---- OS: Threads of current process ----</em>
+<a class="jxr_linenumber" name="L1072" href="#L1072">1072</a> 
+<a class="jxr_linenumber" name="L1073" href="#L1073">1073</a>     @RetryingComparison
+<a class="jxr_linenumber" name="L1074" href="#L1074">1074</a>     <strong class="jxr_keyword">void</strong> currentProcessThreads() {
+<a class="jxr_linenumber" name="L1075" href="#L1075">1075</a>         <strong class="jxr_keyword">int</strong> pid = jnaOs.getProcessId();
+<a class="jxr_linenumber" name="L1076" href="#L1076">1076</a>         OSProcess jna = jnaOs.getProcess(pid);
+<a class="jxr_linenumber" name="L1077" href="#L1077">1077</a>         OSProcess ffm = ffmOs.getProcess(pid);
+<a class="jxr_linenumber" name="L1078" href="#L1078">1078</a>         List&lt;OSThread&gt; jnaThreads = jna.getThreadDetails();
+<a class="jxr_linenumber" name="L1079" href="#L1079">1079</a>         List&lt;OSThread&gt; ffmThreads = ffm.getThreadDetails();
+<a class="jxr_linenumber" name="L1080" href="#L1080">1080</a>         <em class="jxr_comment">// A ps taken while the JVM is inside posix_spawn sees every LWP as the kernel's zombie view (see</em>
+<a class="jxr_linenumber" name="L1081" href="#L1081">1081</a>         <em class="jxr_comment">// isDegradedOnNetBsd), and the invalid-thread filter then leaves none; a live JVM always has threads</em>
+<a class="jxr_linenumber" name="L1082" href="#L1082">1082</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> attempt = 0; attempt &lt; 10 &amp;&amp; isNetBsd() &amp;&amp; (jnaThreads.isEmpty() || ffmThreads.isEmpty()); attempt++) {
+<a class="jxr_linenumber" name="L1083" href="#L1083">1083</a>             Util.sleep(50);
+<a class="jxr_linenumber" name="L1084" href="#L1084">1084</a>             jnaThreads = jna.getThreadDetails();
+<a class="jxr_linenumber" name="L1085" href="#L1085">1085</a>             ffmThreads = ffm.getThreadDetails();
+<a class="jxr_linenumber" name="L1086" href="#L1086">1086</a>         }
+<a class="jxr_linenumber" name="L1087" href="#L1087">1087</a>         <em class="jxr_comment">// Two empty lists would compare equal without comparing anything</em>
+<a class="jxr_linenumber" name="L1088" href="#L1088">1088</a>         assertThat(jnaThreads).as(<span class="jxr_string">"JNA threadDetails"</span>).isNotEmpty();
+<a class="jxr_linenumber" name="L1089" href="#L1089">1089</a>         assertThat(ffmThreads).as(<span class="jxr_string">"FFM threadDetails"</span>).isNotEmpty();
+<a class="jxr_linenumber" name="L1090" href="#L1090">1090</a>         <em class="jxr_comment">// Thread count can change between the reads, by a large fraction of a small count</em>
+<a class="jxr_linenumber" name="L1091" href="#L1091">1091</a>         assertWithinRatio(ffmThreads.size(), jnaThreads.size(), 0.20, <span class="jxr_string">"threadDetails.size"</span>);
+<a class="jxr_linenumber" name="L1092" href="#L1092">1092</a>     }
+<a class="jxr_linenumber" name="L1093" href="#L1093">1093</a> 
+<a class="jxr_linenumber" name="L1094" href="#L1094">1094</a>     <em class="jxr_comment">// ---- Conditions ----</em>
+<a class="jxr_linenumber" name="L1095" href="#L1095">1095</a> 
+<a class="jxr_linenumber" name="L1096" href="#L1096">1096</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1097" href="#L1097">1097</a> <em class="jxr_javadoccomment">     * The platforms with both a JNA and an FFM implementation to compare. A condition rather than {@code @EnabledOnOs},</em>
+<a class="jxr_linenumber" name="L1098" href="#L1098">1098</a> <em class="jxr_javadoccomment">     * whose OS enum has no NetBSD or DragonFly BSD constant.</em>
+<a class="jxr_linenumber" name="L1099" href="#L1099">1099</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1100" href="#L1100">1100</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isComparedPlatform() {
+<a class="jxr_linenumber" name="L1101" href="#L1101">1101</a>         <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">switch</strong> (PlatformEnum.getCurrentPlatform()) {
+<a class="jxr_linenumber" name="L1102" href="#L1102">1102</a>             <strong class="jxr_keyword">case</strong> LINUX, MACOS, WINDOWS, FREEBSD, OPENBSD, NETBSD, DRAGONFLYBSD, SOLARIS, AIX -&gt; <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L1103" href="#L1103">1103</a>             <strong class="jxr_keyword">default</strong> -&gt; false;
+<a class="jxr_linenumber" name="L1104" href="#L1104">1104</a>         };
+<a class="jxr_linenumber" name="L1105" href="#L1105">1105</a>     }
+<a class="jxr_linenumber" name="L1106" href="#L1106">1106</a> 
+<a class="jxr_linenumber" name="L1107" href="#L1107">1107</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isLinux() {
+<a class="jxr_linenumber" name="L1108" href="#L1108">1108</a>         <strong class="jxr_keyword">return</strong> PlatformEnum.getCurrentPlatform() == PlatformEnum.LINUX;
+<a class="jxr_linenumber" name="L1109" href="#L1109">1109</a>     }
+<a class="jxr_linenumber" name="L1110" href="#L1110">1110</a> 
+<a class="jxr_linenumber" name="L1111" href="#L1111">1111</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isBsd() {
+<a class="jxr_linenumber" name="L1112" href="#L1112">1112</a>         PlatformEnum p = PlatformEnum.getCurrentPlatform();
+<a class="jxr_linenumber" name="L1113" href="#L1113">1113</a>         <strong class="jxr_keyword">return</strong> p == PlatformEnum.FREEBSD || p == PlatformEnum.OPENBSD || p == PlatformEnum.NETBSD
+<a class="jxr_linenumber" name="L1114" href="#L1114">1114</a>                 || p == PlatformEnum.DRAGONFLYBSD;
+<a class="jxr_linenumber" name="L1115" href="#L1115">1115</a>     }
+<a class="jxr_linenumber" name="L1116" href="#L1116">1116</a> 
+<a class="jxr_linenumber" name="L1117" href="#L1117">1117</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1118" href="#L1118">1118</a> <em class="jxr_javadoccomment">     * Whether either snapshot was taken while the JVM was inside {@code posix_spawn}, which the other tests here do</em>
+<a class="jxr_linenumber" name="L1119" href="#L1119">1119</a> <em class="jxr_javadoccomment">     * constantly. NetBSD's kernel then reports the process as if it were a zombie, leaving the memory, priority and LWP</em>
+<a class="jxr_linenumber" name="L1120" href="#L1120">1120</a> <em class="jxr_javadoccomment">     * fields zero ({@code fill_kproc2}), and refuses to hand out its arguments, so {@code ps} substitutes</em>
+<a class="jxr_linenumber" name="L1121" href="#L1121">1121</a> <em class="jxr_javadoccomment">     * {@code (comm)} for both the command and the command-line columns ({@code sysctl_kern_proc_args} returning EBUSY).</em>
+<a class="jxr_linenumber" name="L1122" href="#L1122">1122</a> <em class="jxr_javadoccomment">     * A live JVM has neither a zero address space nor a parenthesized name, so both mark a snapshot worth taking again.</em>
+<a class="jxr_linenumber" name="L1123" href="#L1123">1123</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1124" href="#L1124">1124</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isDegradedOnNetBsd(@Nullable OSProcess jna, @Nullable OSProcess ffm) {
+<a class="jxr_linenumber" name="L1125" href="#L1125">1125</a>         <strong class="jxr_keyword">if</strong> (!isNetBsd()) {
+<a class="jxr_linenumber" name="L1126" href="#L1126">1126</a>             <strong class="jxr_keyword">return</strong> false;
 <a class="jxr_linenumber" name="L1127" href="#L1127">1127</a>         }
-<a class="jxr_linenumber" name="L1128" href="#L1128">1128</a>         <em class="jxr_comment">// A live process has an address space, a path and arguments; any missing means the read was refused</em>
-<a class="jxr_linenumber" name="L1129" href="#L1129">1129</a>         <strong class="jxr_keyword">return</strong> jna.getVirtualSize() == 0 || ffm.getVirtualSize() == 0 || jna.getPath().isEmpty()
-<a class="jxr_linenumber" name="L1130" href="#L1130">1130</a>                 || ffm.getPath().isEmpty() || jna.getCommandLine().isEmpty() || ffm.getCommandLine().isEmpty();
-<a class="jxr_linenumber" name="L1131" href="#L1131">1131</a>     }
-<a class="jxr_linenumber" name="L1132" href="#L1132">1132</a> 
-<a class="jxr_linenumber" name="L1133" href="#L1133">1133</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isNetBsd() {
-<a class="jxr_linenumber" name="L1134" href="#L1134">1134</a>         <strong class="jxr_keyword">return</strong> PlatformEnum.getCurrentPlatform() == PlatformEnum.NETBSD;
-<a class="jxr_linenumber" name="L1135" href="#L1135">1135</a>     }
-<a class="jxr_linenumber" name="L1136" href="#L1136">1136</a> 
-<a class="jxr_linenumber" name="L1137" href="#L1137">1137</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isSolaris() {
-<a class="jxr_linenumber" name="L1138" href="#L1138">1138</a>         <strong class="jxr_keyword">return</strong> PlatformEnum.getCurrentPlatform() == PlatformEnum.SOLARIS;
-<a class="jxr_linenumber" name="L1139" href="#L1139">1139</a>     }
-<a class="jxr_linenumber" name="L1140" href="#L1140">1140</a> 
-<a class="jxr_linenumber" name="L1141" href="#L1141">1141</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L1142" href="#L1142">1142</a> <em class="jxr_javadoccomment">     * On FreeBSD/OpenBSD/NetBSD/DragonFly, OSProcess#getStartTime() is derived as {@code now - elapsedTime} where</em>
-<a class="jxr_linenumber" name="L1143" href="#L1143">1143</a> <em class="jxr_javadoccomment">     * elapsedTime is the seconds-resolution {@code ps -o etimes/etime} value. JNA and FFM each capture {@code now} at</em>
-<a class="jxr_linenumber" name="L1144" href="#L1144">1144</a> <em class="jxr_javadoccomment">     * slightly different timestamps, so the derived startTimes can differ by tens of milliseconds. Linux/Mac/Windows</em>
-<a class="jxr_linenumber" name="L1145" href="#L1145">1145</a> <em class="jxr_javadoccomment">     * expose the kernel's exact start time, so they keep strict equality.</em>
-<a class="jxr_linenumber" name="L1146" href="#L1146">1146</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L1147" href="#L1147">1147</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> assertStartTimeMatches(<strong class="jxr_keyword">long</strong> actual, <strong class="jxr_keyword">long</strong> expected, String description) {
-<a class="jxr_linenumber" name="L1148" href="#L1148">1148</a>         <strong class="jxr_keyword">if</strong> (isBsd()) {
-<a class="jxr_linenumber" name="L1149" href="#L1149">1149</a>             assertThat(Math.abs(actual - expected)).as(description + <span class="jxr_string">" (BSD tolerance)"</span>).isLessThanOrEqualTo(2000L);
-<a class="jxr_linenumber" name="L1150" href="#L1150">1150</a>         } <strong class="jxr_keyword">else</strong> {
-<a class="jxr_linenumber" name="L1151" href="#L1151">1151</a>             assertThat(actual).as(description).isEqualTo(expected);
-<a class="jxr_linenumber" name="L1152" href="#L1152">1152</a>         }
-<a class="jxr_linenumber" name="L1153" href="#L1153">1153</a>     }
-<a class="jxr_linenumber" name="L1154" href="#L1154">1154</a> 
-<a class="jxr_linenumber" name="L1155" href="#L1155">1155</a>     <em class="jxr_comment">// ---- Helpers ----</em>
-<a class="jxr_linenumber" name="L1156" href="#L1156">1156</a> 
-<a class="jxr_linenumber" name="L1157" href="#L1157">1157</a> }
+<a class="jxr_linenumber" name="L1128" href="#L1128">1128</a>         <strong class="jxr_keyword">if</strong> (jna == <strong class="jxr_keyword">null</strong> || ffm == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L1129" href="#L1129">1129</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L1130" href="#L1130">1130</a>         }
+<a class="jxr_linenumber" name="L1131" href="#L1131">1131</a>         <em class="jxr_comment">// A live process has an address space, a path and arguments; any missing means the read was refused</em>
+<a class="jxr_linenumber" name="L1132" href="#L1132">1132</a>         <strong class="jxr_keyword">return</strong> jna.getVirtualSize() == 0 || ffm.getVirtualSize() == 0 || jna.getPath().isEmpty()
+<a class="jxr_linenumber" name="L1133" href="#L1133">1133</a>                 || ffm.getPath().isEmpty() || jna.getCommandLine().isEmpty() || ffm.getCommandLine().isEmpty();
+<a class="jxr_linenumber" name="L1134" href="#L1134">1134</a>     }
+<a class="jxr_linenumber" name="L1135" href="#L1135">1135</a> 
+<a class="jxr_linenumber" name="L1136" href="#L1136">1136</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isNetBsd() {
+<a class="jxr_linenumber" name="L1137" href="#L1137">1137</a>         <strong class="jxr_keyword">return</strong> PlatformEnum.getCurrentPlatform() == PlatformEnum.NETBSD;
+<a class="jxr_linenumber" name="L1138" href="#L1138">1138</a>     }
+<a class="jxr_linenumber" name="L1139" href="#L1139">1139</a> 
+<a class="jxr_linenumber" name="L1140" href="#L1140">1140</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isSolaris() {
+<a class="jxr_linenumber" name="L1141" href="#L1141">1141</a>         <strong class="jxr_keyword">return</strong> PlatformEnum.getCurrentPlatform() == PlatformEnum.SOLARIS;
+<a class="jxr_linenumber" name="L1142" href="#L1142">1142</a>     }
+<a class="jxr_linenumber" name="L1143" href="#L1143">1143</a> 
+<a class="jxr_linenumber" name="L1144" href="#L1144">1144</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1145" href="#L1145">1145</a> <em class="jxr_javadoccomment">     * On FreeBSD/OpenBSD/NetBSD/DragonFly, OSProcess#getStartTime() is derived as {@code now - elapsedTime} where</em>
+<a class="jxr_linenumber" name="L1146" href="#L1146">1146</a> <em class="jxr_javadoccomment">     * elapsedTime is the seconds-resolution {@code ps -o etimes/etime} value. JNA and FFM each capture {@code now} at</em>
+<a class="jxr_linenumber" name="L1147" href="#L1147">1147</a> <em class="jxr_javadoccomment">     * slightly different timestamps, so the derived startTimes can differ by tens of milliseconds. Linux/Mac/Windows</em>
+<a class="jxr_linenumber" name="L1148" href="#L1148">1148</a> <em class="jxr_javadoccomment">     * expose the kernel's exact start time, so they keep strict equality.</em>
+<a class="jxr_linenumber" name="L1149" href="#L1149">1149</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1150" href="#L1150">1150</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> assertStartTimeMatches(<strong class="jxr_keyword">long</strong> actual, <strong class="jxr_keyword">long</strong> expected, String description) {
+<a class="jxr_linenumber" name="L1151" href="#L1151">1151</a>         <strong class="jxr_keyword">if</strong> (isBsd()) {
+<a class="jxr_linenumber" name="L1152" href="#L1152">1152</a>             assertThat(Math.abs(actual - expected)).as(description + <span class="jxr_string">" (BSD tolerance)"</span>).isLessThanOrEqualTo(2000L);
+<a class="jxr_linenumber" name="L1153" href="#L1153">1153</a>         } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L1154" href="#L1154">1154</a>             assertThat(actual).as(description).isEqualTo(expected);
+<a class="jxr_linenumber" name="L1155" href="#L1155">1155</a>         }
+<a class="jxr_linenumber" name="L1156" href="#L1156">1156</a>     }
+<a class="jxr_linenumber" name="L1157" href="#L1157">1157</a> 
+<a class="jxr_linenumber" name="L1158" href="#L1158">1158</a>     <em class="jxr_comment">// ---- Helpers ----</em>
+<a class="jxr_linenumber" name="L1159" href="#L1159">1159</a> 
+<a class="jxr_linenumber" name="L1160" href="#L1160">1160</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

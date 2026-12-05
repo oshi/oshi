@@ -68,56 +68,63 @@
 <a class="jxr_linenumber" name="L60" href="#L60">60</a>      }
 <a class="jxr_linenumber" name="L61" href="#L61">61</a>  
 <a class="jxr_linenumber" name="L62" href="#L62">62</a>      @Test
-<a class="jxr_linenumber" name="L63" href="#L63">63</a>      <strong class="jxr_keyword">void</strong> testQueryBiosNameRev() {
-<a class="jxr_linenumber" name="L64" href="#L64">64</a>          Pair&lt;@Nullable String, @Nullable String&gt; result = Dmidecode.queryBiosNameRev(BIOS_OUTPUT);
-<a class="jxr_linenumber" name="L65" href="#L65">65</a>          assertThat(result.getA(), is(<span class="jxr_string">"SMBIOS 2.7"</span>));
-<a class="jxr_linenumber" name="L66" href="#L66">66</a>          assertThat(result.getB(), is(<span class="jxr_string">"2.5"</span>));
+<a class="jxr_linenumber" name="L63" href="#L63">63</a>      <strong class="jxr_keyword">void</strong> testQueryUUIDPlaceholder() {
+<a class="jxr_linenumber" name="L64" href="#L64">64</a>          <em class="jxr_comment">// dmidecode's text for an all-ones UUID, seen on a QEMU guest, and for an all-zero one</em>
+<a class="jxr_linenumber" name="L65" href="#L65">65</a>          assertThat(Dmidecode.queryUUID(List.of(<span class="jxr_string">"System Information"</span>, <span class="jxr_string">"\tUUID: Not Settable"</span>)), is(nullValue()));
+<a class="jxr_linenumber" name="L66" href="#L66">66</a>          assertThat(Dmidecode.queryUUID(List.of(<span class="jxr_string">"System Information"</span>, <span class="jxr_string">"\tUUID: Not Present"</span>)), is(nullValue()));
 <a class="jxr_linenumber" name="L67" href="#L67">67</a>      }
 <a class="jxr_linenumber" name="L68" href="#L68">68</a>  
 <a class="jxr_linenumber" name="L69" href="#L69">69</a>      @Test
-<a class="jxr_linenumber" name="L70" href="#L70">70</a>      <strong class="jxr_keyword">void</strong> testQueryBiosNameRevEmpty() {
-<a class="jxr_linenumber" name="L71" href="#L71">71</a>          Pair&lt;@Nullable String, @Nullable String&gt; result = Dmidecode.queryBiosNameRev(Collections.emptyList());
-<a class="jxr_linenumber" name="L72" href="#L72">72</a>          assertThat(result.getA(), is(nullValue()));
-<a class="jxr_linenumber" name="L73" href="#L73">73</a>          assertThat(result.getB(), is(nullValue()));
+<a class="jxr_linenumber" name="L70" href="#L70">70</a>      <strong class="jxr_keyword">void</strong> testQueryBiosNameRev() {
+<a class="jxr_linenumber" name="L71" href="#L71">71</a>          Pair&lt;@Nullable String, @Nullable String&gt; result = Dmidecode.queryBiosNameRev(BIOS_OUTPUT);
+<a class="jxr_linenumber" name="L72" href="#L72">72</a>          assertThat(result.getA(), is(<span class="jxr_string">"SMBIOS 2.7"</span>));
+<a class="jxr_linenumber" name="L73" href="#L73">73</a>          assertThat(result.getB(), is(<span class="jxr_string">"2.5"</span>));
 <a class="jxr_linenumber" name="L74" href="#L74">74</a>      }
 <a class="jxr_linenumber" name="L75" href="#L75">75</a>  
 <a class="jxr_linenumber" name="L76" href="#L76">76</a>      @Test
-<a class="jxr_linenumber" name="L77" href="#L77">77</a>      <strong class="jxr_keyword">void</strong> testQueryBiosNameRevNoRevision() {
-<a class="jxr_linenumber" name="L78" href="#L78">78</a>          List&lt;String&gt; noRev = List.of(<span class="jxr_string">"SMBIOS 3.0 present."</span>, <span class="jxr_string">"Handle 0x0000, DMI type 0, 24 bytes"</span>);
-<a class="jxr_linenumber" name="L79" href="#L79">79</a>          Pair&lt;@Nullable String, @Nullable String&gt; result = Dmidecode.queryBiosNameRev(noRev);
-<a class="jxr_linenumber" name="L80" href="#L80">80</a>          assertThat(result.getA(), is(<span class="jxr_string">"SMBIOS 3.0"</span>));
-<a class="jxr_linenumber" name="L81" href="#L81">81</a>          assertThat(result.getB(), is(nullValue()));
-<a class="jxr_linenumber" name="L82" href="#L82">82</a>      }
-<a class="jxr_linenumber" name="L83" href="#L83">83</a>  
-<a class="jxr_linenumber" name="L84" href="#L84">84</a>      @Test
-<a class="jxr_linenumber" name="L85" href="#L85">85</a>      <strong class="jxr_keyword">void</strong> testQueryBiosNameRevLowercaseVariant() {
-<a class="jxr_linenumber" name="L86" href="#L86">86</a>          List&lt;String&gt; lowerCase = List.of(<span class="jxr_string">"SMBIOS 3.1 present."</span>, <span class="jxr_string">"\tbios revision: 1.2"</span>);
-<a class="jxr_linenumber" name="L87" href="#L87">87</a>          Pair&lt;@Nullable String, @Nullable String&gt; result = Dmidecode.queryBiosNameRev(lowerCase);
-<a class="jxr_linenumber" name="L88" href="#L88">88</a>          assertThat(result.getA(), is(<span class="jxr_string">"SMBIOS 3.1"</span>));
-<a class="jxr_linenumber" name="L89" href="#L89">89</a>          assertThat(result.getB(), is(<span class="jxr_string">"1.2"</span>));
-<a class="jxr_linenumber" name="L90" href="#L90">90</a>      }
-<a class="jxr_linenumber" name="L91" href="#L91">91</a>  
-<a class="jxr_linenumber" name="L92" href="#L92">92</a>      @Nested
-<a class="jxr_linenumber" name="L93" href="#L93">93</a>      @EnabledOnOs(OS.LINUX)
-<a class="jxr_linenumber" name="L94" href="#L94">94</a>      <strong class="jxr_keyword">class</strong> LiveTests {
-<a class="jxr_linenumber" name="L95" href="#L95">95</a>          @Test
-<a class="jxr_linenumber" name="L96" href="#L96">96</a>          <strong class="jxr_keyword">void</strong> testQueries() {
-<a class="jxr_linenumber" name="L97" href="#L97">97</a>              assertDoesNotThrow(() -&gt; Dmidecode.querySerialNumber());
-<a class="jxr_linenumber" name="L98" href="#L98">98</a>              assertDoesNotThrow(() -&gt; Dmidecode.queryBiosNameRev());
-<a class="jxr_linenumber" name="L99" href="#L99">99</a>  
-<a class="jxr_linenumber" name="L100" href="#L100">100</a>             <strong class="jxr_keyword">final</strong> String uuid = Dmidecode.queryUUID();
-<a class="jxr_linenumber" name="L101" href="#L101">101</a>             <strong class="jxr_keyword">if</strong> (uuid != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L102" href="#L102">102</a>                 assertThat(<span class="jxr_string">"Test Dmidecode queryUUID format"</span>, uuid, matchesRegex(TestConstants.UUID_REGEX));
-<a class="jxr_linenumber" name="L103" href="#L103">103</a>             }
-<a class="jxr_linenumber" name="L104" href="#L104">104</a>         }
-<a class="jxr_linenumber" name="L105" href="#L105">105</a> 
-<a class="jxr_linenumber" name="L106" href="#L106">106</a>         @Test
-<a class="jxr_linenumber" name="L107" href="#L107">107</a>         <strong class="jxr_keyword">void</strong> testQueryBiosNameRevReturnsPair() {
-<a class="jxr_linenumber" name="L108" href="#L108">108</a>             Pair&lt;@Nullable String, @Nullable String&gt; result = Dmidecode.queryBiosNameRev();
-<a class="jxr_linenumber" name="L109" href="#L109">109</a>             assertThat(result, notNullValue());
-<a class="jxr_linenumber" name="L110" href="#L110">110</a>         }
-<a class="jxr_linenumber" name="L111" href="#L111">111</a>     }
-<a class="jxr_linenumber" name="L112" href="#L112">112</a> }
+<a class="jxr_linenumber" name="L77" href="#L77">77</a>      <strong class="jxr_keyword">void</strong> testQueryBiosNameRevEmpty() {
+<a class="jxr_linenumber" name="L78" href="#L78">78</a>          Pair&lt;@Nullable String, @Nullable String&gt; result = Dmidecode.queryBiosNameRev(Collections.emptyList());
+<a class="jxr_linenumber" name="L79" href="#L79">79</a>          assertThat(result.getA(), is(nullValue()));
+<a class="jxr_linenumber" name="L80" href="#L80">80</a>          assertThat(result.getB(), is(nullValue()));
+<a class="jxr_linenumber" name="L81" href="#L81">81</a>      }
+<a class="jxr_linenumber" name="L82" href="#L82">82</a>  
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>      @Test
+<a class="jxr_linenumber" name="L84" href="#L84">84</a>      <strong class="jxr_keyword">void</strong> testQueryBiosNameRevNoRevision() {
+<a class="jxr_linenumber" name="L85" href="#L85">85</a>          List&lt;String&gt; noRev = List.of(<span class="jxr_string">"SMBIOS 3.0 present."</span>, <span class="jxr_string">"Handle 0x0000, DMI type 0, 24 bytes"</span>);
+<a class="jxr_linenumber" name="L86" href="#L86">86</a>          Pair&lt;@Nullable String, @Nullable String&gt; result = Dmidecode.queryBiosNameRev(noRev);
+<a class="jxr_linenumber" name="L87" href="#L87">87</a>          assertThat(result.getA(), is(<span class="jxr_string">"SMBIOS 3.0"</span>));
+<a class="jxr_linenumber" name="L88" href="#L88">88</a>          assertThat(result.getB(), is(nullValue()));
+<a class="jxr_linenumber" name="L89" href="#L89">89</a>      }
+<a class="jxr_linenumber" name="L90" href="#L90">90</a>  
+<a class="jxr_linenumber" name="L91" href="#L91">91</a>      @Test
+<a class="jxr_linenumber" name="L92" href="#L92">92</a>      <strong class="jxr_keyword">void</strong> testQueryBiosNameRevLowercaseVariant() {
+<a class="jxr_linenumber" name="L93" href="#L93">93</a>          List&lt;String&gt; lowerCase = List.of(<span class="jxr_string">"SMBIOS 3.1 present."</span>, <span class="jxr_string">"\tbios revision: 1.2"</span>);
+<a class="jxr_linenumber" name="L94" href="#L94">94</a>          Pair&lt;@Nullable String, @Nullable String&gt; result = Dmidecode.queryBiosNameRev(lowerCase);
+<a class="jxr_linenumber" name="L95" href="#L95">95</a>          assertThat(result.getA(), is(<span class="jxr_string">"SMBIOS 3.1"</span>));
+<a class="jxr_linenumber" name="L96" href="#L96">96</a>          assertThat(result.getB(), is(<span class="jxr_string">"1.2"</span>));
+<a class="jxr_linenumber" name="L97" href="#L97">97</a>      }
+<a class="jxr_linenumber" name="L98" href="#L98">98</a>  
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>      @Nested
+<a class="jxr_linenumber" name="L100" href="#L100">100</a>     @EnabledOnOs(OS.LINUX)
+<a class="jxr_linenumber" name="L101" href="#L101">101</a>     <strong class="jxr_keyword">class</strong> LiveTests {
+<a class="jxr_linenumber" name="L102" href="#L102">102</a>         @Test
+<a class="jxr_linenumber" name="L103" href="#L103">103</a>         <strong class="jxr_keyword">void</strong> testQueries() {
+<a class="jxr_linenumber" name="L104" href="#L104">104</a>             assertDoesNotThrow(() -&gt; Dmidecode.querySerialNumber());
+<a class="jxr_linenumber" name="L105" href="#L105">105</a>             assertDoesNotThrow(() -&gt; Dmidecode.queryBiosNameRev());
+<a class="jxr_linenumber" name="L106" href="#L106">106</a> 
+<a class="jxr_linenumber" name="L107" href="#L107">107</a>             <strong class="jxr_keyword">final</strong> String uuid = Dmidecode.queryUUID();
+<a class="jxr_linenumber" name="L108" href="#L108">108</a>             <strong class="jxr_keyword">if</strong> (uuid != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L109" href="#L109">109</a>                 assertThat(<span class="jxr_string">"Test Dmidecode queryUUID format"</span>, uuid, matchesRegex(TestConstants.UUID_REGEX));
+<a class="jxr_linenumber" name="L110" href="#L110">110</a>             }
+<a class="jxr_linenumber" name="L111" href="#L111">111</a>         }
+<a class="jxr_linenumber" name="L112" href="#L112">112</a> 
+<a class="jxr_linenumber" name="L113" href="#L113">113</a>         @Test
+<a class="jxr_linenumber" name="L114" href="#L114">114</a>         <strong class="jxr_keyword">void</strong> testQueryBiosNameRevReturnsPair() {
+<a class="jxr_linenumber" name="L115" href="#L115">115</a>             Pair&lt;@Nullable String, @Nullable String&gt; result = Dmidecode.queryBiosNameRev();
+<a class="jxr_linenumber" name="L116" href="#L116">116</a>             assertThat(result, notNullValue());
+<a class="jxr_linenumber" name="L117" href="#L117">117</a>         }
+<a class="jxr_linenumber" name="L118" href="#L118">118</a>     }
+<a class="jxr_linenumber" name="L119" href="#L119">119</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

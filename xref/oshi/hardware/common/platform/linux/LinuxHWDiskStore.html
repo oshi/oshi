@@ -227,260 +227,288 @@
 <a class="jxr_linenumber" name="L219" href="#L219">219</a>     }
 <a class="jxr_linenumber" name="L220" href="#L220">220</a> 
 <a class="jxr_linenumber" name="L221" href="#L221">221</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L222" href="#L222">222</a> <em class="jxr_javadoccomment">     * Reads /proc/mounts into a map of device to mount point.</em>
-<a class="jxr_linenumber" name="L223" href="#L223">223</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L224" href="#L224">224</a> <em class="jxr_javadoccomment">     * @return a map of device paths to mount points</em>
-<a class="jxr_linenumber" name="L225" href="#L225">225</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L226" href="#L226">226</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> Map&lt;String, String&gt; readMountsMap() {
-<a class="jxr_linenumber" name="L227" href="#L227">227</a>         <strong class="jxr_keyword">return</strong> parseMountsMap(FileUtil.readFile(ProcPath.MOUNTS));
-<a class="jxr_linenumber" name="L228" href="#L228">228</a>     }
-<a class="jxr_linenumber" name="L229" href="#L229">229</a> 
-<a class="jxr_linenumber" name="L230" href="#L230">230</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L231" href="#L231">231</a> <em class="jxr_javadoccomment">     * Parses {@code /proc/mounts} lines into a map of device to mount point. A device mounted more than once maps to</em>
-<a class="jxr_linenumber" name="L232" href="#L232">232</a> <em class="jxr_javadoccomment">     * its first mount, which precedes any bind mounts of it. Package-private for testing.</em>
-<a class="jxr_linenumber" name="L233" href="#L233">233</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L234" href="#L234">234</a> <em class="jxr_javadoccomment">     * @param mounts the lines of {@code /proc/mounts}</em>
-<a class="jxr_linenumber" name="L235" href="#L235">235</a> <em class="jxr_javadoccomment">     * @return a map of device paths to mount points, with the kernel's octal escapes decoded</em>
-<a class="jxr_linenumber" name="L236" href="#L236">236</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L237" href="#L237">237</a>     <strong class="jxr_keyword">static</strong> Map&lt;String, String&gt; parseMountsMap(List&lt;String&gt; mounts) {
-<a class="jxr_linenumber" name="L238" href="#L238">238</a>         Map&lt;String, String&gt; mountsMap = <strong class="jxr_keyword">new</strong> HashMap&lt;&gt;();
-<a class="jxr_linenumber" name="L239" href="#L239">239</a>         <strong class="jxr_keyword">for</strong> (String mount : mounts) {
-<a class="jxr_linenumber" name="L240" href="#L240">240</a>             String[] split = ParseUtil.whitespaces.split(mount, -1);
-<a class="jxr_linenumber" name="L241" href="#L241">241</a>             <strong class="jxr_keyword">if</strong> (split.length &lt; 2 || !split[0].startsWith(DevPath.NODE_ROOT)) {
-<a class="jxr_linenumber" name="L242" href="#L242">242</a>                 <strong class="jxr_keyword">continue</strong>;
-<a class="jxr_linenumber" name="L243" href="#L243">243</a>             }
-<a class="jxr_linenumber" name="L244" href="#L244">244</a>             mountsMap.putIfAbsent(ParseUtil.unescapeOctal(split[0]), ParseUtil.unescapeOctal(split[1]));
-<a class="jxr_linenumber" name="L245" href="#L245">245</a>         }
-<a class="jxr_linenumber" name="L246" href="#L246">246</a>         <strong class="jxr_keyword">return</strong> mountsMap;
+<a class="jxr_linenumber" name="L222" href="#L222">222</a> <em class="jxr_javadoccomment">     * {@inheritDoc}</em>
+<a class="jxr_linenumber" name="L223" href="#L223">223</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L224" href="#L224">224</a> <em class="jxr_javadoccomment">     * Reads this disk's own {@code stat} file in sysfs, whichever way the disk was enumerated: udev's {@code stat}</em>
+<a class="jxr_linenumber" name="L225" href="#L225">225</a> <em class="jxr_javadoccomment">     * attribute is that same file, and enumerating every block device again to find this one costs far more.</em>
+<a class="jxr_linenumber" name="L226" href="#L226">226</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L227" href="#L227">227</a>     @Override
+<a class="jxr_linenumber" name="L228" href="#L228">228</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">synchronized</strong> <strong class="jxr_keyword">boolean</strong> updateAttributes() {
+<a class="jxr_linenumber" name="L229" href="#L229">229</a>         <strong class="jxr_keyword">return</strong> updateAttributes(SysPath.BLOCK);
+<a class="jxr_linenumber" name="L230" href="#L230">230</a>     }
+<a class="jxr_linenumber" name="L231" href="#L231">231</a> 
+<a class="jxr_linenumber" name="L232" href="#L232">232</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L233" href="#L233">233</a> <em class="jxr_javadoccomment">     * Updates this disk's statistics from its {@code stat} file under the given sysfs block directory. Package-private</em>
+<a class="jxr_linenumber" name="L234" href="#L234">234</a> <em class="jxr_javadoccomment">     * for testing.</em>
+<a class="jxr_linenumber" name="L235" href="#L235">235</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L236" href="#L236">236</a> <em class="jxr_javadoccomment">     * @param sysBlock the sysfs block directory, normally {@link SysPath#BLOCK}</em>
+<a class="jxr_linenumber" name="L237" href="#L237">237</a> <em class="jxr_javadoccomment">     * @return true if the statistics were read, false if the disk's {@code stat} file is missing or empty</em>
+<a class="jxr_linenumber" name="L238" href="#L238">238</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L239" href="#L239">239</a>     <strong class="jxr_keyword">synchronized</strong> <strong class="jxr_keyword">boolean</strong> updateAttributes(String sysBlock) {
+<a class="jxr_linenumber" name="L240" href="#L240">240</a>         String sysfsName = toSysfsName(getName().substring(DevPath.NODE_ROOT.length()));
+<a class="jxr_linenumber" name="L241" href="#L241">241</a>         String statStr = FileUtil.getStringFromFile(sysBlock + sysfsName + <span class="jxr_string">"/"</span> + STAT).trim();
+<a class="jxr_linenumber" name="L242" href="#L242">242</a>         <strong class="jxr_keyword">if</strong> (statStr.isEmpty()) {
+<a class="jxr_linenumber" name="L243" href="#L243">243</a>             <strong class="jxr_keyword">return</strong> false;
+<a class="jxr_linenumber" name="L244" href="#L244">244</a>         }
+<a class="jxr_linenumber" name="L245" href="#L245">245</a>         computeDiskStats(<strong class="jxr_keyword">this</strong>, statStr);
+<a class="jxr_linenumber" name="L246" href="#L246">246</a>         <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">true</strong>;
 <a class="jxr_linenumber" name="L247" href="#L247">247</a>     }
 <a class="jxr_linenumber" name="L248" href="#L248">248</a> 
 <a class="jxr_linenumber" name="L249" href="#L249">249</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L250" href="#L250">250</a> <em class="jxr_javadoccomment">     * Splits an LVM device-mapper name into its volume group and logical volume names, as {@code dmsetup splitname}</em>
-<a class="jxr_linenumber" name="L251" href="#L251">251</a> <em class="jxr_javadoccomment">     * does for the udev rules that set {@link #DM_VG_NAME} and {@link #DM_LV_NAME}. A single hyphen separates the</em>
-<a class="jxr_linenumber" name="L252" href="#L252">252</a> <em class="jxr_javadoccomment">     * names, and a doubled hyphen stands for a hyphen within one, so {@code my--vg-root} is volume group {@code my-vg}</em>
-<a class="jxr_linenumber" name="L253" href="#L253">253</a> <em class="jxr_javadoccomment">     * and logical volume {@code root}. Any further component is an LVM layer such as {@code real} or {@code cow}, which</em>
-<a class="jxr_linenumber" name="L254" href="#L254">254</a> <em class="jxr_javadoccomment">     * is not part of either name.</em>
-<a class="jxr_linenumber" name="L255" href="#L255">255</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L256" href="#L256">256</a> <em class="jxr_javadoccomment">     * @param dmName the device-mapper name</em>
-<a class="jxr_linenumber" name="L257" href="#L257">257</a> <em class="jxr_javadoccomment">     * @return the volume group and logical volume names, either of which is empty if the name does not carry it</em>
-<a class="jxr_linenumber" name="L258" href="#L258">258</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L259" href="#L259">259</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String[] splitLvmDmName(String dmName) {
-<a class="jxr_linenumber" name="L260" href="#L260">260</a>         String[] names = { <span class="jxr_string">""</span>, <span class="jxr_string">""</span> };
-<a class="jxr_linenumber" name="L261" href="#L261">261</a>         StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder();
-<a class="jxr_linenumber" name="L262" href="#L262">262</a>         <strong class="jxr_keyword">int</strong> component = 0;
-<a class="jxr_linenumber" name="L263" href="#L263">263</a>         <strong class="jxr_keyword">int</strong> i = 0;
-<a class="jxr_linenumber" name="L264" href="#L264">264</a>         <strong class="jxr_keyword">while</strong> (i &lt; dmName.length() &amp;&amp; component &lt; names.length) {
-<a class="jxr_linenumber" name="L265" href="#L265">265</a>             <strong class="jxr_keyword">char</strong> c = dmName.charAt(i++);
-<a class="jxr_linenumber" name="L266" href="#L266">266</a>             <strong class="jxr_keyword">if</strong> (c != '-') {
-<a class="jxr_linenumber" name="L267" href="#L267">267</a>                 sb.append(c);
-<a class="jxr_linenumber" name="L268" href="#L268">268</a>             } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (i &lt; dmName.length() &amp;&amp; dmName.charAt(i) == '-') {
-<a class="jxr_linenumber" name="L269" href="#L269">269</a>                 sb.append('-');
-<a class="jxr_linenumber" name="L270" href="#L270">270</a>                 i++;
-<a class="jxr_linenumber" name="L271" href="#L271">271</a>             } <strong class="jxr_keyword">else</strong> {
-<a class="jxr_linenumber" name="L272" href="#L272">272</a>                 names[component++] = sb.toString();
-<a class="jxr_linenumber" name="L273" href="#L273">273</a>                 sb.setLength(0);
-<a class="jxr_linenumber" name="L274" href="#L274">274</a>             }
-<a class="jxr_linenumber" name="L275" href="#L275">275</a>         }
-<a class="jxr_linenumber" name="L276" href="#L276">276</a>         <strong class="jxr_keyword">if</strong> (component &lt; names.length) {
-<a class="jxr_linenumber" name="L277" href="#L277">277</a>             names[component] = sb.toString();
-<a class="jxr_linenumber" name="L278" href="#L278">278</a>         }
-<a class="jxr_linenumber" name="L279" href="#L279">279</a>         <strong class="jxr_keyword">return</strong> names;
-<a class="jxr_linenumber" name="L280" href="#L280">280</a>     }
-<a class="jxr_linenumber" name="L281" href="#L281">281</a> 
-<a class="jxr_linenumber" name="L282" href="#L282">282</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L283" href="#L283">283</a> <em class="jxr_javadoccomment">     * Gets the partition name for a device-mapper device.</em>
-<a class="jxr_linenumber" name="L284" href="#L284">284</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L285" href="#L285">285</a> <em class="jxr_javadoccomment">     * @param vgName the volume group name</em>
-<a class="jxr_linenumber" name="L286" href="#L286">286</a> <em class="jxr_javadoccomment">     * @param lvName the logical volume name</em>
-<a class="jxr_linenumber" name="L287" href="#L287">287</a> <em class="jxr_javadoccomment">     * @return the partition name path</em>
-<a class="jxr_linenumber" name="L288" href="#L288">288</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L289" href="#L289">289</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getPartitionNameForDmDevice(String vgName, String lvName) {
-<a class="jxr_linenumber" name="L290" href="#L290">290</a>         <strong class="jxr_keyword">return</strong> DevPath.NODE_ROOT + vgName + '/' + lvName;
-<a class="jxr_linenumber" name="L291" href="#L291">291</a>     }
-<a class="jxr_linenumber" name="L292" href="#L292">292</a> 
-<a class="jxr_linenumber" name="L293" href="#L293">293</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L294" href="#L294">294</a> <em class="jxr_javadoccomment">     * Gets the mount point path for a device-mapper device.</em>
-<a class="jxr_linenumber" name="L295" href="#L295">295</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L296" href="#L296">296</a> <em class="jxr_javadoccomment">     * @param vgName the volume group name</em>
-<a class="jxr_linenumber" name="L297" href="#L297">297</a> <em class="jxr_javadoccomment">     * @param lvName the logical volume name</em>
-<a class="jxr_linenumber" name="L298" href="#L298">298</a> <em class="jxr_javadoccomment">     * @return the mount point path</em>
-<a class="jxr_linenumber" name="L299" href="#L299">299</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L300" href="#L300">300</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getMountPointOfDmDevice(String vgName, String lvName) {
-<a class="jxr_linenumber" name="L301" href="#L301">301</a>         <strong class="jxr_keyword">return</strong> DevPath.MAPPER + vgName + '-' + lvName;
-<a class="jxr_linenumber" name="L302" href="#L302">302</a>     }
-<a class="jxr_linenumber" name="L303" href="#L303">303</a> 
-<a class="jxr_linenumber" name="L304" href="#L304">304</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L305" href="#L305">305</a> <em class="jxr_javadoccomment">     * Gets the model description for a device-mapper device.</em>
-<a class="jxr_linenumber" name="L306" href="#L306">306</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L307" href="#L307">307</a> <em class="jxr_javadoccomment">     * @param dmUuid the device-mapper UUID</em>
-<a class="jxr_linenumber" name="L308" href="#L308">308</a> <em class="jxr_javadoccomment">     * @return the model description</em>
-<a class="jxr_linenumber" name="L309" href="#L309">309</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L310" href="#L310">310</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getModelForDmDevice(@Nullable String dmUuid) {
-<a class="jxr_linenumber" name="L311" href="#L311">311</a>         <strong class="jxr_keyword">if</strong> (isLogicalVolume(dmUuid)) {
-<a class="jxr_linenumber" name="L312" href="#L312">312</a>             <strong class="jxr_keyword">return</strong> LOGICAL_VOLUME_GROUP;
-<a class="jxr_linenumber" name="L313" href="#L313">313</a>         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (isEncryptedVolume(dmUuid)) {
-<a class="jxr_linenumber" name="L314" href="#L314">314</a>             <strong class="jxr_keyword">return</strong> ENCRYPTED_VOLUME;
-<a class="jxr_linenumber" name="L315" href="#L315">315</a>         }
-<a class="jxr_linenumber" name="L316" href="#L316">316</a>         <strong class="jxr_keyword">return</strong> DEVICE_MAPPER;
-<a class="jxr_linenumber" name="L317" href="#L317">317</a>     }
-<a class="jxr_linenumber" name="L318" href="#L318">318</a> 
-<a class="jxr_linenumber" name="L319" href="#L319">319</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L320" href="#L320">320</a> <em class="jxr_javadoccomment">     * Checks whether a device-mapper UUID identifies an LVM logical volume.</em>
-<a class="jxr_linenumber" name="L321" href="#L321">321</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L322" href="#L322">322</a> <em class="jxr_javadoccomment">     * @param dmUuid the device-mapper UUID</em>
-<a class="jxr_linenumber" name="L323" href="#L323">323</a> <em class="jxr_javadoccomment">     * @return whether the UUID identifies an LVM logical volume</em>
-<a class="jxr_linenumber" name="L324" href="#L324">324</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L325" href="#L325">325</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isLogicalVolume(@Nullable String dmUuid) {
-<a class="jxr_linenumber" name="L326" href="#L326">326</a>         <strong class="jxr_keyword">return</strong> dmUuid != <strong class="jxr_keyword">null</strong> &amp;&amp; dmUuid.startsWith(<span class="jxr_string">"LVM-"</span>);
-<a class="jxr_linenumber" name="L327" href="#L327">327</a>     }
-<a class="jxr_linenumber" name="L328" href="#L328">328</a> 
-<a class="jxr_linenumber" name="L329" href="#L329">329</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L330" href="#L330">330</a> <em class="jxr_javadoccomment">     * Checks whether a device-mapper UUID identifies an encrypted volume.</em>
-<a class="jxr_linenumber" name="L331" href="#L331">331</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L332" href="#L332">332</a> <em class="jxr_javadoccomment">     * @param dmUuid the device-mapper UUID</em>
-<a class="jxr_linenumber" name="L333" href="#L333">333</a> <em class="jxr_javadoccomment">     * @return whether the UUID identifies an encrypted volume</em>
-<a class="jxr_linenumber" name="L334" href="#L334">334</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L335" href="#L335">335</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isEncryptedVolume(@Nullable String dmUuid) {
-<a class="jxr_linenumber" name="L336" href="#L336">336</a>         <strong class="jxr_keyword">return</strong> dmUuid != <strong class="jxr_keyword">null</strong> &amp;&amp; dmUuid.startsWith(<span class="jxr_string">"CRYPT-"</span>);
-<a class="jxr_linenumber" name="L337" href="#L337">337</a>     }
-<a class="jxr_linenumber" name="L338" href="#L338">338</a> 
-<a class="jxr_linenumber" name="L339" href="#L339">339</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L340" href="#L340">340</a> <em class="jxr_javadoccomment">     * Gets the preferred path for a device-mapper device.</em>
-<a class="jxr_linenumber" name="L341" href="#L341">341</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L342" href="#L342">342</a> <em class="jxr_javadoccomment">     * @param dmName  the device-mapper name</em>
-<a class="jxr_linenumber" name="L343" href="#L343">343</a> <em class="jxr_javadoccomment">     * @param devnode the device node path</em>
-<a class="jxr_linenumber" name="L344" href="#L344">344</a> <em class="jxr_javadoccomment">     * @return the device path</em>
-<a class="jxr_linenumber" name="L345" href="#L345">345</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L346" href="#L346">346</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getDmDevicePath(@Nullable String dmName, String devnode) {
-<a class="jxr_linenumber" name="L347" href="#L347">347</a>         <strong class="jxr_keyword">return</strong> Util.isBlank(dmName) ? devnode : DevPath.MAPPER + dmName;
-<a class="jxr_linenumber" name="L348" href="#L348">348</a>     }
-<a class="jxr_linenumber" name="L349" href="#L349">349</a> 
-<a class="jxr_linenumber" name="L350" href="#L350">350</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L351" href="#L351">351</a> <em class="jxr_javadoccomment">     * Gets the mount point for a device-mapper device.</em>
-<a class="jxr_linenumber" name="L352" href="#L352">352</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L353" href="#L353">353</a> <em class="jxr_javadoccomment">     * @param mountsMap the map of device paths to mount points</em>
-<a class="jxr_linenumber" name="L354" href="#L354">354</a> <em class="jxr_javadoccomment">     * @param dmName    the device-mapper name, or {@code null} if unnamed</em>
-<a class="jxr_linenumber" name="L355" href="#L355">355</a> <em class="jxr_javadoccomment">     * @param devnode   the device node path</em>
-<a class="jxr_linenumber" name="L356" href="#L356">356</a> <em class="jxr_javadoccomment">     * @param sysPath   the sysfs path for the device</em>
-<a class="jxr_linenumber" name="L357" href="#L357">357</a> <em class="jxr_javadoccomment">     * @return the mount point or dependent device names</em>
-<a class="jxr_linenumber" name="L358" href="#L358">358</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L359" href="#L359">359</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getMountPointForDmDevice(Map&lt;String, String&gt; mountsMap, @Nullable String dmName,
-<a class="jxr_linenumber" name="L360" href="#L360">360</a>             String devnode, String sysPath) {
-<a class="jxr_linenumber" name="L361" href="#L361">361</a>         String devicePath = getDmDevicePath(dmName, devnode);
-<a class="jxr_linenumber" name="L362" href="#L362">362</a>         String mountPoint = mountsMap.get(devicePath);
-<a class="jxr_linenumber" name="L363" href="#L363">363</a>         <strong class="jxr_keyword">if</strong> (mountPoint != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L364" href="#L364">364</a>             <strong class="jxr_keyword">return</strong> mountPoint;
-<a class="jxr_linenumber" name="L365" href="#L365">365</a>         }
-<a class="jxr_linenumber" name="L366" href="#L366">366</a>         <strong class="jxr_keyword">if</strong> (!devicePath.equals(devnode)) {
-<a class="jxr_linenumber" name="L367" href="#L367">367</a>             mountPoint = mountsMap.get(devnode);
-<a class="jxr_linenumber" name="L368" href="#L368">368</a>             <strong class="jxr_keyword">if</strong> (mountPoint != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L369" href="#L369">369</a>                 <strong class="jxr_keyword">return</strong> mountPoint;
-<a class="jxr_linenumber" name="L370" href="#L370">370</a>             }
-<a class="jxr_linenumber" name="L371" href="#L371">371</a>         }
-<a class="jxr_linenumber" name="L372" href="#L372">372</a>         <strong class="jxr_keyword">return</strong> getDependentNamesFromHoldersDirectory(sysPath);
-<a class="jxr_linenumber" name="L373" href="#L373">373</a>     }
-<a class="jxr_linenumber" name="L374" href="#L374">374</a> 
-<a class="jxr_linenumber" name="L375" href="#L375">375</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L376" href="#L376">376</a> <em class="jxr_javadoccomment">     * Adds a partition entry for a supported device-mapper device.</em>
-<a class="jxr_linenumber" name="L377" href="#L377">377</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L378" href="#L378">378</a> <em class="jxr_javadoccomment">     * @param store     the disk store to update</em>
-<a class="jxr_linenumber" name="L379" href="#L379">379</a> <em class="jxr_javadoccomment">     * @param mountsMap the map of device paths to mount points</em>
-<a class="jxr_linenumber" name="L380" href="#L380">380</a> <em class="jxr_javadoccomment">     * @param dmUuid    the device-mapper UUID, or {@code null} if the device has none</em>
-<a class="jxr_linenumber" name="L381" href="#L381">381</a> <em class="jxr_javadoccomment">     * @param vgName    the LVM volume group name, or {@code null} if not an LVM volume</em>
-<a class="jxr_linenumber" name="L382" href="#L382">382</a> <em class="jxr_javadoccomment">     * @param lvName    the LVM logical volume name, or {@code null} if not an LVM volume</em>
-<a class="jxr_linenumber" name="L383" href="#L383">383</a> <em class="jxr_javadoccomment">     * @param dmName    the device-mapper name</em>
-<a class="jxr_linenumber" name="L384" href="#L384">384</a> <em class="jxr_javadoccomment">     * @param devnode   the device node path</em>
-<a class="jxr_linenumber" name="L385" href="#L385">385</a> <em class="jxr_javadoccomment">     * @param sysname   the sysfs device name</em>
-<a class="jxr_linenumber" name="L386" href="#L386">386</a> <em class="jxr_javadoccomment">     * @param sysPath   the sysfs path for the device</em>
-<a class="jxr_linenumber" name="L387" href="#L387">387</a> <em class="jxr_javadoccomment">     * @param fsType    the filesystem type, or {@code null} if unknown</em>
-<a class="jxr_linenumber" name="L388" href="#L388">388</a> <em class="jxr_javadoccomment">     * @param fsUuid    the filesystem UUID, or {@code null} if unknown</em>
-<a class="jxr_linenumber" name="L389" href="#L389">389</a> <em class="jxr_javadoccomment">     * @param fsLabel   the filesystem label, or {@code null} if unknown</em>
-<a class="jxr_linenumber" name="L390" href="#L390">390</a> <em class="jxr_javadoccomment">     * @param size      the partition size in bytes</em>
-<a class="jxr_linenumber" name="L391" href="#L391">391</a> <em class="jxr_javadoccomment">     * @param major     the major device ID</em>
-<a class="jxr_linenumber" name="L392" href="#L392">392</a> <em class="jxr_javadoccomment">     * @param minor     the minor device ID</em>
-<a class="jxr_linenumber" name="L393" href="#L393">393</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L394" href="#L394">394</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> addDeviceMapperPartition(<a name="LinuxHWDiskStore" href="../../../../../oshi/hardware/common/platform/linux/LinuxHWDiskStore.html#LinuxHWDiskStore">LinuxHWDiskStore</a> store, Map&lt;String, String&gt; mountsMap,
-<a class="jxr_linenumber" name="L395" href="#L395">395</a>             @Nullable String dmUuid, @Nullable String vgName, @Nullable String lvName, @Nullable String dmName,
-<a class="jxr_linenumber" name="L396" href="#L396">396</a>             String devnode, String sysname, String sysPath, @Nullable String fsType, @Nullable String fsUuid,
-<a class="jxr_linenumber" name="L397" href="#L397">397</a>             @Nullable String fsLabel, <strong class="jxr_keyword">long</strong> size, <strong class="jxr_keyword">int</strong> major, <strong class="jxr_keyword">int</strong> minor) {
-<a class="jxr_linenumber" name="L398" href="#L398">398</a>         <strong class="jxr_keyword">if</strong> (isLogicalVolume(dmUuid) &amp;&amp; !Util.isBlank(vgName) &amp;&amp; !Util.isBlank(lvName)) {
-<a class="jxr_linenumber" name="L399" href="#L399">399</a>             <em class="jxr_comment">// The isBlank guards above already establish these, but a predicate does not narrow for the analyzer;</em>
-<a class="jxr_linenumber" name="L400" href="#L400">400</a>             <em class="jxr_comment">// the normalizer's return type does.</em>
-<a class="jxr_linenumber" name="L401" href="#L401">401</a>             String vg = ParseUtil.getStringValueOrEmpty(vgName);
-<a class="jxr_linenumber" name="L402" href="#L402">402</a>             String lv = ParseUtil.getStringValueOrEmpty(lvName);
-<a class="jxr_linenumber" name="L403" href="#L403">403</a>             store.getMutablePartitionList().add(<strong class="jxr_keyword">new</strong> <a name="HWPartition" href="../../../../../oshi/hardware/HWPartition.html#HWPartition">HWPartition</a>(getPartitionNameForDmDevice(vg, lv), sysname,
-<a class="jxr_linenumber" name="L404" href="#L404">404</a>                     fsType == <strong class="jxr_keyword">null</strong> ? PARTITION : fsType, ParseUtil.getStringValueOrEmpty(fsUuid),
-<a class="jxr_linenumber" name="L405" href="#L405">405</a>                     ParseUtil.getStringValueOrEmpty(fsLabel), size, major, minor, getMountPointOfDmDevice(vg, lv)));
-<a class="jxr_linenumber" name="L406" href="#L406">406</a>         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (isEncryptedVolume(dmUuid)) {
-<a class="jxr_linenumber" name="L407" href="#L407">407</a>             String name = getDmDevicePath(dmName, devnode);
-<a class="jxr_linenumber" name="L408" href="#L408">408</a>             store.getMutablePartitionList()
-<a class="jxr_linenumber" name="L409" href="#L409">409</a>                     .add(<strong class="jxr_keyword">new</strong> <a name="HWPartition" href="../../../../../oshi/hardware/HWPartition.html#HWPartition">HWPartition</a>(name, sysname, fsType == <strong class="jxr_keyword">null</strong> ? PARTITION : fsType,
-<a class="jxr_linenumber" name="L410" href="#L410">410</a>                             ParseUtil.getStringValueOrEmpty(fsUuid), ParseUtil.getStringValueOrEmpty(fsLabel), size,
-<a class="jxr_linenumber" name="L411" href="#L411">411</a>                             major, minor, getMountPointForDmDevice(mountsMap, dmName, devnode, sysPath)));
-<a class="jxr_linenumber" name="L412" href="#L412">412</a>         }
-<a class="jxr_linenumber" name="L413" href="#L413">413</a>     }
-<a class="jxr_linenumber" name="L414" href="#L414">414</a> 
-<a class="jxr_linenumber" name="L415" href="#L415">415</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L416" href="#L416">416</a> <em class="jxr_javadoccomment">     * Gets dependent device names from the holders directory.</em>
-<a class="jxr_linenumber" name="L417" href="#L417">417</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L418" href="#L418">418</a> <em class="jxr_javadoccomment">     * @param sysPath the sysfs path for the device</em>
-<a class="jxr_linenumber" name="L419" href="#L419">419</a> <em class="jxr_javadoccomment">     * @return space-separated holder names, or empty string</em>
-<a class="jxr_linenumber" name="L420" href="#L420">420</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L421" href="#L421">421</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getDependentNamesFromHoldersDirectory(String sysPath) {
-<a class="jxr_linenumber" name="L422" href="#L422">422</a>         File holdersDir = <strong class="jxr_keyword">new</strong> File(sysPath + <span class="jxr_string">"/holders"</span>);
-<a class="jxr_linenumber" name="L423" href="#L423">423</a>         File[] holders = holdersDir.listFiles();
-<a class="jxr_linenumber" name="L424" href="#L424">424</a>         <strong class="jxr_keyword">if</strong> (holders != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L425" href="#L425">425</a>             <strong class="jxr_keyword">return</strong> Arrays.stream(holders).map(File::getName).collect(Collectors.joining(<span class="jxr_string">" "</span>));
-<a class="jxr_linenumber" name="L426" href="#L426">426</a>         }
-<a class="jxr_linenumber" name="L427" href="#L427">427</a>         <strong class="jxr_keyword">return</strong> <span class="jxr_string">""</span>;
-<a class="jxr_linenumber" name="L428" href="#L428">428</a>     }
-<a class="jxr_linenumber" name="L429" href="#L429">429</a> 
-<a class="jxr_linenumber" name="L430" href="#L430">430</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L431" href="#L431">431</a> <em class="jxr_javadoccomment">     * Sorts and makes partition lists unmodifiable for all disk stores.</em>
-<a class="jxr_linenumber" name="L432" href="#L432">432</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L433" href="#L433">433</a> <em class="jxr_javadoccomment">     * @param result the list of disk stores to finalize</em>
-<a class="jxr_linenumber" name="L434" href="#L434">434</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L435" href="#L435">435</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> finalizePartitions(List&lt;HWDiskStore&gt; result) {
-<a class="jxr_linenumber" name="L436" href="#L436">436</a>         <strong class="jxr_keyword">for</strong> (<a name="HWDiskStore" href="../../../../../oshi/hardware/HWDiskStore.html#HWDiskStore">HWDiskStore</a> hwds : result) {
-<a class="jxr_linenumber" name="L437" href="#L437">437</a>             <a name="LinuxHWDiskStore" href="../../../../../oshi/hardware/common/platform/linux/LinuxHWDiskStore.html#LinuxHWDiskStore">LinuxHWDiskStore</a> store = (<a name="LinuxHWDiskStore" href="../../../../../oshi/hardware/common/platform/linux/LinuxHWDiskStore.html#LinuxHWDiskStore">LinuxHWDiskStore</a>) hwds;
-<a class="jxr_linenumber" name="L438" href="#L438">438</a>             store.setPartitionList(Collections.unmodifiableList(store.getPartitions().stream()
-<a class="jxr_linenumber" name="L439" href="#L439">439</a>                     .sorted(java.util.Comparator.comparing(HWPartition::getName)).collect(Collectors.toList())));
+<a class="jxr_linenumber" name="L250" href="#L250">250</a> <em class="jxr_javadoccomment">     * Reads /proc/mounts into a map of device to mount point.</em>
+<a class="jxr_linenumber" name="L251" href="#L251">251</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L252" href="#L252">252</a> <em class="jxr_javadoccomment">     * @return a map of device paths to mount points</em>
+<a class="jxr_linenumber" name="L253" href="#L253">253</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L254" href="#L254">254</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> Map&lt;String, String&gt; readMountsMap() {
+<a class="jxr_linenumber" name="L255" href="#L255">255</a>         <strong class="jxr_keyword">return</strong> parseMountsMap(FileUtil.readFile(ProcPath.MOUNTS));
+<a class="jxr_linenumber" name="L256" href="#L256">256</a>     }
+<a class="jxr_linenumber" name="L257" href="#L257">257</a> 
+<a class="jxr_linenumber" name="L258" href="#L258">258</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L259" href="#L259">259</a> <em class="jxr_javadoccomment">     * Parses {@code /proc/mounts} lines into a map of device to mount point. A device mounted more than once maps to</em>
+<a class="jxr_linenumber" name="L260" href="#L260">260</a> <em class="jxr_javadoccomment">     * its first mount, which precedes any bind mounts of it. Package-private for testing.</em>
+<a class="jxr_linenumber" name="L261" href="#L261">261</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L262" href="#L262">262</a> <em class="jxr_javadoccomment">     * @param mounts the lines of {@code /proc/mounts}</em>
+<a class="jxr_linenumber" name="L263" href="#L263">263</a> <em class="jxr_javadoccomment">     * @return a map of device paths to mount points, with the kernel's octal escapes decoded</em>
+<a class="jxr_linenumber" name="L264" href="#L264">264</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L265" href="#L265">265</a>     <strong class="jxr_keyword">static</strong> Map&lt;String, String&gt; parseMountsMap(List&lt;String&gt; mounts) {
+<a class="jxr_linenumber" name="L266" href="#L266">266</a>         Map&lt;String, String&gt; mountsMap = <strong class="jxr_keyword">new</strong> HashMap&lt;&gt;();
+<a class="jxr_linenumber" name="L267" href="#L267">267</a>         <strong class="jxr_keyword">for</strong> (String mount : mounts) {
+<a class="jxr_linenumber" name="L268" href="#L268">268</a>             String[] split = ParseUtil.whitespaces.split(mount, -1);
+<a class="jxr_linenumber" name="L269" href="#L269">269</a>             <strong class="jxr_keyword">if</strong> (split.length &lt; 2 || !split[0].startsWith(DevPath.NODE_ROOT)) {
+<a class="jxr_linenumber" name="L270" href="#L270">270</a>                 <strong class="jxr_keyword">continue</strong>;
+<a class="jxr_linenumber" name="L271" href="#L271">271</a>             }
+<a class="jxr_linenumber" name="L272" href="#L272">272</a>             mountsMap.putIfAbsent(ParseUtil.unescapeOctal(split[0]), ParseUtil.unescapeOctal(split[1]));
+<a class="jxr_linenumber" name="L273" href="#L273">273</a>         }
+<a class="jxr_linenumber" name="L274" href="#L274">274</a>         <strong class="jxr_keyword">return</strong> mountsMap;
+<a class="jxr_linenumber" name="L275" href="#L275">275</a>     }
+<a class="jxr_linenumber" name="L276" href="#L276">276</a> 
+<a class="jxr_linenumber" name="L277" href="#L277">277</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L278" href="#L278">278</a> <em class="jxr_javadoccomment">     * Splits an LVM device-mapper name into its volume group and logical volume names, as {@code dmsetup splitname}</em>
+<a class="jxr_linenumber" name="L279" href="#L279">279</a> <em class="jxr_javadoccomment">     * does for the udev rules that set {@link #DM_VG_NAME} and {@link #DM_LV_NAME}. A single hyphen separates the</em>
+<a class="jxr_linenumber" name="L280" href="#L280">280</a> <em class="jxr_javadoccomment">     * names, and a doubled hyphen stands for a hyphen within one, so {@code my--vg-root} is volume group {@code my-vg}</em>
+<a class="jxr_linenumber" name="L281" href="#L281">281</a> <em class="jxr_javadoccomment">     * and logical volume {@code root}. Any further component is an LVM layer such as {@code real} or {@code cow}, which</em>
+<a class="jxr_linenumber" name="L282" href="#L282">282</a> <em class="jxr_javadoccomment">     * is not part of either name.</em>
+<a class="jxr_linenumber" name="L283" href="#L283">283</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L284" href="#L284">284</a> <em class="jxr_javadoccomment">     * @param dmName the device-mapper name</em>
+<a class="jxr_linenumber" name="L285" href="#L285">285</a> <em class="jxr_javadoccomment">     * @return the volume group and logical volume names, either of which is empty if the name does not carry it</em>
+<a class="jxr_linenumber" name="L286" href="#L286">286</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L287" href="#L287">287</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String[] splitLvmDmName(String dmName) {
+<a class="jxr_linenumber" name="L288" href="#L288">288</a>         String[] names = { <span class="jxr_string">""</span>, <span class="jxr_string">""</span> };
+<a class="jxr_linenumber" name="L289" href="#L289">289</a>         StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder();
+<a class="jxr_linenumber" name="L290" href="#L290">290</a>         <strong class="jxr_keyword">int</strong> component = 0;
+<a class="jxr_linenumber" name="L291" href="#L291">291</a>         <strong class="jxr_keyword">int</strong> i = 0;
+<a class="jxr_linenumber" name="L292" href="#L292">292</a>         <strong class="jxr_keyword">while</strong> (i &lt; dmName.length() &amp;&amp; component &lt; names.length) {
+<a class="jxr_linenumber" name="L293" href="#L293">293</a>             <strong class="jxr_keyword">char</strong> c = dmName.charAt(i++);
+<a class="jxr_linenumber" name="L294" href="#L294">294</a>             <strong class="jxr_keyword">if</strong> (c != '-') {
+<a class="jxr_linenumber" name="L295" href="#L295">295</a>                 sb.append(c);
+<a class="jxr_linenumber" name="L296" href="#L296">296</a>             } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (i &lt; dmName.length() &amp;&amp; dmName.charAt(i) == '-') {
+<a class="jxr_linenumber" name="L297" href="#L297">297</a>                 sb.append('-');
+<a class="jxr_linenumber" name="L298" href="#L298">298</a>                 i++;
+<a class="jxr_linenumber" name="L299" href="#L299">299</a>             } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L300" href="#L300">300</a>                 names[component++] = sb.toString();
+<a class="jxr_linenumber" name="L301" href="#L301">301</a>                 sb.setLength(0);
+<a class="jxr_linenumber" name="L302" href="#L302">302</a>             }
+<a class="jxr_linenumber" name="L303" href="#L303">303</a>         }
+<a class="jxr_linenumber" name="L304" href="#L304">304</a>         <strong class="jxr_keyword">if</strong> (component &lt; names.length) {
+<a class="jxr_linenumber" name="L305" href="#L305">305</a>             names[component] = sb.toString();
+<a class="jxr_linenumber" name="L306" href="#L306">306</a>         }
+<a class="jxr_linenumber" name="L307" href="#L307">307</a>         <strong class="jxr_keyword">return</strong> names;
+<a class="jxr_linenumber" name="L308" href="#L308">308</a>     }
+<a class="jxr_linenumber" name="L309" href="#L309">309</a> 
+<a class="jxr_linenumber" name="L310" href="#L310">310</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L311" href="#L311">311</a> <em class="jxr_javadoccomment">     * Gets the partition name for a device-mapper device.</em>
+<a class="jxr_linenumber" name="L312" href="#L312">312</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L313" href="#L313">313</a> <em class="jxr_javadoccomment">     * @param vgName the volume group name</em>
+<a class="jxr_linenumber" name="L314" href="#L314">314</a> <em class="jxr_javadoccomment">     * @param lvName the logical volume name</em>
+<a class="jxr_linenumber" name="L315" href="#L315">315</a> <em class="jxr_javadoccomment">     * @return the partition name path</em>
+<a class="jxr_linenumber" name="L316" href="#L316">316</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L317" href="#L317">317</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getPartitionNameForDmDevice(String vgName, String lvName) {
+<a class="jxr_linenumber" name="L318" href="#L318">318</a>         <strong class="jxr_keyword">return</strong> DevPath.NODE_ROOT + vgName + '/' + lvName;
+<a class="jxr_linenumber" name="L319" href="#L319">319</a>     }
+<a class="jxr_linenumber" name="L320" href="#L320">320</a> 
+<a class="jxr_linenumber" name="L321" href="#L321">321</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L322" href="#L322">322</a> <em class="jxr_javadoccomment">     * Gets the mount point path for a device-mapper device.</em>
+<a class="jxr_linenumber" name="L323" href="#L323">323</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L324" href="#L324">324</a> <em class="jxr_javadoccomment">     * @param vgName the volume group name</em>
+<a class="jxr_linenumber" name="L325" href="#L325">325</a> <em class="jxr_javadoccomment">     * @param lvName the logical volume name</em>
+<a class="jxr_linenumber" name="L326" href="#L326">326</a> <em class="jxr_javadoccomment">     * @return the mount point path</em>
+<a class="jxr_linenumber" name="L327" href="#L327">327</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L328" href="#L328">328</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getMountPointOfDmDevice(String vgName, String lvName) {
+<a class="jxr_linenumber" name="L329" href="#L329">329</a>         <strong class="jxr_keyword">return</strong> DevPath.MAPPER + vgName + '-' + lvName;
+<a class="jxr_linenumber" name="L330" href="#L330">330</a>     }
+<a class="jxr_linenumber" name="L331" href="#L331">331</a> 
+<a class="jxr_linenumber" name="L332" href="#L332">332</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L333" href="#L333">333</a> <em class="jxr_javadoccomment">     * Gets the model description for a device-mapper device.</em>
+<a class="jxr_linenumber" name="L334" href="#L334">334</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L335" href="#L335">335</a> <em class="jxr_javadoccomment">     * @param dmUuid the device-mapper UUID</em>
+<a class="jxr_linenumber" name="L336" href="#L336">336</a> <em class="jxr_javadoccomment">     * @return the model description</em>
+<a class="jxr_linenumber" name="L337" href="#L337">337</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L338" href="#L338">338</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getModelForDmDevice(@Nullable String dmUuid) {
+<a class="jxr_linenumber" name="L339" href="#L339">339</a>         <strong class="jxr_keyword">if</strong> (isLogicalVolume(dmUuid)) {
+<a class="jxr_linenumber" name="L340" href="#L340">340</a>             <strong class="jxr_keyword">return</strong> LOGICAL_VOLUME_GROUP;
+<a class="jxr_linenumber" name="L341" href="#L341">341</a>         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (isEncryptedVolume(dmUuid)) {
+<a class="jxr_linenumber" name="L342" href="#L342">342</a>             <strong class="jxr_keyword">return</strong> ENCRYPTED_VOLUME;
+<a class="jxr_linenumber" name="L343" href="#L343">343</a>         }
+<a class="jxr_linenumber" name="L344" href="#L344">344</a>         <strong class="jxr_keyword">return</strong> DEVICE_MAPPER;
+<a class="jxr_linenumber" name="L345" href="#L345">345</a>     }
+<a class="jxr_linenumber" name="L346" href="#L346">346</a> 
+<a class="jxr_linenumber" name="L347" href="#L347">347</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L348" href="#L348">348</a> <em class="jxr_javadoccomment">     * Checks whether a device-mapper UUID identifies an LVM logical volume.</em>
+<a class="jxr_linenumber" name="L349" href="#L349">349</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L350" href="#L350">350</a> <em class="jxr_javadoccomment">     * @param dmUuid the device-mapper UUID</em>
+<a class="jxr_linenumber" name="L351" href="#L351">351</a> <em class="jxr_javadoccomment">     * @return whether the UUID identifies an LVM logical volume</em>
+<a class="jxr_linenumber" name="L352" href="#L352">352</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L353" href="#L353">353</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isLogicalVolume(@Nullable String dmUuid) {
+<a class="jxr_linenumber" name="L354" href="#L354">354</a>         <strong class="jxr_keyword">return</strong> dmUuid != <strong class="jxr_keyword">null</strong> &amp;&amp; dmUuid.startsWith(<span class="jxr_string">"LVM-"</span>);
+<a class="jxr_linenumber" name="L355" href="#L355">355</a>     }
+<a class="jxr_linenumber" name="L356" href="#L356">356</a> 
+<a class="jxr_linenumber" name="L357" href="#L357">357</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L358" href="#L358">358</a> <em class="jxr_javadoccomment">     * Checks whether a device-mapper UUID identifies an encrypted volume.</em>
+<a class="jxr_linenumber" name="L359" href="#L359">359</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L360" href="#L360">360</a> <em class="jxr_javadoccomment">     * @param dmUuid the device-mapper UUID</em>
+<a class="jxr_linenumber" name="L361" href="#L361">361</a> <em class="jxr_javadoccomment">     * @return whether the UUID identifies an encrypted volume</em>
+<a class="jxr_linenumber" name="L362" href="#L362">362</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L363" href="#L363">363</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isEncryptedVolume(@Nullable String dmUuid) {
+<a class="jxr_linenumber" name="L364" href="#L364">364</a>         <strong class="jxr_keyword">return</strong> dmUuid != <strong class="jxr_keyword">null</strong> &amp;&amp; dmUuid.startsWith(<span class="jxr_string">"CRYPT-"</span>);
+<a class="jxr_linenumber" name="L365" href="#L365">365</a>     }
+<a class="jxr_linenumber" name="L366" href="#L366">366</a> 
+<a class="jxr_linenumber" name="L367" href="#L367">367</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L368" href="#L368">368</a> <em class="jxr_javadoccomment">     * Gets the preferred path for a device-mapper device.</em>
+<a class="jxr_linenumber" name="L369" href="#L369">369</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L370" href="#L370">370</a> <em class="jxr_javadoccomment">     * @param dmName  the device-mapper name</em>
+<a class="jxr_linenumber" name="L371" href="#L371">371</a> <em class="jxr_javadoccomment">     * @param devnode the device node path</em>
+<a class="jxr_linenumber" name="L372" href="#L372">372</a> <em class="jxr_javadoccomment">     * @return the device path</em>
+<a class="jxr_linenumber" name="L373" href="#L373">373</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L374" href="#L374">374</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getDmDevicePath(@Nullable String dmName, String devnode) {
+<a class="jxr_linenumber" name="L375" href="#L375">375</a>         <strong class="jxr_keyword">return</strong> Util.isBlank(dmName) ? devnode : DevPath.MAPPER + dmName;
+<a class="jxr_linenumber" name="L376" href="#L376">376</a>     }
+<a class="jxr_linenumber" name="L377" href="#L377">377</a> 
+<a class="jxr_linenumber" name="L378" href="#L378">378</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L379" href="#L379">379</a> <em class="jxr_javadoccomment">     * Gets the mount point for a device-mapper device.</em>
+<a class="jxr_linenumber" name="L380" href="#L380">380</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L381" href="#L381">381</a> <em class="jxr_javadoccomment">     * @param mountsMap the map of device paths to mount points</em>
+<a class="jxr_linenumber" name="L382" href="#L382">382</a> <em class="jxr_javadoccomment">     * @param dmName    the device-mapper name, or {@code null} if unnamed</em>
+<a class="jxr_linenumber" name="L383" href="#L383">383</a> <em class="jxr_javadoccomment">     * @param devnode   the device node path</em>
+<a class="jxr_linenumber" name="L384" href="#L384">384</a> <em class="jxr_javadoccomment">     * @param sysPath   the sysfs path for the device</em>
+<a class="jxr_linenumber" name="L385" href="#L385">385</a> <em class="jxr_javadoccomment">     * @return the mount point or dependent device names</em>
+<a class="jxr_linenumber" name="L386" href="#L386">386</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L387" href="#L387">387</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getMountPointForDmDevice(Map&lt;String, String&gt; mountsMap, @Nullable String dmName,
+<a class="jxr_linenumber" name="L388" href="#L388">388</a>             String devnode, String sysPath) {
+<a class="jxr_linenumber" name="L389" href="#L389">389</a>         String devicePath = getDmDevicePath(dmName, devnode);
+<a class="jxr_linenumber" name="L390" href="#L390">390</a>         String mountPoint = mountsMap.get(devicePath);
+<a class="jxr_linenumber" name="L391" href="#L391">391</a>         <strong class="jxr_keyword">if</strong> (mountPoint != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L392" href="#L392">392</a>             <strong class="jxr_keyword">return</strong> mountPoint;
+<a class="jxr_linenumber" name="L393" href="#L393">393</a>         }
+<a class="jxr_linenumber" name="L394" href="#L394">394</a>         <strong class="jxr_keyword">if</strong> (!devicePath.equals(devnode)) {
+<a class="jxr_linenumber" name="L395" href="#L395">395</a>             mountPoint = mountsMap.get(devnode);
+<a class="jxr_linenumber" name="L396" href="#L396">396</a>             <strong class="jxr_keyword">if</strong> (mountPoint != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L397" href="#L397">397</a>                 <strong class="jxr_keyword">return</strong> mountPoint;
+<a class="jxr_linenumber" name="L398" href="#L398">398</a>             }
+<a class="jxr_linenumber" name="L399" href="#L399">399</a>         }
+<a class="jxr_linenumber" name="L400" href="#L400">400</a>         <strong class="jxr_keyword">return</strong> getDependentNamesFromHoldersDirectory(sysPath);
+<a class="jxr_linenumber" name="L401" href="#L401">401</a>     }
+<a class="jxr_linenumber" name="L402" href="#L402">402</a> 
+<a class="jxr_linenumber" name="L403" href="#L403">403</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L404" href="#L404">404</a> <em class="jxr_javadoccomment">     * Adds a partition entry for a supported device-mapper device.</em>
+<a class="jxr_linenumber" name="L405" href="#L405">405</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L406" href="#L406">406</a> <em class="jxr_javadoccomment">     * @param store     the disk store to update</em>
+<a class="jxr_linenumber" name="L407" href="#L407">407</a> <em class="jxr_javadoccomment">     * @param mountsMap the map of device paths to mount points</em>
+<a class="jxr_linenumber" name="L408" href="#L408">408</a> <em class="jxr_javadoccomment">     * @param dmUuid    the device-mapper UUID, or {@code null} if the device has none</em>
+<a class="jxr_linenumber" name="L409" href="#L409">409</a> <em class="jxr_javadoccomment">     * @param vgName    the LVM volume group name, or {@code null} if not an LVM volume</em>
+<a class="jxr_linenumber" name="L410" href="#L410">410</a> <em class="jxr_javadoccomment">     * @param lvName    the LVM logical volume name, or {@code null} if not an LVM volume</em>
+<a class="jxr_linenumber" name="L411" href="#L411">411</a> <em class="jxr_javadoccomment">     * @param dmName    the device-mapper name</em>
+<a class="jxr_linenumber" name="L412" href="#L412">412</a> <em class="jxr_javadoccomment">     * @param devnode   the device node path</em>
+<a class="jxr_linenumber" name="L413" href="#L413">413</a> <em class="jxr_javadoccomment">     * @param sysname   the sysfs device name</em>
+<a class="jxr_linenumber" name="L414" href="#L414">414</a> <em class="jxr_javadoccomment">     * @param sysPath   the sysfs path for the device</em>
+<a class="jxr_linenumber" name="L415" href="#L415">415</a> <em class="jxr_javadoccomment">     * @param fsType    the filesystem type, or {@code null} if unknown</em>
+<a class="jxr_linenumber" name="L416" href="#L416">416</a> <em class="jxr_javadoccomment">     * @param fsUuid    the filesystem UUID, or {@code null} if unknown</em>
+<a class="jxr_linenumber" name="L417" href="#L417">417</a> <em class="jxr_javadoccomment">     * @param fsLabel   the filesystem label, or {@code null} if unknown</em>
+<a class="jxr_linenumber" name="L418" href="#L418">418</a> <em class="jxr_javadoccomment">     * @param size      the partition size in bytes</em>
+<a class="jxr_linenumber" name="L419" href="#L419">419</a> <em class="jxr_javadoccomment">     * @param major     the major device ID</em>
+<a class="jxr_linenumber" name="L420" href="#L420">420</a> <em class="jxr_javadoccomment">     * @param minor     the minor device ID</em>
+<a class="jxr_linenumber" name="L421" href="#L421">421</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L422" href="#L422">422</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> addDeviceMapperPartition(<a name="LinuxHWDiskStore" href="../../../../../oshi/hardware/common/platform/linux/LinuxHWDiskStore.html#LinuxHWDiskStore">LinuxHWDiskStore</a> store, Map&lt;String, String&gt; mountsMap,
+<a class="jxr_linenumber" name="L423" href="#L423">423</a>             @Nullable String dmUuid, @Nullable String vgName, @Nullable String lvName, @Nullable String dmName,
+<a class="jxr_linenumber" name="L424" href="#L424">424</a>             String devnode, String sysname, String sysPath, @Nullable String fsType, @Nullable String fsUuid,
+<a class="jxr_linenumber" name="L425" href="#L425">425</a>             @Nullable String fsLabel, <strong class="jxr_keyword">long</strong> size, <strong class="jxr_keyword">int</strong> major, <strong class="jxr_keyword">int</strong> minor) {
+<a class="jxr_linenumber" name="L426" href="#L426">426</a>         <strong class="jxr_keyword">if</strong> (isLogicalVolume(dmUuid) &amp;&amp; !Util.isBlank(vgName) &amp;&amp; !Util.isBlank(lvName)) {
+<a class="jxr_linenumber" name="L427" href="#L427">427</a>             <em class="jxr_comment">// The isBlank guards above already establish these, but a predicate does not narrow for the analyzer;</em>
+<a class="jxr_linenumber" name="L428" href="#L428">428</a>             <em class="jxr_comment">// the normalizer's return type does.</em>
+<a class="jxr_linenumber" name="L429" href="#L429">429</a>             String vg = ParseUtil.getStringValueOrEmpty(vgName);
+<a class="jxr_linenumber" name="L430" href="#L430">430</a>             String lv = ParseUtil.getStringValueOrEmpty(lvName);
+<a class="jxr_linenumber" name="L431" href="#L431">431</a>             store.getMutablePartitionList().add(<strong class="jxr_keyword">new</strong> <a name="HWPartition" href="../../../../../oshi/hardware/HWPartition.html#HWPartition">HWPartition</a>(getPartitionNameForDmDevice(vg, lv), sysname,
+<a class="jxr_linenumber" name="L432" href="#L432">432</a>                     fsType == <strong class="jxr_keyword">null</strong> ? PARTITION : fsType, ParseUtil.getStringValueOrEmpty(fsUuid),
+<a class="jxr_linenumber" name="L433" href="#L433">433</a>                     ParseUtil.getStringValueOrEmpty(fsLabel), size, major, minor, getMountPointOfDmDevice(vg, lv)));
+<a class="jxr_linenumber" name="L434" href="#L434">434</a>         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (isEncryptedVolume(dmUuid)) {
+<a class="jxr_linenumber" name="L435" href="#L435">435</a>             String name = getDmDevicePath(dmName, devnode);
+<a class="jxr_linenumber" name="L436" href="#L436">436</a>             store.getMutablePartitionList()
+<a class="jxr_linenumber" name="L437" href="#L437">437</a>                     .add(<strong class="jxr_keyword">new</strong> <a name="HWPartition" href="../../../../../oshi/hardware/HWPartition.html#HWPartition">HWPartition</a>(name, sysname, fsType == <strong class="jxr_keyword">null</strong> ? PARTITION : fsType,
+<a class="jxr_linenumber" name="L438" href="#L438">438</a>                             ParseUtil.getStringValueOrEmpty(fsUuid), ParseUtil.getStringValueOrEmpty(fsLabel), size,
+<a class="jxr_linenumber" name="L439" href="#L439">439</a>                             major, minor, getMountPointForDmDevice(mountsMap, dmName, devnode, sysPath)));
 <a class="jxr_linenumber" name="L440" href="#L440">440</a>         }
 <a class="jxr_linenumber" name="L441" href="#L441">441</a>     }
 <a class="jxr_linenumber" name="L442" href="#L442">442</a> 
 <a class="jxr_linenumber" name="L443" href="#L443">443</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L444" href="#L444">444</a> <em class="jxr_javadoccomment">     * Field ordering in udev stat output.</em>
-<a class="jxr_linenumber" name="L445" href="#L445">445</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L446" href="#L446">446</a>     <strong class="jxr_keyword">protected</strong> enum UdevStat {
-<a class="jxr_linenumber" name="L447" href="#L447">447</a>         <em class="jxr_javadoccomment">/** Number of reads completed. */</em>
-<a class="jxr_linenumber" name="L448" href="#L448">448</a>         READS(0),
-<a class="jxr_linenumber" name="L449" href="#L449">449</a>         <em class="jxr_javadoccomment">/** Number of sectors read. */</em>
-<a class="jxr_linenumber" name="L450" href="#L450">450</a>         READ_BYTES(2),
-<a class="jxr_linenumber" name="L451" href="#L451">451</a>         <em class="jxr_javadoccomment">/** Number of writes completed. */</em>
-<a class="jxr_linenumber" name="L452" href="#L452">452</a>         WRITES(4),
-<a class="jxr_linenumber" name="L453" href="#L453">453</a>         <em class="jxr_javadoccomment">/** Number of sectors written. */</em>
-<a class="jxr_linenumber" name="L454" href="#L454">454</a>         WRITE_BYTES(6),
-<a class="jxr_linenumber" name="L455" href="#L455">455</a>         <em class="jxr_javadoccomment">/** Number of I/Os currently in progress. */</em>
-<a class="jxr_linenumber" name="L456" href="#L456">456</a>         QUEUE_LENGTH(8),
-<a class="jxr_linenumber" name="L457" href="#L457">457</a>         <em class="jxr_javadoccomment">/** Time spent doing I/Os in milliseconds. */</em>
-<a class="jxr_linenumber" name="L458" href="#L458">458</a>         ACTIVE_MS(9);
-<a class="jxr_linenumber" name="L459" href="#L459">459</a> 
-<a class="jxr_linenumber" name="L460" href="#L460">460</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> order;
-<a class="jxr_linenumber" name="L461" href="#L461">461</a> 
-<a class="jxr_linenumber" name="L462" href="#L462">462</a>         <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L463" href="#L463">463</a> <em class="jxr_javadoccomment">         * Gets the field order index.</em>
-<a class="jxr_linenumber" name="L464" href="#L464">464</a> <em class="jxr_javadoccomment">         *</em>
-<a class="jxr_linenumber" name="L465" href="#L465">465</a> <em class="jxr_javadoccomment">         * @return the order</em>
-<a class="jxr_linenumber" name="L466" href="#L466">466</a> <em class="jxr_javadoccomment">         */</em>
-<a class="jxr_linenumber" name="L467" href="#L467">467</a>         <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">int</strong> getOrder() {
-<a class="jxr_linenumber" name="L468" href="#L468">468</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">this</strong>.order;
-<a class="jxr_linenumber" name="L469" href="#L469">469</a>         }
+<a class="jxr_linenumber" name="L444" href="#L444">444</a> <em class="jxr_javadoccomment">     * Gets dependent device names from the holders directory.</em>
+<a class="jxr_linenumber" name="L445" href="#L445">445</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L446" href="#L446">446</a> <em class="jxr_javadoccomment">     * @param sysPath the sysfs path for the device</em>
+<a class="jxr_linenumber" name="L447" href="#L447">447</a> <em class="jxr_javadoccomment">     * @return space-separated holder names, or empty string</em>
+<a class="jxr_linenumber" name="L448" href="#L448">448</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L449" href="#L449">449</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> String getDependentNamesFromHoldersDirectory(String sysPath) {
+<a class="jxr_linenumber" name="L450" href="#L450">450</a>         File holdersDir = <strong class="jxr_keyword">new</strong> File(sysPath + <span class="jxr_string">"/holders"</span>);
+<a class="jxr_linenumber" name="L451" href="#L451">451</a>         File[] holders = holdersDir.listFiles();
+<a class="jxr_linenumber" name="L452" href="#L452">452</a>         <strong class="jxr_keyword">if</strong> (holders != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L453" href="#L453">453</a>             <strong class="jxr_keyword">return</strong> Arrays.stream(holders).map(File::getName).collect(Collectors.joining(<span class="jxr_string">" "</span>));
+<a class="jxr_linenumber" name="L454" href="#L454">454</a>         }
+<a class="jxr_linenumber" name="L455" href="#L455">455</a>         <strong class="jxr_keyword">return</strong> <span class="jxr_string">""</span>;
+<a class="jxr_linenumber" name="L456" href="#L456">456</a>     }
+<a class="jxr_linenumber" name="L457" href="#L457">457</a> 
+<a class="jxr_linenumber" name="L458" href="#L458">458</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L459" href="#L459">459</a> <em class="jxr_javadoccomment">     * Sorts and makes partition lists unmodifiable for all disk stores.</em>
+<a class="jxr_linenumber" name="L460" href="#L460">460</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L461" href="#L461">461</a> <em class="jxr_javadoccomment">     * @param result the list of disk stores to finalize</em>
+<a class="jxr_linenumber" name="L462" href="#L462">462</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L463" href="#L463">463</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> finalizePartitions(List&lt;HWDiskStore&gt; result) {
+<a class="jxr_linenumber" name="L464" href="#L464">464</a>         <strong class="jxr_keyword">for</strong> (<a name="HWDiskStore" href="../../../../../oshi/hardware/HWDiskStore.html#HWDiskStore">HWDiskStore</a> hwds : result) {
+<a class="jxr_linenumber" name="L465" href="#L465">465</a>             <a name="LinuxHWDiskStore" href="../../../../../oshi/hardware/common/platform/linux/LinuxHWDiskStore.html#LinuxHWDiskStore">LinuxHWDiskStore</a> store = (<a name="LinuxHWDiskStore" href="../../../../../oshi/hardware/common/platform/linux/LinuxHWDiskStore.html#LinuxHWDiskStore">LinuxHWDiskStore</a>) hwds;
+<a class="jxr_linenumber" name="L466" href="#L466">466</a>             store.setPartitionList(Collections.unmodifiableList(store.getPartitions().stream()
+<a class="jxr_linenumber" name="L467" href="#L467">467</a>                     .sorted(java.util.Comparator.comparing(HWPartition::getName)).collect(Collectors.toList())));
+<a class="jxr_linenumber" name="L468" href="#L468">468</a>         }
+<a class="jxr_linenumber" name="L469" href="#L469">469</a>     }
 <a class="jxr_linenumber" name="L470" href="#L470">470</a> 
-<a class="jxr_linenumber" name="L471" href="#L471">471</a>         UdevStat(<strong class="jxr_keyword">int</strong> order) {
-<a class="jxr_linenumber" name="L472" href="#L472">472</a>             <strong class="jxr_keyword">this</strong>.order = order;
-<a class="jxr_linenumber" name="L473" href="#L473">473</a>         }
-<a class="jxr_linenumber" name="L474" href="#L474">474</a>     }
-<a class="jxr_linenumber" name="L475" href="#L475">475</a> }
+<a class="jxr_linenumber" name="L471" href="#L471">471</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L472" href="#L472">472</a> <em class="jxr_javadoccomment">     * Field ordering in udev stat output.</em>
+<a class="jxr_linenumber" name="L473" href="#L473">473</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L474" href="#L474">474</a>     <strong class="jxr_keyword">protected</strong> enum UdevStat {
+<a class="jxr_linenumber" name="L475" href="#L475">475</a>         <em class="jxr_javadoccomment">/** Number of reads completed. */</em>
+<a class="jxr_linenumber" name="L476" href="#L476">476</a>         READS(0),
+<a class="jxr_linenumber" name="L477" href="#L477">477</a>         <em class="jxr_javadoccomment">/** Number of sectors read. */</em>
+<a class="jxr_linenumber" name="L478" href="#L478">478</a>         READ_BYTES(2),
+<a class="jxr_linenumber" name="L479" href="#L479">479</a>         <em class="jxr_javadoccomment">/** Number of writes completed. */</em>
+<a class="jxr_linenumber" name="L480" href="#L480">480</a>         WRITES(4),
+<a class="jxr_linenumber" name="L481" href="#L481">481</a>         <em class="jxr_javadoccomment">/** Number of sectors written. */</em>
+<a class="jxr_linenumber" name="L482" href="#L482">482</a>         WRITE_BYTES(6),
+<a class="jxr_linenumber" name="L483" href="#L483">483</a>         <em class="jxr_javadoccomment">/** Number of I/Os currently in progress. */</em>
+<a class="jxr_linenumber" name="L484" href="#L484">484</a>         QUEUE_LENGTH(8),
+<a class="jxr_linenumber" name="L485" href="#L485">485</a>         <em class="jxr_javadoccomment">/** Time spent doing I/Os in milliseconds. */</em>
+<a class="jxr_linenumber" name="L486" href="#L486">486</a>         ACTIVE_MS(9);
+<a class="jxr_linenumber" name="L487" href="#L487">487</a> 
+<a class="jxr_linenumber" name="L488" href="#L488">488</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> order;
+<a class="jxr_linenumber" name="L489" href="#L489">489</a> 
+<a class="jxr_linenumber" name="L490" href="#L490">490</a>         <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L491" href="#L491">491</a> <em class="jxr_javadoccomment">         * Gets the field order index.</em>
+<a class="jxr_linenumber" name="L492" href="#L492">492</a> <em class="jxr_javadoccomment">         *</em>
+<a class="jxr_linenumber" name="L493" href="#L493">493</a> <em class="jxr_javadoccomment">         * @return the order</em>
+<a class="jxr_linenumber" name="L494" href="#L494">494</a> <em class="jxr_javadoccomment">         */</em>
+<a class="jxr_linenumber" name="L495" href="#L495">495</a>         <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">int</strong> getOrder() {
+<a class="jxr_linenumber" name="L496" href="#L496">496</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">this</strong>.order;
+<a class="jxr_linenumber" name="L497" href="#L497">497</a>         }
+<a class="jxr_linenumber" name="L498" href="#L498">498</a> 
+<a class="jxr_linenumber" name="L499" href="#L499">499</a>         UdevStat(<strong class="jxr_keyword">int</strong> order) {
+<a class="jxr_linenumber" name="L500" href="#L500">500</a>             <strong class="jxr_keyword">this</strong>.order = order;
+<a class="jxr_linenumber" name="L501" href="#L501">501</a>         }
+<a class="jxr_linenumber" name="L502" href="#L502">502</a>     }
+<a class="jxr_linenumber" name="L503" href="#L503">503</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

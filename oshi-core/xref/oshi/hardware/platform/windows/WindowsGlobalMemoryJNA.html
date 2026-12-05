@@ -27,7 +27,7 @@
 <a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.VirtualMemory;
 <a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.common.platform.windows.WindowsGlobalMemory;
 <a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> oshi.jna.Struct.CloseablePerformanceInformation;
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> oshi.util.tuples.Triplet;
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> oshi.util.tuples.Quintet;
 <a class="jxr_linenumber" name="L23" href="#L23">23</a>  
 <a class="jxr_linenumber" name="L24" href="#L24">24</a>  <em class="jxr_javadoccomment">/**</em>
 <a class="jxr_linenumber" name="L25" href="#L25">25</a>  <em class="jxr_javadoccomment"> * Memory obtained by Performance Info.</em>
@@ -43,39 +43,38 @@
 <a class="jxr_linenumber" name="L35" href="#L35">35</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">boolean</strong> IS_WINDOWS10_OR_GREATER = VersionHelpers.IsWindows10OrGreater();
 <a class="jxr_linenumber" name="L36" href="#L36">36</a>  
 <a class="jxr_linenumber" name="L37" href="#L37">37</a>      @Override
-<a class="jxr_linenumber" name="L38" href="#L38">38</a>      <strong class="jxr_keyword">protected</strong> Triplet&lt;Long, Long, Long&gt; readPerfInfo() {
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>      <strong class="jxr_keyword">protected</strong> Quintet&lt;Long, Long, Long, Long, Long&gt; readPerfInfo() {
 <a class="jxr_linenumber" name="L39" href="#L39">39</a>          <strong class="jxr_keyword">try</strong> (CloseablePerformanceInformation performanceInfo = <strong class="jxr_keyword">new</strong> CloseablePerformanceInformation()) {
 <a class="jxr_linenumber" name="L40" href="#L40">40</a>              <strong class="jxr_keyword">if</strong> (!Psapi.INSTANCE.GetPerformanceInfo(performanceInfo, performanceInfo.size())) {
 <a class="jxr_linenumber" name="L41" href="#L41">41</a>                  LOG.error(<span class="jxr_string">"Failed to get Performance Info. Error code: {}"</span>, Kernel32.INSTANCE.GetLastError());
-<a class="jxr_linenumber" name="L42" href="#L42">42</a>                  <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Triplet&lt;&gt;(0L, 0L, 4096L);
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>                  <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Quintet&lt;&gt;(4096L, 0L, 0L, 0L, 0L);
 <a class="jxr_linenumber" name="L43" href="#L43">43</a>              }
-<a class="jxr_linenumber" name="L44" href="#L44">44</a>              <strong class="jxr_keyword">long</strong> pageSize = performanceInfo.PageSize.longValue();
-<a class="jxr_linenumber" name="L45" href="#L45">45</a>              <strong class="jxr_keyword">long</strong> memAvailable = pageSize * performanceInfo.PhysicalAvailable.longValue();
-<a class="jxr_linenumber" name="L46" href="#L46">46</a>              <strong class="jxr_keyword">long</strong> memTotal = pageSize * performanceInfo.PhysicalTotal.longValue();
-<a class="jxr_linenumber" name="L47" href="#L47">47</a>              <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Triplet&lt;&gt;(memAvailable, memTotal, pageSize);
-<a class="jxr_linenumber" name="L48" href="#L48">48</a>          }
-<a class="jxr_linenumber" name="L49" href="#L49">49</a>      }
-<a class="jxr_linenumber" name="L50" href="#L50">50</a>  
-<a class="jxr_linenumber" name="L51" href="#L51">51</a>      @Override
-<a class="jxr_linenumber" name="L52" href="#L52">52</a>      <strong class="jxr_keyword">protected</strong> VirtualMemory createVirtualMemory() {
-<a class="jxr_linenumber" name="L53" href="#L53">53</a>          <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> <a name="WindowsVirtualMemoryJNA" href="../../../../oshi/hardware/platform/windows/WindowsVirtualMemoryJNA.html#WindowsVirtualMemoryJNA">WindowsVirtualMemoryJNA</a>(<strong class="jxr_keyword">this</strong>);
-<a class="jxr_linenumber" name="L54" href="#L54">54</a>      }
-<a class="jxr_linenumber" name="L55" href="#L55">55</a>  
-<a class="jxr_linenumber" name="L56" href="#L56">56</a>      @Override
-<a class="jxr_linenumber" name="L57" href="#L57">57</a>      <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">boolean</strong> isWindows10OrGreater() {
-<a class="jxr_linenumber" name="L58" href="#L58">58</a>          <strong class="jxr_keyword">return</strong> IS_WINDOWS10_OR_GREATER;
-<a class="jxr_linenumber" name="L59" href="#L59">59</a>      }
-<a class="jxr_linenumber" name="L60" href="#L60">60</a>  
-<a class="jxr_linenumber" name="L61" href="#L61">61</a>      @Override
-<a class="jxr_linenumber" name="L62" href="#L62">62</a>      <strong class="jxr_keyword">protected</strong> WmiResult&lt;PhysicalMemoryProperty&gt; queryPhysicalMemory() {
-<a class="jxr_linenumber" name="L63" href="#L63">63</a>          <strong class="jxr_keyword">return</strong> Win32PhysicalMemoryJNA.queryPhysicalMemory();
-<a class="jxr_linenumber" name="L64" href="#L64">64</a>      }
-<a class="jxr_linenumber" name="L65" href="#L65">65</a>  
-<a class="jxr_linenumber" name="L66" href="#L66">66</a>      @Override
-<a class="jxr_linenumber" name="L67" href="#L67">67</a>      <strong class="jxr_keyword">protected</strong> WmiResult&lt;PhysicalMemoryPropertyWin8&gt; queryPhysicalMemoryWin8() {
-<a class="jxr_linenumber" name="L68" href="#L68">68</a>          <strong class="jxr_keyword">return</strong> Win32PhysicalMemoryJNA.queryPhysicalMemoryWin8();
-<a class="jxr_linenumber" name="L69" href="#L69">69</a>      }
-<a class="jxr_linenumber" name="L70" href="#L70">70</a>  }
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>              <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Quintet&lt;&gt;(performanceInfo.PageSize.longValue(), performanceInfo.PhysicalAvailable.longValue(),
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>                      performanceInfo.PhysicalTotal.longValue(), performanceInfo.CommitLimit.longValue(),
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>                      performanceInfo.CommitTotal.longValue());
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>          }
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>      }
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>  
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>      @Override
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>      <strong class="jxr_keyword">protected</strong> VirtualMemory createVirtualMemory() {
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>          <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> <a name="WindowsVirtualMemoryJNA" href="../../../../oshi/hardware/platform/windows/WindowsVirtualMemoryJNA.html#WindowsVirtualMemoryJNA">WindowsVirtualMemoryJNA</a>(<strong class="jxr_keyword">this</strong>);
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>      }
+<a class="jxr_linenumber" name="L54" href="#L54">54</a>  
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>      @Override
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>      <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">boolean</strong> isWindows10OrGreater() {
+<a class="jxr_linenumber" name="L57" href="#L57">57</a>          <strong class="jxr_keyword">return</strong> IS_WINDOWS10_OR_GREATER;
+<a class="jxr_linenumber" name="L58" href="#L58">58</a>      }
+<a class="jxr_linenumber" name="L59" href="#L59">59</a>  
+<a class="jxr_linenumber" name="L60" href="#L60">60</a>      @Override
+<a class="jxr_linenumber" name="L61" href="#L61">61</a>      <strong class="jxr_keyword">protected</strong> WmiResult&lt;PhysicalMemoryProperty&gt; queryPhysicalMemory() {
+<a class="jxr_linenumber" name="L62" href="#L62">62</a>          <strong class="jxr_keyword">return</strong> Win32PhysicalMemoryJNA.queryPhysicalMemory();
+<a class="jxr_linenumber" name="L63" href="#L63">63</a>      }
+<a class="jxr_linenumber" name="L64" href="#L64">64</a>  
+<a class="jxr_linenumber" name="L65" href="#L65">65</a>      @Override
+<a class="jxr_linenumber" name="L66" href="#L66">66</a>      <strong class="jxr_keyword">protected</strong> WmiResult&lt;PhysicalMemoryPropertyWin8&gt; queryPhysicalMemoryWin8() {
+<a class="jxr_linenumber" name="L67" href="#L67">67</a>          <strong class="jxr_keyword">return</strong> Win32PhysicalMemoryJNA.queryPhysicalMemoryWin8();
+<a class="jxr_linenumber" name="L68" href="#L68">68</a>      }
+<a class="jxr_linenumber" name="L69" href="#L69">69</a>  }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>
