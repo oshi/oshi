@@ -72,7 +72,9 @@ public final class NetBsdAvailableUpdates {
     }
 
     private static @Nullable List<String> sqlite(String query) {
-        return ExecutingCommand.runNativeIfSucceeded(new String[] { "sqlite3", "-readonly", PKGIN_DB, query }, 0);
+        // -init /dev/null keeps a ~/.sqliterc from changing the output format
+        return ExecutingCommand.runNativeIfSucceeded(
+                new String[] { "sqlite3", "-init", "/dev/null", "-readonly", PKGIN_DB, query }, 0);
     }
 
     /**
