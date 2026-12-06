@@ -62,24 +62,17 @@ public class PdhFFM extends WindowsForeignFunctions {
             MemoryLayout.paddingLayout(4), JAVA_LONG.withName("FirstValue"), JAVA_LONG.withName("SecondValue"),
             JAVA_INT.withName("MultiCount"), MemoryLayout.paddingLayout(4));
 
-    private static final MethodHandle PdhLookupPerfNameByIndexW = downcall(Pdh, "PdhLookupPerfNameByIndexW", JAVA_INT,
-            ADDRESS, JAVA_INT, ADDRESS, ADDRESS);
+    // PDH_RAW_COUNTER_ITEM_W: a pointer to the instance name, then a PDH_RAW_COUNTER, which the 8-byte pointer
+    // leaves 8-aligned
+    public static final StructLayout PDH_RAW_COUNTER_ITEM_LAYOUT = structLayout(ADDRESS.withName("szName"),
+            PDH_RAW_COUNTER_LAYOUT.withName("RawValue"));
 
-    public static int PdhLookupPerfNameByIndexW(MemorySegment szMachineName, int dwNameIndex,
-            MemorySegment szNameBuffer, MemorySegment pcchNameBufferSize) throws Throwable {
-        return (int) PdhLookupPerfNameByIndexW.invokeExact(szMachineName, dwNameIndex, szNameBuffer,
-                pcchNameBufferSize);
-    }
+    private static final MethodHandle PdhGetRawCounterArrayW = downcall(Pdh, "PdhGetRawCounterArrayW", JAVA_INT,
+            ADDRESS, ADDRESS, ADDRESS, ADDRESS);
 
-    private static final MethodHandle PdhEnumObjectItemsW = downcall(Pdh, "PdhEnumObjectItemsW", JAVA_INT, ADDRESS,
-            ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT);
-
-    public static int PdhEnumObjectItemsW(MemorySegment szDataSource, MemorySegment szMachineName,
-            MemorySegment szObjectName, MemorySegment mszCounterList, MemorySegment pcchCounterListLength,
-            MemorySegment mszInstanceList, MemorySegment pcchInstanceListLength, int dwDetailLevel, int dwFlags)
-            throws Throwable {
-        return (int) PdhEnumObjectItemsW.invokeExact(szDataSource, szMachineName, szObjectName, mszCounterList,
-                pcchCounterListLength, mszInstanceList, pcchInstanceListLength, dwDetailLevel, dwFlags);
+    public static int PdhGetRawCounterArray(MemorySegment counter, MemorySegment bufferSize, MemorySegment itemCount,
+            MemorySegment itemBuffer) throws Throwable {
+        return (int) PdhGetRawCounterArrayW.invokeExact(counter, bufferSize, itemCount, itemBuffer);
     }
 
     private static final MethodHandle PdhCloseQuery = downcall(Pdh, "PdhCloseQuery", JAVA_INT, ADDRESS);

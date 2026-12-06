@@ -45,6 +45,7 @@ import oshi.driver.common.windows.perfmon.ProcessInformation.IdleProcessorTimePr
 import oshi.driver.common.windows.perfmon.ProcessInformation.ProcessPerformanceProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.InterruptsProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorFrequencyProperty;
+import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorPerformanceProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorTickCountProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorUtilityTickCountProperty;
 import oshi.driver.common.windows.perfmon.SystemInformation.ContextSwitchProperty;
@@ -152,6 +153,15 @@ class PerfmonDriversFFMTest {
                 PerfCounterWildcardQueryFFM.queryInstancesAndValuesFromPDH(ProcessorFrequencyProperty.class,
                         PROCESSOR_INFORMATION),
                 PerfCounterWildcardQueryFFM.queryInstancesAndValuesFromWMI(ProcessorFrequencyProperty.class,
+                        WIN32_PERF_RAW_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL));
+    }
+
+    @Test
+    void testQueryProcessorPerformanceCounters() {
+        testWildcardCounters("ProcessorPerformanceCounters",
+                PerfCounterWildcardQueryFFM.queryInstancesAndValuesFromPDH(ProcessorPerformanceProperty.class,
+                        PROCESSOR_INFORMATION),
+                PerfCounterWildcardQueryFFM.queryInstancesAndValuesFromWMI(ProcessorPerformanceProperty.class,
                         WIN32_PERF_RAW_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL));
     }
 

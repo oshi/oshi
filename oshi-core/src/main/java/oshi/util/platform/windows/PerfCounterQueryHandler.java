@@ -5,6 +5,7 @@
 package oshi.util.platform.windows;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
@@ -12,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.NotThreadSafe;
+import oshi.driver.common.windows.perfmon.PdhRawCounterItem;
 import oshi.driver.common.windows.perfmon.PerfCounter;
 import oshi.jna.ByRef.CloseableHANDLEByReference;
 import oshi.util.FormatUtil;
@@ -144,6 +146,23 @@ public final class PerfCounterQueryHandler implements AutoCloseable {
             return 0L;
         }
         return value;
+    }
+
+    /**
+     * Query the raw value of every instance of a wildcard counter, whose path names the instance {@code *}.
+     *
+     * @param counter The counter to query
+     * @return the raw value of each instance, or {@code null} if the counter was not added or the read failed
+     */
+    public @Nullable List<PdhRawCounterItem> queryCounterArray(PerfCounter counter) {
+        CloseableHANDLEByReference href = counterHandleMap.get(counter);
+        if (href == null) {
+            if (LOG.isWarnEnabled()) {
+                LOG.warn("Counter {} does not exist to query.", counter.getCounterPath());
+            }
+            return null;
+        }
+        return PerfDataUtil.queryCounterArray(href);
     }
 
     @Override

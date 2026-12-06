@@ -69,8 +69,6 @@ public final class PerfmonConstants {
     public static final String PROCESSOR_INFORMATION = "Processor Information";
     /** WMI query for raw Processor Information data excluding _Total. */
     public static final String WIN32_PERF_RAW_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL = "Win32_PerfRawData_Counters_ProcessorInformation WHERE NOT Name LIKE \"%_Total\"";
-    /** WMI query for formatted (cooked) Processor Information data excluding _Total. */
-    public static final String WIN32_PERF_FORMATTED_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL = "Win32_PerfFormattedData_Counters_ProcessorInformation WHERE NOT Name LIKE \"%_Total\"";
 
     /** PDH object name for System counters. */
     public static final String SYSTEM = "System";

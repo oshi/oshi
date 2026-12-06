@@ -5,6 +5,7 @@
 package oshi.hardware.common.platform.windows;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,10 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.IntPredicate;
 
 import org.junit.jupiter.api.Test;
+
+import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorPerformanceProperty;
+import oshi.util.tuples.Pair;
 
 class WindowsCentralProcessorTest {
 
@@ -113,5 +118,30 @@ class WindowsCentralProcessorTest {
         // Not read (x86), and an implementer whose parts the table does not key (Qualcomm)
         assertThat(WindowsCentralProcessor.armMicroarchitecture(0L), is(nullValue()));
         assertThat(WindowsCentralProcessor.armMicroarchitecture(0x511F0010L), is(nullValue()));
+    }
+
+    @Test
+    void testPerformancePercents() {
+        // Raw "% Processor Performance" values and bases one second apart on a GitHub windows-2022 runner, where
+        // typeperf and the WMI formatted table reported 157 to 164
+        List<String> names = List.of("0,3", "0,2");
+        Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> earlier = performance(names,
+                List.of(1_995_953_108L, 3_012_760_415L), List.of(11_317_035L, 17_422_153L));
+        Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> later = performance(names,
+                List.of(1_997_340_374L, 3_014_655_585L), List.of(11_325_494L, 17_433_709L));
+
+        assertThat(WindowsCentralProcessor.performancePercents(earlier, later), contains(164L, 164L));
+        // Nothing elapsed, a counter that went backwards, or a different instance list: no reading
+        assertThat(WindowsCentralProcessor.performancePercents(later, later), is(nullValue()));
+        assertThat(WindowsCentralProcessor.performancePercents(later, earlier), is(nullValue()));
+        assertThat(WindowsCentralProcessor.performancePercents(earlier, performance(List.of("0,2", "0,3"),
+                List.of(1_997_340_374L, 3_014_655_585L), List.of(11_325_494L, 17_433_709L))), is(nullValue()));
+        assertThat(WindowsCentralProcessor.performancePercents(earlier, new Pair<>(names, Map.of())), is(nullValue()));
+    }
+
+    private static Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> performance(List<String> names,
+            List<Long> perf, List<Long> base) {
+        return new Pair<>(names, Map.of(ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE, perf,
+                ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE_BASE, base));
     }
 }
