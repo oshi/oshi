@@ -8,23 +8,19 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.sun.jna.platform.win32.PdhUtil;
-import com.sun.jna.platform.win32.PdhUtil.PdhEnumObjectItems;
-import com.sun.jna.platform.win32.PdhUtil.PdhException;
-
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.windows.perfmon.PdhCounterWildcardProperty;
+import oshi.driver.common.windows.perfmon.PdhRawCounterItem;
+import oshi.driver.common.windows.perfmon.PdhWildcardCounters;
 import oshi.driver.common.windows.perfmon.PerfCounter;
 import oshi.driver.common.windows.wmi.WmiConstants;
 import oshi.driver.common.windows.wmi.WmiQuery;
@@ -63,7 +59,7 @@ public final class PerfCounterWildcardQuery {
      * @return A pair containing a list of instances and an {@link EnumMap} of the corresponding values indexed by
      *         {@code propertyEnum} on success, or an empty list and empty map if both PDH and WMI queries failed.
      */
-    public static <T extends Enum<T>> Pair<List<String>, Map<T, List<Long>>> queryInstancesAndValues(
+    public static <T extends Enum<T> & PdhCounterWildcardProperty> Pair<List<String>, Map<T, List<Long>>> queryInstancesAndValues(
             Class<T> propertyEnum, String perfObject, String perfWmiClass) {
         return queryInstancesAndValues(propertyEnum, perfObject, perfWmiClass, null);
     }
@@ -81,7 +77,7 @@ public final class PerfCounterWildcardQuery {
      * @return A pair containing a list of instances and an {@link EnumMap} of the corresponding values indexed by
      *         {@code propertyEnum} on success, or an empty list and empty map if both PDH and WMI queries failed.
      */
-    public static <T extends Enum<T>> Pair<List<String>, Map<T, List<Long>>> queryInstancesAndValues(
+    public static <T extends Enum<T> & PdhCounterWildcardProperty> Pair<List<String>, Map<T, List<Long>>> queryInstancesAndValues(
             Class<T> propertyEnum, String perfObject, String perfWmiClass, @Nullable String customFilter) {
         if (FAILED_QUERY_CACHE.isEmpty()
                 || (!PERF_DISABLE_ALL_ON_FAILURE && !FAILED_QUERY_CACHE.contains(perfObject))) {
@@ -114,7 +110,7 @@ public final class PerfCounterWildcardQuery {
      * @return An pair containing a list of instances and an {@link EnumMap} of the corresponding values indexed by
      *         {@code propertyEnum} on success, or an empty list and empty map if the PDH query failed.
      */
-    public static <T extends Enum<T>> Pair<List<String>, Map<T, List<Long>>> queryInstancesAndValuesFromPDH(
+    public static <T extends Enum<T> & PdhCounterWildcardProperty> Pair<List<String>, Map<T, List<Long>>> queryInstancesAndValuesFromPDH(
             Class<T> propertyEnum, String perfObject) {
         return queryInstancesAndValuesFromPDH(propertyEnum, perfObject, null);
     }
@@ -131,70 +127,35 @@ public final class PerfCounterWildcardQuery {
      * @return An pair containing a list of instances and an {@link EnumMap} of the corresponding values indexed by
      *         {@code propertyEnum} on success, or an empty list and empty map if the PDH query failed.
      */
-    public static <T extends Enum<T>> Pair<List<String>, Map<T, List<Long>>> queryInstancesAndValuesFromPDH(
+    public static <T extends Enum<T> & PdhCounterWildcardProperty> Pair<List<String>, Map<T, List<Long>>> queryInstancesAndValuesFromPDH(
             Class<T> propertyEnum, String perfObject, @Nullable String customFilter) {
         T[] props = propertyEnum.getEnumConstants();
-        if (props.length < 2) {
-            throw new IllegalArgumentException("Enum " + propertyEnum.getName()
-                    + " must have at least two elements, an instance filter and a counter.");
-        }
-        // Lowercase the filter (matching the built-in default below) since instance names are compared
-        // case-insensitively via toLowerCase at the wildcardMatch call.
-        String defaultFilter = ((PdhCounterWildcardProperty) propertyEnum.getEnumConstants()[0]).getCounter();
-        String instanceFilter = (customFilter == null || customFilter.isEmpty() ? defaultFilter : customFilter)
-                .toLowerCase(Locale.ROOT);
-        // Localize the perfObject using different variable for the EnumObjectItems
-        // Will still use unlocalized perfObject for the query
-        String perfObjectLocalized = PerfCounterQuery.localizeIfNeeded(perfObject, true);
-
-        // Get list of instances
-        PdhEnumObjectItems objectItems = null;
-        try {
-            objectItems = PdhUtil.PdhEnumObjectItems(null, null, perfObjectLocalized, 100);
-        } catch (PdhException e) {
-            LOG.warn("Failed to locate performance object for {} in the registry. Performance counters may be corrupt.",
-                    perfObjectLocalized, e);
-        }
-        if (objectItems == null) {
-            return new Pair<>(Collections.emptyList(), Collections.emptyMap());
-        }
-        List<String> instances = objectItems.getInstances();
-        // Filter out instances not matching filter
-        instances.removeIf(i -> !Util.wildcardMatch(i.toLowerCase(Locale.ROOT), instanceFilter));
-        EnumMap<T, List<Long>> valuesMap = new EnumMap<>(propertyEnum);
+        String instanceFilter = PdhWildcardCounters.instanceFilter(props, customFilter);
         try (PerfCounterQueryHandler pdhQueryHandler = new PerfCounterQueryHandler()) {
-            // Set up the query and counter handles
-            EnumMap<T, List<PerfCounter>> counterListMap = new EnumMap<>(propertyEnum);
-            // Start at 1, first counter defines instance filter
+            // One counter per property, matching every instance; the first property is the instance filter
+            List<PerfCounter> counters = new ArrayList<>(props.length - 1);
             for (int i = 1; i < props.length; i++) {
-                T prop = props[i];
-                List<PerfCounter> counterList = new ArrayList<>(instances.size());
-                for (String instance : instances) {
-                    PerfCounter counter = new PerfCounter(perfObject, instance,
-                            ((PdhCounterWildcardProperty) prop).getCounter());
-                    if (!pdhQueryHandler.addCounterToQuery(counter)) {
-                        return new Pair<>(Collections.emptyList(), Collections.emptyMap());
-                    }
-                    counterList.add(counter);
+                PerfCounter counter = new PerfCounter(perfObject, "*", props[i].getCounter());
+                if (!pdhQueryHandler.addCounterToQuery(counter)) {
+                    return new Pair<>(Collections.emptyList(), Collections.emptyMap());
                 }
-                counterListMap.put(prop, counterList);
+                counters.add(counter);
             }
-            // And then query. Zero timestamp means update failed
-            if (0 < pdhQueryHandler.updateQuery()) {
-                // Start at 1, first counter defines instance filter
-                for (int i = 1; i < props.length; i++) {
-                    T prop = props[i];
-                    valuesMap.put(prop, counterListMap.getOrDefault(prop, Collections.emptyList()).stream()
-                            .map(pdhQueryHandler::queryCounter).collect(Collectors.toList()));
-                }
-            } else {
-                // The PDH data collection failed. Return an empty pair (per this method's contract) so the caller
-                // falls back to WMI, rather than a populated instance list paired with an empty value map, which
-                // would NPE downstream consumers that index the value map by the returned instances.
+            // Zero timestamp means the collection failed. Return an empty pair (per this method's contract) so the
+            // caller falls back to WMI.
+            if (pdhQueryHandler.updateQuery() <= 0) {
                 return new Pair<>(Collections.emptyList(), Collections.emptyMap());
             }
+            List<List<PdhRawCounterItem>> arrays = new ArrayList<>(counters.size());
+            for (PerfCounter counter : counters) {
+                List<PdhRawCounterItem> array = pdhQueryHandler.queryCounterArray(counter);
+                if (array == null) {
+                    return new Pair<>(Collections.emptyList(), Collections.emptyMap());
+                }
+                arrays.add(array);
+            }
+            return PdhWildcardCounters.toInstancesAndValues(propertyEnum, instanceFilter, arrays);
         }
-        return new Pair<>(instances, valuesMap);
     }
 
     /**

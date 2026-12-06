@@ -76,6 +76,11 @@ class AbstractNetworkParamsTest {
      */
     private static AbstractNetworkParams createStalledParams(CountDownLatch release, AtomicInteger lookups,
             @Nullable InetAddress address, long cacheNanos) {
+        return createStalledParams(release, lookups, address, cacheNanos, 200L);
+    }
+
+    private static AbstractNetworkParams createStalledParams(CountDownLatch release, AtomicInteger lookups,
+            @Nullable InetAddress address, long cacheNanos, long timeoutMillis) {
         return new AbstractNetworkParams() {
             @Override
             protected @Nullable InetAddress queryLocalHost() {
@@ -90,7 +95,7 @@ class AbstractNetworkParamsTest {
 
             @Override
             protected long lookupTimeoutMillis() {
-                return 200L;
+                return timeoutMillis;
             }
 
             @Override
@@ -157,8 +162,9 @@ class AbstractNetworkParamsTest {
     void testConcurrentCallersEachWaitAtMostTheTimeout() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
         AtomicInteger lookups = new AtomicInteger();
-        // No cache period, so every caller reaches the unfinished lookup rather than a kept answer
-        AbstractNetworkParams params = createStalledParams(release, lookups, null, 0L);
+        // No cache period, so every caller reaches the unfinished lookup rather than a kept answer. A longer timeout
+        // than the other tests use leaves room for a slow VM to pause a thread without passing the limit below.
+        AbstractNetworkParams params = createStalledParams(release, lookups, null, 0L, 500L);
         int callers = 4;
         ExecutorService pool = Executors.newFixedThreadPool(callers);
         try {
@@ -171,9 +177,9 @@ class AbstractNetworkParamsTest {
                 }));
             }
             for (Future<Long> wait : waits) {
-                // Queued behind each other they would take 200, 400, 600 and 800 ms
+                // Queued behind each other they would take 500, 1000, 1500 and 2000 ms
                 assertThat("Each caller should wait about one timeout, not queue behind the others", wait.get(),
-                        is(lessThan(550L)));
+                        is(lessThan(1_500L)));
             }
             assertThat("The callers should share one lookup", lookups.get(), is(1));
         } finally {

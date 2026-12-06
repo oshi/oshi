@@ -6,7 +6,6 @@ package oshi.ffm.util.platform.windows;
 
 import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
 import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_CHAR;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static oshi.ffm.ForeignFunctions.callInArenaOrDefault;
@@ -14,17 +13,17 @@ import static oshi.ffm.platform.windows.PdhFFM.PDH_CSTATUS_NEW_DATA;
 import static oshi.ffm.platform.windows.PdhFFM.PDH_CSTATUS_VALID_DATA;
 import static oshi.ffm.platform.windows.PdhFFM.PDH_MORE_DATA;
 import static oshi.ffm.platform.windows.PdhFFM.PDH_NO_DATA;
+import static oshi.ffm.platform.windows.PdhFFM.PDH_RAW_COUNTER_ITEM_LAYOUT;
 import static oshi.ffm.platform.windows.PdhFFM.PDH_RAW_COUNTER_LAYOUT;
 import static oshi.ffm.platform.windows.PdhFFM.PdhAddEnglishCounter;
 import static oshi.ffm.platform.windows.PdhFFM.PdhCloseQuery;
 import static oshi.ffm.platform.windows.PdhFFM.PdhCollectQueryData;
-import static oshi.ffm.platform.windows.PdhFFM.PdhEnumObjectItemsW;
+import static oshi.ffm.platform.windows.PdhFFM.PdhGetRawCounterArray;
 import static oshi.ffm.platform.windows.PdhFFM.PdhGetRawCounterValue;
-import static oshi.ffm.platform.windows.PdhFFM.PdhLookupPerfNameByIndexW;
 import static oshi.ffm.platform.windows.PdhFFM.PdhOpenQuery;
 import static oshi.ffm.platform.windows.WinErrorFFM.ERROR_SUCCESS;
 import static oshi.ffm.platform.windows.WindowsForeignFunctions.checkSuccess;
-import static oshi.ffm.platform.windows.WindowsForeignFunctions.readWideString;
+import static oshi.ffm.platform.windows.WindowsForeignFunctions.readWideStringFromPointer;
 import static oshi.ffm.platform.windows.WindowsForeignFunctions.toWideString;
 import static oshi.util.ExceptionUtil.runOrLog;
 import static oshi.util.LogLevel.DEBUG;
@@ -37,7 +36,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -45,9 +43,9 @@ import org.slf4j.LoggerFactory;
 
 import oshi.driver.common.windows.perfmon.PdhCounterProperty;
 import oshi.driver.common.windows.perfmon.PdhCounterWildcardProperty;
+import oshi.driver.common.windows.perfmon.PdhRawCounterItem;
+import oshi.driver.common.windows.perfmon.PdhWildcardCounters;
 import oshi.driver.common.windows.perfmon.PerfCounter;
-import oshi.driver.windows.registry.HkeyPerformanceDataUtilFFM;
-import oshi.util.LogLevel;
 import oshi.util.Util;
 import oshi.util.tuples.Pair;
 
@@ -64,9 +62,6 @@ public final class PerfDataUtilFFM {
     }
 
     private static final Logger LOG = LoggerFactory.getLogger(PerfDataUtilFFM.class);
-
-    // Cache for English-to-localized object name mapping
-    private static final Map<String, String> LOCALIZE_CACHE = new ConcurrentHashMap<>();
 
     /**
      * Query multiple PDH counter values in a single query, one per enum constant.
@@ -172,90 +167,6 @@ public final class PerfDataUtilFFM {
     }
 
     /**
-     * Enumerate instances of a PDH performance object, filtering by the wildcard pattern from the first enum constant.
-     *
-     * @param perfObject     The PDH object name (e.g., "Process")
-     * @param instanceFilter The wildcard filter pattern (lowercase)
-     * @return A list of matching instance names, or an empty list on failure
-     */
-    static List<String> enumInstances(String perfObject, String instanceFilter) {
-        String localizedObject = localizeObjectName(perfObject);
-        return callInArenaOrDefault(arena -> {
-            MemorySegment objectName = toWideString(arena, localizedObject);
-            MemorySegment counterLen = arena.allocate(JAVA_INT);
-            MemorySegment instanceLen = arena.allocate(JAVA_INT);
-
-            // First call: get required buffer sizes
-            counterLen.set(JAVA_INT, 0, 0);
-            instanceLen.set(JAVA_INT, 0, 0);
-            int result = PdhEnumObjectItemsW(MemorySegment.NULL, MemorySegment.NULL, objectName, MemorySegment.NULL,
-                    counterLen, MemorySegment.NULL, instanceLen, 100, 0);
-            if (result != ERROR_SUCCESS && result != PDH_MORE_DATA) {
-                LOG.warn("Failed to enumerate instances for {}: 0x{}", perfObject, Integer.toHexString(result));
-                return Collections.<String>emptyList();
-            }
-
-            // Retry loop for race conditions (e.g., process/thread list changes)
-            MemorySegment counterBuf;
-            MemorySegment instanceBuf;
-            int retries = 0;
-            do {
-                int cLen = counterLen.get(JAVA_INT, 0);
-                int iLen = instanceLen.get(JAVA_INT, 0);
-                counterBuf = cLen > 0 ? arena.allocate((long) cLen * 2) : MemorySegment.NULL;
-                instanceBuf = iLen > 0 ? arena.allocate((long) iLen * 2) : MemorySegment.NULL;
-
-                result = PdhEnumObjectItemsW(MemorySegment.NULL, MemorySegment.NULL, objectName, counterBuf, counterLen,
-                        instanceBuf, instanceLen, 100, 0);
-                if (result == PDH_MORE_DATA) {
-                    counterLen.set(JAVA_INT, 0, counterLen.get(JAVA_INT, 0) + 1024);
-                    instanceLen.set(JAVA_INT, 0, instanceLen.get(JAVA_INT, 0) + 1024);
-                }
-            } while (result == PDH_MORE_DATA && ++retries < 5);
-
-            if (result != ERROR_SUCCESS) {
-                LOG.warn("Failed to enumerate instances for {}: 0x{}", localizedObject, Integer.toHexString(result));
-                return Collections.<String>emptyList();
-            }
-
-            List<String> instances = parseMultiSz(instanceBuf);
-            instances.removeIf(i -> !Util.wildcardMatch(i.toLowerCase(Locale.ROOT), instanceFilter));
-            return instances;
-        }, LOG, LogLevel.WARN, "Failed to enumerate instances for " + localizedObject, Collections.emptyList());
-    }
-
-    /**
-     * Parse a null-terminated double-null-terminated wide string list (multi-sz) into a list of strings.
-     *
-     * @param buf the memory segment containing the multi-sz wide string data
-     * @return a list of parsed strings
-     */
-    private static List<String> parseMultiSz(MemorySegment buf) {
-        List<String> result = new ArrayList<>();
-        if (buf == null || buf.equals(MemorySegment.NULL)) {
-            return result;
-        }
-        long offset = 0;
-        long size = buf.byteSize();
-        while (offset < size) {
-            StringBuilder sb = new StringBuilder();
-            while (offset < size) {
-                char c = buf.get(JAVA_CHAR, offset);
-                offset += 2;
-                if (c == '\0') {
-                    break;
-                }
-                sb.append(c);
-            }
-            if (sb.isEmpty()) {
-                break; // double null = end of list
-            }
-            result.add(sb.toString());
-        }
-        return result;
-    }
-
-    /**
      * Query wildcard PDH counter values for all instances matching the filter defined by the first enum constant.
      *
      * @param <T>          An enum implementing {@link PdhCounterWildcardProperty}
@@ -284,127 +195,85 @@ public final class PerfDataUtilFFM {
      */
     public static <T extends Enum<T> & PdhCounterWildcardProperty> Pair<List<String>, Map<T, List<Long>>> queryWildcardCounters(
             Class<T> propertyEnum, String perfObject, @Nullable String customFilter) {
-
         T[] props = propertyEnum.getEnumConstants();
-        if (props.length < 2) {
-            throw new IllegalArgumentException("Enum " + propertyEnum.getName()
-                    + " must have at least two elements, an instance filter and a counter.");
-        }
-        String instanceFilter = (customFilter == null || customFilter.isEmpty() ? props[0].getCounter() : customFilter)
-                .toLowerCase(Locale.ROOT);
-
-        List<String> instances = enumInstances(perfObject, instanceFilter);
-        EnumMap<T, List<Long>> valuesMap = new EnumMap<>(propertyEnum);
-        if (instances.isEmpty()) {
-            return new Pair<>(Collections.emptyList(), valuesMap);
-        }
+        String instanceFilter = PdhWildcardCounters.instanceFilter(props, customFilter);
 
         return callInArenaOrDefault(arena -> {
             MemorySegment queryPtr = arena.allocate(ADDRESS);
             checkSuccess(PdhOpenQuery(MemorySegment.NULL, 0L, queryPtr));
-            MemorySegment query = null;
+            MemorySegment query = queryPtr.get(ADDRESS, 0);
 
             try {
-                query = queryPtr.get(ADDRESS, 0);
-
-                // Add counters for each instance × property (skip first which is the filter)
-                // counterHandles[propIndex - 1][instanceIndex]
-                // Detect _Base suffix: strip it from the counter path and read SecondValue instead
-                boolean[] isBase = new boolean[props.length - 1];
-                // Generic array creation is illegal, so the array is allocated raw and cast
-                @SuppressWarnings({ "unchecked", "rawtypes" })
-                List<MemorySegment>[] counterHandles = new List[props.length - 1];
+                // One counter per property, matching every instance; the first property is the instance filter
+                List<MemorySegment> counterHandles = new ArrayList<>(props.length - 1);
                 for (int p = 1; p < props.length; p++) {
-                    String counterName = props[p].getCounter();
-                    if (PerfCounter.isBase(counterName)) {
-                        counterName = PerfCounter.stripBaseSuffix(counterName);
-                        isBase[p - 1] = true;
-                    }
-                    counterHandles[p - 1] = new ArrayList<>(instances.size());
-                    for (String instance : instances) {
-                        String path = counterPath(perfObject, instance, counterName);
-                        try {
-                            counterHandles[p - 1].add(addEnglishCounter(arena, query, path));
-                        } catch (Throwable t) {
-                            LOG.warn("Failed to add wildcard counter {}", path, t);
-                            return new Pair<>(Collections.emptyList(), new EnumMap<>(propertyEnum));
-                        }
+                    String path = PdhWildcardCounters.wildcardPath(perfObject, props[p].getCounter());
+                    try {
+                        counterHandles.add(addEnglishCounter(arena, query, path));
+                    } catch (Throwable t) {
+                        LOG.warn("Failed to add wildcard counter {}", path, t);
+                        return new Pair<>(Collections.<String>emptyList(), new EnumMap<T, List<Long>>(propertyEnum));
                     }
                 }
 
                 // Collect, retrying the initial-sample PDH_NO_DATA race
                 collectQueryDataWithRetry(query);
 
-                // Read values; use SecondValue for _Base counters
-                for (int p = 1; p < props.length; p++) {
-                    List<Long> values = new ArrayList<>(instances.size());
-                    for (MemorySegment handle : counterHandles[p - 1]) {
-                        try {
-                            values.add(readRawCounterValue(arena, handle, isBase[p - 1]));
-                        } catch (Throwable t) {
-                            LOG.debug("Failed to read counter for {}", props[p], t);
-                            values.add(0L);
-                        }
-                    }
-                    valuesMap.put(props[p], values);
+                List<List<PdhRawCounterItem>> arrays = new ArrayList<>(counterHandles.size());
+                for (MemorySegment handle : counterHandles) {
+                    arrays.add(readRawCounterArray(arena, handle));
                 }
+                return PdhWildcardCounters.toInstancesAndValues(propertyEnum, instanceFilter, arrays);
             } finally {
-                if (query != null) {
-                    PdhCloseQuery(query);
-                }
+                PdhCloseQuery(query);
             }
-            return new Pair<>(instances, valuesMap);
         }, new Pair<>(Collections.emptyList(), new EnumMap<>(propertyEnum)), LOG, DEBUG,
                 "PDH queryWildcardCounters failed for {}", perfObject);
     }
 
+    private static final long ITEM_NAME_OFFSET = PDH_RAW_COUNTER_ITEM_LAYOUT.byteOffset(groupElement("szName"));
+    private static final long ITEM_RAW_OFFSET = PDH_RAW_COUNTER_ITEM_LAYOUT.byteOffset(groupElement("RawValue"));
+
     /**
-     * Localize a PDH object name. {@code PdhEnumObjectItemsW} requires the localized name unlike
-     * {@code PdhAddEnglishCounterW} which handles English names natively.
+     * Reads the raw value of every instance of a wildcard counter.
      *
-     * @param perfObject The English object name
-     * @return The localized name, or the original if localization fails
+     * @param arena   the arena holding the buffer
+     * @param counter the counter, whose path names the instance {@code *}
+     * @return the raw value of each instance, in the order PDH lists them
+     * @throws Throwable if the read fails
      */
-    private static String localizeObjectName(String perfObject) {
-        return LOCALIZE_CACHE.computeIfAbsent(perfObject, PerfDataUtilFFM::localizeUsingPerfIndex);
-    }
-
-    private static String localizeUsingPerfIndex(String perfObject) {
-        int index = lookupPerfIndexByEnglishName(perfObject);
-        if (index == 0) {
-            LOG.debug("Unable to find English counter index for {}", perfObject);
-            return perfObject;
+    private static List<PdhRawCounterItem> readRawCounterArray(Arena arena, MemorySegment counter) throws Throwable {
+        MemorySegment size = arena.allocate(JAVA_INT);
+        MemorySegment count = arena.allocate(JAVA_INT);
+        int ret = PdhGetRawCounterArray(counter, size, count, MemorySegment.NULL);
+        // The array was read at the last collection, so it cannot grow between the two calls; the loop is a guard
+        for (int attempt = 0; ret == PDH_MORE_DATA && attempt < 3; attempt++) {
+            MemorySegment buffer = arena.allocate(Integer.toUnsignedLong(size.get(JAVA_INT, 0)),
+                    PDH_RAW_COUNTER_ITEM_LAYOUT.byteAlignment());
+            ret = PdhGetRawCounterArray(counter, size, count, buffer);
+            if (ret == ERROR_SUCCESS) {
+                return readItems(buffer, count.get(JAVA_INT, 0));
+            }
         }
-        String localized = lookupPerfNameByIndex(index);
-        if (localized.isEmpty()) {
-            return perfObject;
+        // With no instances the first call succeeds and needs no buffer
+        checkSuccess(ret);
+        return new ArrayList<>();
+    }
+
+    private static List<PdhRawCounterItem> readItems(MemorySegment buffer, int count) {
+        List<PdhRawCounterItem> items = new ArrayList<>(count);
+        long itemSize = PDH_RAW_COUNTER_ITEM_LAYOUT.byteSize();
+        for (int i = 0; i < count; i++) {
+            long item = i * itemSize;
+            MemorySegment namePtr = buffer.get(ADDRESS, item + ITEM_NAME_OFFSET);
+            String name = namePtr.equals(MemorySegment.NULL) ? "" : readWideStringFromPointer(namePtr);
+            long raw = item + ITEM_RAW_OFFSET;
+            int status = buffer.get(JAVA_INT, raw + RAW_CSTATUS_OFFSET);
+            items.add(new PdhRawCounterItem(name, status == PDH_CSTATUS_VALID_DATA || status == PDH_CSTATUS_NEW_DATA,
+                    buffer.get(JAVA_LONG, raw + RAW_FIRST_VALUE_OFFSET),
+                    buffer.get(JAVA_LONG, raw + RAW_SECOND_VALUE_OFFSET)));
         }
-        LOG.debug("Localized {} to {}", perfObject, localized);
-        return localized;
+        return items;
     }
 
-    private static int lookupPerfIndexByEnglishName(String name) {
-        return HkeyPerformanceDataUtilFFM.getCounterIndex(name);
-    }
-
-    private static String lookupPerfNameByIndex(int index) {
-        return callInArenaOrDefault(arena -> {
-            MemorySegment bufSize = arena.allocate(JAVA_INT);
-            bufSize.set(JAVA_INT, 0, 0);
-            int result = PdhLookupPerfNameByIndexW(MemorySegment.NULL, index, MemorySegment.NULL, bufSize);
-            if (result != PDH_MORE_DATA && result != ERROR_SUCCESS) {
-                return "";
-            }
-            int size = bufSize.get(JAVA_INT, 0);
-            if (size <= 0) {
-                return "";
-            }
-            MemorySegment nameBuf = arena.allocate((long) size * 2);
-            result = PdhLookupPerfNameByIndexW(MemorySegment.NULL, index, nameBuf, bufSize);
-            if (result != ERROR_SUCCESS) {
-                return "";
-            }
-            return readWideString(nameBuf);
-        }, LOG, LogLevel.DEBUG, "Failed to lookup perf name by index " + index, "");
-    }
 }

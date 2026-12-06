@@ -8,7 +8,6 @@ import static oshi.driver.common.windows.perfmon.PerfmonConstants.NOT_TOTAL_INST
 import static oshi.driver.common.windows.perfmon.PerfmonConstants.PROCESSOR;
 import static oshi.driver.common.windows.perfmon.PerfmonConstants.PROCESSOR_INFORMATION;
 import static oshi.driver.common.windows.perfmon.PerfmonConstants.TOTAL_INSTANCE;
-import static oshi.driver.common.windows.perfmon.PerfmonConstants.WIN32_PERF_FORMATTED_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL;
 import static oshi.driver.common.windows.perfmon.PerfmonConstants.WIN32_PERF_RAW_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL;
 import static oshi.driver.common.windows.perfmon.PerfmonConstants.WIN32_PERF_RAW_DATA_PERF_OS_PROCESSOR_WHERE_NAME_NOT_TOTAL;
 import static oshi.driver.common.windows.perfmon.PerfmonConstants.WIN32_PERF_RAW_DATA_PERF_OS_PROCESSOR_WHERE_NAME_TOTAL;
@@ -140,14 +139,16 @@ public final class ProcessorInformation {
     }
 
     /**
-     * Processor Performance counters from the WMI Formatted Data table. Reports above 100% with turbo boost. Requires
-     * Win8 or greater.
+     * Processor Performance counters. The performance is a ratio of the change in the counter to the change in its base
+     * between two readings, and reports above 100% with turbo boost. Requires Win8 or greater.
      */
     public enum ProcessorPerformanceProperty implements PdhCounterWildcardProperty {
         /** Instance filter (not _Total). */
         NAME(NOT_TOTAL_INSTANCES),
-        /** Percent processor performance (can exceed 100% with turbo). */
-        PERCENTPROCESSORPERFORMANCE("% Processor Performance");
+        /** Processor performance, accumulated; divide its change by the base's change for a percentage. */
+        PERCENTPROCESSORPERFORMANCE("% Processor Performance"),
+        /** The base of the processor performance counter. */
+        PERCENTPROCESSORPERFORMANCE_BASE("% Processor Performance_Base");
 
         private final String counter;
 
@@ -269,17 +270,18 @@ public final class ProcessorInformation {
     }
 
     /**
-     * Returns processor performance percentage (cooked) from the WMI Formatted Data table.
+     * Returns the raw processor performance counters and their bases, from which the performance over an interval is
+     * the ratio of their changes.
      *
      * @param executor the performance counter query executor
-     * @return Processor performance percentage for each processor, or empty if OS counters are disabled.
+     * @return Processor performance counters for each processor, or empty if OS counters are disabled.
      */
     public static Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> queryProcessorPerformanceCounters(
             PerfCounterQueryExecutor executor) {
         if (executor.isPerfOsDisabled()) {
             return new Pair<>(Collections.emptyList(), Collections.emptyMap());
         }
-        return executor.queryInstancesAndValuesFromWMI(ProcessorPerformanceProperty.class,
-                WIN32_PERF_FORMATTED_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL);
+        return executor.queryInstancesAndValues(ProcessorPerformanceProperty.class, PROCESSOR_INFORMATION,
+                WIN32_PERF_RAW_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL);
     }
 }

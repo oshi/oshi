@@ -6,6 +6,7 @@ package oshi.hardware.common.platform.windows;
 
 import static oshi.util.Memoizer.memoize;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -20,6 +21,7 @@ import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
+import oshi.annotation.concurrent.GuardedBy;
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorFrequencyProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorPerformanceProperty;
@@ -50,6 +52,15 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
     // Assigned by buildNumaNodeProcMap during initProcessorCounts, which the superclass constructor calls before
     // this class's field initializers would run, so it must not be given one. Read through the getter.
     private volatile @Nullable Map<String, Integer> numaNodeProcToLogicalProcMap; // NOSONAR java:S3077
+
+    // The longest interval over which a performance reading is averaged before it no longer counts as current
+    private static final long MAX_PERFORMANCE_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(10L);
+
+    // The previous processor performance reading and when it was taken, from which the next frequency is computed
+    @GuardedBy("this")
+    private @Nullable Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> lastPerformance;
+    @GuardedBy("this")
+    private long lastPerformanceTime;
 
     /** Whether to use legacy Processor counters rather than Processor Information counters. */
     protected static final boolean USE_LEGACY_SYSTEM_COUNTERS = GlobalConfig
@@ -293,7 +304,8 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
     protected abstract Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> queryProcessorCounters();
 
     /**
-     * Subclasses query the Processor Performance (% Processor Performance) counters via their JNA or FFM driver.
+     * Subclasses query the raw Processor Performance (% Processor Performance and its base) counters via their JNA or
+     * FFM driver.
      *
      * @return the instance names and processor performance counter values
      */
@@ -348,14 +360,13 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
         if (isWindows7OrGreater()) {
             long maxFreq = this.getMaxFreq();
             if (maxFreq > 0) {
-                // Prefer % Processor Performance from WMI formatted table (Win8+, reports >100% with turbo)
-                Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> perfPair = queryProcessorPerformanceCounters();
-                List<Long> perfList = perfPair.getB().get(ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE);
-                long[] freqs = mapPercentToFreqs(perfPair.getA(), perfList, maxFreq);
+                // Prefer % Processor Performance (Win8+), which reports above 100% with turbo boost. It needs two
+                // readings, so the first call, and a call long after the last, read % of Maximum Frequency instead.
+                long[] freqs = isWindows8OrGreater() ? queryPerformanceFreqs(maxFreq) : null;
                 if (freqs != null) {
                     return freqs;
                 }
-                // Fall back to % of Maximum Frequency (Win7, caps at 100%)
+                // % of Maximum Frequency (Win7+, caps at 100%)
                 Pair<List<String>, Map<ProcessorFrequencyProperty, List<Long>>> freqPair = queryFrequencyCounters();
                 List<Long> percentMaxList = freqPair.getB().get(ProcessorFrequencyProperty.PERCENTOFMAXIMUMFREQUENCY);
                 freqs = mapPercentToFreqs(freqPair.getA(), percentMaxList, maxFreq);
@@ -366,6 +377,68 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
         }
         // If <Win7 or anything failed in PDH/WMI, use the native call
         return queryNTPower(2); // Current is field index 2
+    }
+
+    /**
+     * Reads the processor performance counters and computes each processor's frequency over the interval since the
+     * previous reading.
+     *
+     * @param maxFreq the frequency that 100% performance represents
+     * @return the frequencies, or {@code null} if there is no recent previous reading or the counters could not be read
+     */
+    private synchronized long @Nullable [] queryPerformanceFreqs(long maxFreq) {
+        Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> current = queryProcessorPerformanceCounters();
+        long now = System.nanoTime();
+        Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> previous = lastPerformance;
+        long previousTime = lastPerformanceTime;
+        if (current.getA().isEmpty()) {
+            lastPerformance = null;
+            return null;
+        }
+        lastPerformance = current;
+        lastPerformanceTime = now;
+        if (previous == null || now - previousTime > MAX_PERFORMANCE_INTERVAL_NANOS) {
+            return null;
+        }
+        return mapPercentToFreqs(current.getA(), performancePercents(previous, current), maxFreq);
+    }
+
+    /**
+     * Computes each processor's performance over the interval between two readings of the performance counters: the
+     * change in the counter divided by the change in its base, already a percentage.
+     *
+     * @param previous the earlier reading
+     * @param current  the later reading
+     * @return the performance of each instance of the later reading, or {@code null} if the readings list different
+     *         instances, either holds an invalid reading, or a counter did not advance
+     */
+    static @Nullable List<Long> performancePercents(
+            Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> previous,
+            Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> current) {
+        List<Long> prevPerf = previous.getB().get(ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE);
+        List<Long> prevBase = previous.getB().get(ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE_BASE);
+        List<Long> curPerf = current.getB().get(ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE);
+        List<Long> curBase = current.getB().get(ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE_BASE);
+        int n = current.getA().size();
+        if (!previous.getA().equals(current.getA()) || prevPerf == null || prevBase == null || curPerf == null
+                || curBase == null || prevPerf.size() != n || prevBase.size() != n || curPerf.size() != n
+                || curBase.size() != n) {
+            return null;
+        }
+        List<Long> percents = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            // An instance whose status was not valid reads 0 for both values, which is no baseline to measure from
+            if (prevBase.get(i) == 0L || curBase.get(i) == 0L) {
+                return null;
+            }
+            long deltaPerf = curPerf.get(i) - prevPerf.get(i);
+            long deltaBase = curBase.get(i) - prevBase.get(i);
+            if (deltaBase <= 0 || deltaPerf < 0) {
+                return null;
+            }
+            percents.add(Math.round((double) deltaPerf / deltaBase));
+        }
+        return percents;
     }
 
     private long @Nullable [] mapPercentToFreqs(List<String> instances, @Nullable List<Long> percentList,

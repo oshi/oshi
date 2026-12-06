@@ -5,6 +5,14 @@
 * [#3962](https://github.com/oshi/oshi/pull/3962),
   [#3964](https://github.com/oshi/oshi/pull/3964): Added `OperatingSystem.getAvailableUpdates()`, listing the updates to installed applications that the package manager already knows about, and when it last checked, without refreshing anything or contacting a repository. Supported on Linux with apt, dnf, zypper, apk and pacman, on FreeBSD and DragonFly BSD with pkg, on NetBSD with pkgin, and on Solaris and illumos with IPS, with security updates identified for apt, dnf, pkg and pkgin - [@dbwiddis](https://github.com/dbwiddis).
 
+##### Behavior Changes
+
+* [#3965](https://github.com/oshi/oshi/pull/3965): On Windows 8 and later, `CentralProcessor.getCurrentFreq()` reads the processor performance counters instead of running a WMI query. It reports turbo frequencies above the maximum from the change since the previous call, so the first call, and a call more than 10 seconds after the previous one, report at most the maximum frequency - [@dbwiddis](https://github.com/dbwiddis).
+
+##### Bug Fixes and Improvements
+
+* [#3965](https://github.com/oshi/oshi/pull/3965): On Windows, performance counter queries over many instances (processors, disks, processes, threads, GPU engines) read each counter for every instance in one call instead of adding a counter per instance - [@dbwiddis](https://github.com/dbwiddis).
+
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27), 7.8.2 (2026-12-05)
 
 OSHI no longer supports the optional `jLibreHardwareMonitor` dependency for Windows sensors. Recommending it was a mistake. With it on the class path, a JVM does not exit after `main` returns. The DLL it bundles uses a kernel driver that Microsoft Defender flags as a hacking tool. On some hosts it returns no data ([#3707](https://github.com/oshi/oshi/issues/3707)). Its maintainer has not responded to any of these reports. Remove it from your build and run [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) with its web server on instead; see the [FAQ](FAQ.md#reading-librehardwaremonitor-095-and-later).

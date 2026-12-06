@@ -7,11 +7,15 @@ package oshi.util.platform.windows;
 import static oshi.util.LogLevel.ERROR;
 import static oshi.util.LogLevel.WARN;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.sun.jna.Memory;
 import com.sun.jna.platform.win32.BaseTSD.DWORD_PTR;
-import com.sun.jna.platform.win32.Pdh;
 import com.sun.jna.platform.win32.PdhMsg;
 import com.sun.jna.platform.win32.VersionHelpers;
 import com.sun.jna.platform.win32.WinDef.DWORD;
@@ -20,8 +24,11 @@ import com.sun.jna.platform.win32.WinError;
 import com.sun.jna.platform.win32.WinNT.HANDLEByReference;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.windows.perfmon.PdhRawCounterItem;
 import oshi.jna.ByRef.CloseableLONGLONGByReference;
 import oshi.jna.Struct.CloseablePdhRawCounter;
+import oshi.jna.platform.windows.Pdh;
+import oshi.jna.platform.windows.Pdh.PDH_RAW_COUNTER_ITEM;
 import oshi.util.FormatUtil;
 import oshi.util.LogLevel;
 import oshi.util.LogUtil;
@@ -40,6 +47,7 @@ public final class PerfDataUtil {
     private static final DWORD_PTR PZERO = new DWORD_PTR(0);
     private static final DWORDByReference PDH_FMT_RAW = new DWORDByReference(new DWORD(Pdh.PDH_FMT_RAW));
     private static final Pdh PDH = Pdh.INSTANCE;
+    private static final int ITEM_SIZE = new PDH_RAW_COUNTER_ITEM().size();
 
     private static final boolean IS_VISTA_OR_GREATER = VersionHelpers.IsWindowsVistaOrGreater();
 
@@ -127,6 +135,46 @@ public final class PerfDataUtil {
             }
             return handleError(ret, WARN, "Failed to get counter.", (long) ret);
         }
+    }
+
+    /**
+     * Get the raw value of every instance of a wildcard counter
+     *
+     * @param counter The counter, whose path names the instance {@code *}
+     * @return the raw value of each instance, in the order PDH lists them, or {@code null} if the read failed
+     */
+    public static @Nullable List<PdhRawCounterItem> queryCounterArray(HANDLEByReference counter) {
+        DWORDByReference size = new DWORDByReference(new DWORD(0));
+        DWORDByReference count = new DWORDByReference(new DWORD(0));
+        int ret = PDH.PdhGetRawCounterArray(counter.getValue(), size, count, null);
+        // The array was read at the last collection, so it cannot grow between the two calls; the loop is a guard
+        for (int attempt = 0; ret == PdhMsg.PDH_MORE_DATA && attempt < 3; attempt++) {
+            try (Memory buffer = new Memory(size.getValue().longValue())) {
+                ret = PDH.PdhGetRawCounterArray(counter.getValue(), size, count, buffer);
+                if (ret == WinError.ERROR_SUCCESS) {
+                    return readItems(buffer, count.getValue().intValue());
+                }
+            }
+        }
+        if (ret == WinError.ERROR_SUCCESS) {
+            // No instances: the first call needs no buffer
+            return new ArrayList<>();
+        }
+        handleError(ret, WARN, "Failed to get counter array.", 0L);
+        return null;
+    }
+
+    private static List<PdhRawCounterItem> readItems(Memory buffer, int count) {
+        List<PdhRawCounterItem> items = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            PDH_RAW_COUNTER_ITEM item = new PDH_RAW_COUNTER_ITEM(buffer.share((long) i * ITEM_SIZE, ITEM_SIZE));
+            String name = item.szName == null ? "" : item.szName.getWideString(0);
+            int status = item.RawValue.CStatus;
+            items.add(new PdhRawCounterItem(name,
+                    status == PdhMsg.PDH_CSTATUS_VALID_DATA || status == PdhMsg.PDH_CSTATUS_NEW_DATA,
+                    item.RawValue.FirstValue, item.RawValue.SecondValue));
+        }
+        return items;
     }
 
     /**
