@@ -17,6 +17,7 @@ import oshi.software.common.os.unix.bsd.BsdOperatingSystem;
 import oshi.software.common.os.unix.bsd.BsdPsKeyword;
 import oshi.software.common.os.unix.bsd.PkgInfoInstalledApps;
 import oshi.software.os.ApplicationInfo;
+import oshi.software.os.AvailableUpdates;
 import oshi.software.os.FileSystem;
 import oshi.software.os.InternetProtocolStats;
 import oshi.software.os.NetworkParams;
@@ -171,9 +172,17 @@ public class NetBsdOperatingSystem extends BsdOperatingSystem {
 
     @Override
     protected List<ApplicationInfo> queryInstalledApps() {
+        return PkgInfoInstalledApps.queryInstalledApps(pkgDb(), false);
+    }
+
+    @Override
+    protected AvailableUpdates queryAvailableUpdates() {
+        return NetBsdAvailableUpdates.queryAvailableUpdates(pkgDb(), this::getInstalledApplications);
+    }
+
+    private static String pkgDb() {
         // Before NetBSD 9 the package database was in /var/db/pkg, as on OpenBSD
-        String pkgDb = new File(PkgInfoInstalledApps.NETBSD_PKG_DB).isDirectory() ? PkgInfoInstalledApps.NETBSD_PKG_DB
+        return new File(PkgInfoInstalledApps.NETBSD_PKG_DB).isDirectory() ? PkgInfoInstalledApps.NETBSD_PKG_DB
                 : PkgInfoInstalledApps.OPENBSD_PKG_DB;
-        return PkgInfoInstalledApps.queryInstalledApps(pkgDb, false);
     }
 }
