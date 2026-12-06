@@ -4,11 +4,6 @@
  */
 package oshi.hardware.platform.unix.aix;
 
-import static oshi.util.Memoizer.defaultExpiration;
-import static oshi.util.Memoizer.memoize;
-
-import java.util.function.Supplier;
-
 import com.sun.jna.Native;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_cpu_t;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_cpu_total_t;
@@ -20,14 +15,11 @@ import oshi.driver.unix.aix.perfstat.PerfstatCpuJNA;
 import oshi.hardware.common.platform.unix.aix.AixCentralProcessor;
 
 /**
- * JNA-backed AIX CentralProcessor. Memoizes {@code PerfstatCpuJNA} totals/per-CPU rows and the
- * {@code PerfstatConfigJNA} partition info, exposing them through the {@link AixCentralProcessor} base.
+ * JNA-backed AIX CentralProcessor. Reads {@code PerfstatCpuJNA} totals/per-CPU rows and the {@code PerfstatConfigJNA}
+ * partition info, exposing them through the {@link AixCentralProcessor} base.
  */
 @ThreadSafe
 final class AixCentralProcessorJNA extends AixCentralProcessor {
-
-    private final Supplier<perfstat_cpu_total_t> cpuTotal = memoize(PerfstatCpuJNA::queryCpuTotal, defaultExpiration());
-    private final Supplier<perfstat_cpu_t[]> cpuProc = memoize(PerfstatCpuJNA::queryCpu, defaultExpiration());
 
     @Override
     protected PartitionInfo queryPartitionInfo() {
@@ -42,7 +34,7 @@ final class AixCentralProcessorJNA extends AixCentralProcessor {
 
     @Override
     protected CpuTotalRow queryCpuTotal() {
-        perfstat_cpu_total_t p = cpuTotal.get();
+        perfstat_cpu_total_t p = PerfstatCpuJNA.queryCpuTotal();
         CpuTotalRow row = new CpuTotalRow();
         row.ncpus = p.ncpus;
         row.processorHZ = p.processorHZ;
@@ -65,7 +57,7 @@ final class AixCentralProcessorJNA extends AixCentralProcessor {
 
     @Override
     protected CpuTickRow[] queryPerCpuTicks() {
-        perfstat_cpu_t[] cpus = cpuProc.get();
+        perfstat_cpu_t[] cpus = PerfstatCpuJNA.queryCpu();
         CpuTickRow[] rows = new CpuTickRow[cpus.length];
         for (int i = 0; i < cpus.length; i++) {
             CpuTickRow row = new CpuTickRow();

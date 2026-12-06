@@ -13,8 +13,10 @@ import oshi.annotation.concurrent.ThreadSafe;
  * <h2>Session lifecycle</h2>
  * <p>
  * Each session may hold native resources (IOReport subscriptions, an NVML library reference, an ADL context, device
- * handles, etc.) that are released when {@link #close()} is called. Always close the session when done, preferably via
- * try-with-resources:
+ * handles, etc.) that are released when {@link #close()} is called. Once it is closed, every metric method throws
+ * {@link IllegalStateException} rather than returning a sentinel, because there is nothing left to read from; check
+ * {@link #isClosed()}, or open a new session with {@link GraphicsCard#createStatsSession()}. Always close the session
+ * when done, preferably via try-with-resources:
  *
  * <pre>{@code
  * try (GpuStats stats = card.createStatsSession()) {
@@ -71,8 +73,9 @@ import oshi.annotation.concurrent.ThreadSafe;
  * <p>
  * All metric methods return {@code -1} (or {@code -1L} for {@code long} results) when the metric is unavailable on the
  * current platform, when the session has not yet accumulated enough samples to compute a delta, or when the underlying
- * native query fails. Callers should treat any negative return value as "not available" and display it accordingly
- * (e.g. "n/a") rather than as a meaningful measurement.
+ * native query fails. A closed session throws instead; see the session lifecycle above. Callers should treat any
+ * negative return value as "not available" and display it accordingly (e.g. "n/a") rather than as a meaningful
+ * measurement.
  *
  * <h2>Thread safety</h2>
  * <p>

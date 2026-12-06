@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.hardware.CentralProcessor;
+import oshi.hardware.CpuStats;
 import oshi.util.FileUtil;
 import oshi.util.ParseUtil;
 import oshi.util.tuples.Quartet;
@@ -131,12 +132,21 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
 
     @Override
     public long[] getCurrentFreq() {
-        long[] freq = currentFreq.get();
+        return perProcessorFreqs(currentFreq.get());
+    }
+
+    /**
+     * Spreads a frequency that a platform reports once for the whole processor across every logical processor.
+     *
+     * @param freq the frequencies as queried
+     * @return one frequency per logical processor
+     */
+    private long[] perProcessorFreqs(long[] freq) {
         if (freq.length == getLogicalProcessorCount()) {
             return freq;
         }
         long[] freqs = new long[getLogicalProcessorCount()];
-        Arrays.fill(freqs, freq[0]);
+        Arrays.fill(freqs, freq.length > 0 ? freq[0] : -1L);
         return freqs;
     }
 
@@ -214,6 +224,43 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
      * @return The processor CPU load ticks
      */
     protected abstract long[][] queryProcessorCpuLoadTicks();
+
+    @Override
+    public CpuStats createStatsSession() {
+        return new QueryingCpuStats();
+    }
+
+    /**
+     * A session with nothing to hold open, which reads each value afresh through this processor's query methods. A
+     * platform whose query methods read a cached source overrides the reads that use it.
+     */
+    @ThreadSafe
+    protected class QueryingCpuStats extends AbstractCpuStats {
+        @Override
+        protected long[] querySystemCpuLoadTicks() {
+            return AbstractCentralProcessor.this.querySystemCpuLoadTicks();
+        }
+
+        @Override
+        protected long[][] queryProcessorCpuLoadTicks() {
+            return AbstractCentralProcessor.this.queryProcessorCpuLoadTicks();
+        }
+
+        @Override
+        protected long[] queryCurrentFreq() {
+            return perProcessorFreqs(AbstractCentralProcessor.this.queryCurrentFreq());
+        }
+
+        @Override
+        protected long queryContextSwitches() {
+            return AbstractCentralProcessor.this.queryContextSwitches();
+        }
+
+        @Override
+        protected long queryInterrupts() {
+            return AbstractCentralProcessor.this.queryInterrupts();
+        }
+    }
 
     @Override
     public double getSystemCpuLoadBetweenTicks(long[] oldTicks) {

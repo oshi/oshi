@@ -7,7 +7,12 @@ package oshi.driver.windows.perfmon;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.aMapWithSize;
 import static org.hamcrest.Matchers.closeTo;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static oshi.driver.common.windows.perfmon.PerfmonConstants.MEMORY;
 import static oshi.driver.common.windows.perfmon.PerfmonConstants.PAGING_FILE;
 import static oshi.driver.common.windows.perfmon.PerfmonConstants.PHYSICAL_DISK;
@@ -31,6 +36,7 @@ import static oshi.driver.common.windows.perfmon.PerfmonConstants.WIN32_PERF_RAW
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -41,7 +47,9 @@ import oshi.driver.common.windows.perfmon.MemoryInformation.PageSwapProperty;
 import oshi.driver.common.windows.perfmon.PagingFile.PagingPercentProperty;
 import oshi.driver.common.windows.perfmon.PdhCounterProperty;
 import oshi.driver.common.windows.perfmon.PdhCounterWildcardProperty;
+import oshi.driver.common.windows.perfmon.PerfCounterQueryExecutor;
 import oshi.driver.common.windows.perfmon.PhysicalDisk.PhysicalDiskProperty;
+import oshi.driver.common.windows.perfmon.PreparedCounterQuery;
 import oshi.driver.common.windows.perfmon.ProcessInformation.HandleCountProperty;
 import oshi.driver.common.windows.perfmon.ProcessInformation.IdleProcessorTimeProperty;
 import oshi.driver.common.windows.perfmon.ProcessInformation.ProcessPerformanceProperty;
@@ -58,6 +66,8 @@ import oshi.util.tuples.Pair;
 
 @EnabledOnOs(OS.WINDOWS)
 class PerfmonDriversTest {
+
+    private static final PerfCounterQueryExecutor EXECUTOR = PerfCounterQueryExecutorJNA.INSTANCE;
 
     @Test
     void testQueryPageSwaps() {
@@ -219,6 +229,60 @@ class PerfmonDriversTest {
                     assertThat(label + "." + key.name() + " PDH vs WMI ratio", min / max, is(closeTo(1.0, 0.5)));
                 }
             }
+        }
+    }
+
+    @Test
+    void testPreparedCounterQueries() {
+        PreparedCounterQuery.Wildcard<ProcessorTickCountProperty> ticks = PreparedCounterQuery
+                .openWildcard(EXECUTOR.openSession(), ProcessorTickCountProperty.class, PROCESSOR_INFORMATION);
+        assertNotNull(ticks, "Failed to open the processor tick query");
+        try {
+            Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> first = ticks.read();
+            Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> second = ticks.read();
+            Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> oneShot = PerfCounterWildcardQuery
+                    .queryInstancesAndValuesFromPDH(ProcessorTickCountProperty.class, PROCESSOR_INFORMATION);
+            assertThat("Prepared tick query read no processors", first.getA(), is(not(empty())));
+            assertThat("Prepared tick query read different processors on its second read", second.getA(),
+                    is(first.getA()));
+            assertThat("Prepared and one-shot tick queries read different processors", second.getA(),
+                    is(oneShot.getA()));
+            for (ProcessorTickCountProperty prop : ProcessorTickCountProperty.values()) {
+                if (prop == ProcessorTickCountProperty.NAME) {
+                    continue;
+                }
+                List<Long> before = first.getB().get(prop);
+                List<Long> after = second.getB().get(prop);
+                assertNotNull(before, "Prepared tick query missing " + prop);
+                assertNotNull(after, "Prepared tick query missing " + prop);
+                for (int i = 0; i < before.size(); i++) {
+                    assertThat("Tick counter " + prop + " went backwards", after.get(i),
+                            is(greaterThanOrEqualTo(before.get(i))));
+                }
+            }
+        } finally {
+            ticks.close();
+        }
+        assertSingleCounterAdvances(
+                PreparedCounterQuery.openSingle(EXECUTOR.openSession(), ContextSwitchProperty.class, SYSTEM),
+                ContextSwitchProperty.CONTEXTSWITCHESPERSEC);
+        assertSingleCounterAdvances(
+                PreparedCounterQuery.openSingle(EXECUTOR.openSession(), InterruptsProperty.class, PROCESSOR),
+                InterruptsProperty.INTERRUPTSPERSEC);
+    }
+
+    private static <T extends Enum<T> & PdhCounterProperty> void assertSingleCounterAdvances(
+            PreparedCounterQuery.@Nullable Single<T> query, T prop) {
+        assertNotNull(query, "Failed to open the query of " + prop);
+        try {
+            Long before = query.read().get(prop);
+            Long after = query.read().get(prop);
+            assertNotNull(before, "Prepared query read no " + prop);
+            assertNotNull(after, "Prepared query read no " + prop);
+            assertThat("Prepared query read no " + prop, before, is(greaterThan(0L)));
+            assertThat("Counter " + prop + " went backwards", after, is(greaterThanOrEqualTo(before)));
+        } finally {
+            query.close();
         }
     }
 }

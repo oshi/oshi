@@ -15,6 +15,7 @@ import org.openjdk.jmh.annotations.OutputTimeUnit;
 import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
+import org.openjdk.jmh.annotations.TearDown;
 import org.openjdk.jmh.annotations.Warmup;
 import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.RunnerException;
@@ -22,6 +23,7 @@ import org.openjdk.jmh.runner.options.Options;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
 
 import oshi.hardware.CentralProcessor;
+import oshi.hardware.CpuStats;
 import oshi.util.GlobalConfig;
 
 /**
@@ -37,6 +39,8 @@ public class CpuTicksBenchmark {
 
     private CentralProcessor jnaCpu;
     private CentralProcessor ffmCpu;
+    private CpuStats jnaStats;
+    private CpuStats ffmStats;
 
     /** Creates a new benchmark instance. Required by JMH for {@code @State} classes. */
     public CpuTicksBenchmark() {
@@ -50,6 +54,17 @@ public class CpuTicksBenchmark {
         GlobalConfig.set(GlobalConfig.OSHI_UTIL_MEMOIZER_EXPIRATION, 0);
         jnaCpu = new oshi.SystemInfo().getHardware().getProcessor();
         ffmCpu = new oshi.ffm.SystemInfo().getHardware().getProcessor();
+        jnaStats = jnaCpu.createStatsSession();
+        ffmStats = ffmCpu.createStatsSession();
+    }
+
+    /**
+     * Closes the {@link CpuStats} sessions.
+     */
+    @TearDown
+    public void tearDown() {
+        jnaStats.close();
+        ffmStats.close();
     }
 
     /**
@@ -70,6 +85,26 @@ public class CpuTicksBenchmark {
     @Benchmark
     public long[][] ffm() {
         return ffmCpu.getProcessorCpuLoadTicks();
+    }
+
+    /**
+     * Benchmarks {@link CpuStats#getProcessorCpuLoadTicks()} on a JNA session.
+     *
+     * @return per-processor tick counts
+     */
+    @Benchmark
+    public long[][] jnaSession() {
+        return jnaStats.getProcessorCpuLoadTicks();
+    }
+
+    /**
+     * Benchmarks {@link CpuStats#getProcessorCpuLoadTicks()} on an FFM session.
+     *
+     * @return per-processor tick counts
+     */
+    @Benchmark
+    public long[][] ffmSession() {
+        return ffmStats.getProcessorCpuLoadTicks();
     }
 
     /**

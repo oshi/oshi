@@ -11,11 +11,13 @@ import org.jspecify.annotations.Nullable;
 
 import oshi.driver.common.windows.perfmon.PdhCounterProperty;
 import oshi.driver.common.windows.perfmon.PdhCounterWildcardProperty;
+import oshi.driver.common.windows.perfmon.PdhQuerySession;
 import oshi.driver.common.windows.perfmon.PerfCounterQueryExecutor;
 import oshi.driver.windows.registry.HkeyPerformanceDataUtilFFM;
 import oshi.ffm.platform.windows.VersionHelpersFFM;
 import oshi.ffm.util.platform.windows.PerfCounterQueryFFM;
 import oshi.ffm.util.platform.windows.PerfCounterWildcardQueryFFM;
+import oshi.ffm.util.platform.windows.PerfDataUtilFFM;
 import oshi.util.tuples.Pair;
 import oshi.util.tuples.Triplet;
 
@@ -76,6 +78,11 @@ public final class PerfCounterQueryExecutorFFM implements PerfCounterQueryExecut
     @Override
     public boolean isPerfDiskDisabled() {
         return PerfmonDisabledFFM.PERF_DISK_DISABLED;
+    }
+
+    @Override
+    public @Nullable PdhQuerySession openSession() {
+        return PerfDataUtilFFM.openSession();
     }
 
     @Override

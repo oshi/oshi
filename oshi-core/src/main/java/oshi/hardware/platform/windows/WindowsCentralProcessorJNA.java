@@ -22,6 +22,7 @@ import com.sun.jna.platform.win32.WinBase;
 import com.sun.jna.platform.win32.WinReg;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.windows.perfmon.PerfCounterQueryExecutor;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.InterruptsProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorFrequencyProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorPerformanceProperty;
@@ -34,6 +35,7 @@ import oshi.driver.common.windows.wmi.WmiResult;
 import oshi.driver.common.windows.wmi.WmiUtil;
 import oshi.driver.windows.LogicalProcessorInformation;
 import oshi.driver.windows.perfmon.LoadAverageJNA;
+import oshi.driver.windows.perfmon.PerfCounterQueryExecutorJNA;
 import oshi.driver.windows.perfmon.ProcessorInformationJNA;
 import oshi.driver.windows.perfmon.SystemInformationJNA;
 import oshi.driver.windows.wmi.Win32ProcessorJNA;
@@ -226,6 +228,11 @@ class WindowsCentralProcessorJNA extends WindowsCentralProcessor {
     @Override
     protected Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> queryProcessorCounters() {
         return ProcessorInformationJNA.queryProcessorCounters();
+    }
+
+    @Override
+    protected PerfCounterQueryExecutor perfCounterQueryExecutor() {
+        return PerfCounterQueryExecutorJNA.INSTANCE;
     }
 
     @Override

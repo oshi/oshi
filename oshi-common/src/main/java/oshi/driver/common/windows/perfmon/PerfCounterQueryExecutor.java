@@ -102,6 +102,14 @@ public interface PerfCounterQueryExecutor {
     boolean isPerfDiskDisabled();
 
     /**
+     * Opens a PDH query to hold open across reads, for {@link PreparedCounterQuery}.
+     *
+     * @return the open query, or {@code null} if it could not be opened
+     */
+    @Nullable
+    PdhQuerySession openSession();
+
+    /**
      * Returns whether the OS is Windows 7 or greater.
      *
      * @return true if Windows 7+

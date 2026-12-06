@@ -4,11 +4,6 @@
  */
 package oshi.hardware.platform.unix.aix;
 
-import static oshi.util.Memoizer.defaultExpiration;
-import static oshi.util.Memoizer.memoize;
-
-import java.util.function.Supplier;
-
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.unix.aix.perfstat.PerfstatConfigFFM;
 import oshi.driver.unix.aix.perfstat.PerfstatCpuFFM;
@@ -19,10 +14,6 @@ import oshi.hardware.common.platform.unix.aix.AixCentralProcessor;
  */
 @ThreadSafe
 final class AixCentralProcessorFFM extends AixCentralProcessor {
-
-    private final Supplier<PerfstatCpuFFM.CpuTotal> cpuTotal = memoize(PerfstatCpuFFM::queryCpuTotal,
-            defaultExpiration());
-    private final Supplier<PerfstatCpuFFM.Cpu[]> cpuProc = memoize(PerfstatCpuFFM::queryCpu, defaultExpiration());
 
     @Override
     protected PartitionInfo queryPartitionInfo() {
@@ -37,7 +28,7 @@ final class AixCentralProcessorFFM extends AixCentralProcessor {
 
     @Override
     protected CpuTotalRow queryCpuTotal() {
-        PerfstatCpuFFM.CpuTotal p = cpuTotal.get();
+        PerfstatCpuFFM.CpuTotal p = PerfstatCpuFFM.queryCpuTotal();
         CpuTotalRow row = new CpuTotalRow();
         row.ncpus = p.ncpus;
         row.processorHZ = p.processorHZ;
@@ -60,7 +51,7 @@ final class AixCentralProcessorFFM extends AixCentralProcessor {
 
     @Override
     protected CpuTickRow[] queryPerCpuTicks() {
-        PerfstatCpuFFM.Cpu[] cpus = cpuProc.get();
+        PerfstatCpuFFM.Cpu[] cpus = PerfstatCpuFFM.queryCpu();
         CpuTickRow[] rows = new CpuTickRow[cpus.length];
         for (int i = 0; i < cpus.length; i++) {
             CpuTickRow row = new CpuTickRow();

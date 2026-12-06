@@ -16,6 +16,7 @@ import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import oshi.SystemInfo;
 import oshi.hardware.CentralProcessor;
 import oshi.hardware.CentralProcessor.ProcessorIdentifier;
 import oshi.hardware.CentralProcessor.TickType;
+import oshi.hardware.CpuStats;
 import oshi.util.PlatformEnum;
 import oshi.util.Util;
 
@@ -114,6 +116,53 @@ class CentralProcessorTest {
                             + " should have the same amount of cpu-load-tick counters as there are TickType values",
                     TickType.values().length, is(p.getProcessorCpuLoadTicks()[cpu].length));
         }
+    }
+
+    @Test
+    void testStatsSession() {
+        CpuStats session;
+        try (CpuStats stats = p.createStatsSession()) {
+            session = stats;
+            assertThat("A new session should be open", stats.isClosed(), is(false));
+            long[] ticks = stats.getSystemCpuLoadTicks();
+            long[][] procTicks = stats.getProcessorCpuLoadTicks();
+            assertThat("Session system ticks should have one counter per TickType", ticks.length,
+                    is(TickType.values().length));
+            assertThat("Session processor ticks should have one row per logical processor", procTicks.length,
+                    is(p.getLogicalProcessorCount()));
+            for (long[] cpuTicks : procTicks) {
+                assertThat("Session processor ticks should have one counter per TickType", cpuTicks.length,
+                        is(TickType.values().length));
+            }
+            assertThat("Session frequencies should have one value per logical processor", stats.getCurrentFreq().length,
+                    is(p.getLogicalProcessorCount()));
+            assertThat("Session context switches should not be negative", stats.getContextSwitches(),
+                    is(greaterThanOrEqualTo(0L)));
+            assertThat("Session interrupts should not be negative", stats.getInterrupts(),
+                    is(greaterThanOrEqualTo(0L)));
+
+            Util.sleep(500);
+
+            assertThat("Session cpu load between ticks should be inclusively between 0 and 1",
+                    p.getSystemCpuLoadBetweenTicks(ticks, stats.getSystemCpuLoadTicks()),
+                    is(both(greaterThanOrEqualTo(0d)).and(lessThanOrEqualTo(1d))));
+            double[] procLoad = p.getProcessorCpuLoadBetweenTicks(procTicks, stats.getProcessorCpuLoadTicks());
+            for (double load : procLoad) {
+                assertThat("Session processor load between ticks should be inclusively between 0 and 1", load,
+                        is(both(greaterThanOrEqualTo(0d)).and(lessThanOrEqualTo(1d))));
+            }
+            long max = p.getMaxFreq();
+            if (max > 0) {
+                for (long freq : stats.getCurrentFreq()) {
+                    assertThat("Session frequency should be within 3x the max frequency", freq,
+                            is(lessThanOrEqualTo(max * 3)));
+                }
+            }
+        }
+        assertThat("A closed session should report closed", session.isClosed(), is(true));
+        session.close();
+        assertThrows(IllegalStateException.class, session::getSystemCpuLoadTicks);
+        assertThrows(IllegalStateException.class, session::getCurrentFreq);
     }
 
     @Test

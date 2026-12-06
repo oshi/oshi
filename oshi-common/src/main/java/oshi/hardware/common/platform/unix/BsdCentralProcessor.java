@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
+import oshi.hardware.CpuStats;
 import oshi.hardware.common.AbstractCentralProcessor;
 import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
@@ -287,5 +288,21 @@ public abstract class BsdCentralProcessor extends AbstractCentralProcessor {
     @Override
     protected long queryInterrupts() {
         return vmStats.get().getB();
+    }
+
+    @Override
+    public CpuStats createStatsSession() {
+        // The query methods share a cached read of the vm statistics; a session reads them afresh each time
+        return new QueryingCpuStats() {
+            @Override
+            protected long queryContextSwitches() {
+                return queryVmStats().getA();
+            }
+
+            @Override
+            protected long queryInterrupts() {
+                return queryVmStats().getB();
+            }
+        };
     }
 }
