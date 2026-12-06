@@ -259,6 +259,25 @@ class ExecutingCommandTest {
 
     @Test
     @DisabledOnOs(OS.WINDOWS)
+    void testRunNativeIfSucceededChecksTheExitStatus() {
+        assertThat(ExecutingCommand.runNativeIfSucceeded(new String[] { "sh", "-c", "echo found; exit 100" }, 0, 100),
+                is(Collections.singletonList("found")));
+        assertThat(ExecutingCommand.runNativeIfSucceeded(new String[] { "sh", "-c", "exit 0" }, 0, 100), is(empty()));
+        assertThat(ExecutingCommand.runNativeIfSucceeded(new String[] { "sh", "-c", "echo partial; exit 1" }, 0, 100),
+                is(nullValue()));
+        assertThat(ExecutingCommand.runNativeIfSucceeded(new String[] { "oshi-no-such-command" }, 0), is(nullValue()));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testStoppedCommandDoesNotSucceed() {
+        assertThat(
+                ExecutingCommand.runNative(new String[] { "sh", "-c", "exec sleep 30" }, null, 200L, new int[] { 0 }),
+                is(nullValue()));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
     void testZeroTimeoutMeansNoLimit() {
         assertThat(ExecutingCommand.runNative(new String[] { "sh", "-c", "sleep 1; echo done" }, null, 0L),
                 is(Collections.singletonList("done")));

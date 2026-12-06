@@ -6,6 +6,7 @@ package oshi.software.common.os.linux;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,6 +25,7 @@ import oshi.software.os.AvailableUpdates;
 import oshi.software.os.SoftwareUpdate;
 import oshi.software.os.SoftwareUpdate.Classification;
 import oshi.util.ExecutingCommand;
+import oshi.util.FileUtil;
 import oshi.util.ParseUtil;
 
 /**
@@ -40,9 +42,11 @@ public final class LinuxAvailableUpdates {
     private static final String APT_SUCCESS_STAMP = "/var/lib/apt/periodic/update-success-stamp";
     /** Changes whenever a refresh brings a new index file. */
     private static final String APT_LISTS = "/var/lib/apt/lists";
-    /** dnf 5's system cache; each repository's primary metadata is touched whenever dnf checks it. */
+    /** dnf's configuration, which can move its cache. */
+    private static final String DNF_CONF = "/etc/dnf/dnf.conf";
+    /** dnf 5's default system cache; each repository's primary metadata is touched whenever dnf checks it. */
     private static final String DNF5_CACHE = "/var/cache/libdnf5";
-    /** dnf 4's system cache, touched the same way. */
+    /** dnf 4's default cache, touched the same way. */
     private static final String DNF4_CACHE = "/var/cache/dnf";
     /** zypper's raw metadata, one directory per repository, its repomd.xml rewritten when a refresh succeeds. */
     private static final String ZYPP_RAW = "/var/cache/zypp/raw";
@@ -80,26 +84,38 @@ public final class LinuxAvailableUpdates {
         switch (LinuxInstalledApps.packageDatabase()) {
             case "dpkg":
                 if (hasCommand("apt-get")) {
-                    return new AvailableUpdates(aptLastChecked(APT_LISTS, APT_SUCCESS_STAMP),
-                            parseApt(ExecutingCommand.runNative("apt-get -s -o Debug::NoLocking=1 dist-upgrade")));
+                    List<String> apt = ExecutingCommand.runNativeIfSucceeded(
+                            new String[] { "apt-get", "-s", "-o", "Debug::NoLocking=1", "dist-upgrade" }, 0);
+                    return apt == null ? AvailableUpdates.NONE
+                            : new AvailableUpdates(aptLastChecked(APT_LISTS, APT_SUCCESS_STAMP), parseApt(apt));
                 }
                 break;
             case "rpm":
                 if (hasCommand("dnf5")) {
-                    return queryDnf("dnf5", DNF5_CACHE, installedApps);
+                    return queryDnf("dnf5",
+                            dnfCacheDir(FileUtil.readFile(DNF_CONF, false), "system_cachedir", DNF5_CACHE),
+                            installedApps);
                 }
                 if (hasCommand("dnf")) {
-                    return queryDnf("dnf", DNF4_CACHE, installedApps);
+                    return queryDnf("dnf", dnfCacheDir(FileUtil.readFile(DNF_CONF, false), "cachedir", DNF4_CACHE),
+                            installedApps);
                 }
                 if (hasCommand("zypper")) {
-                    return new AvailableUpdates(zypperLastChecked(ZYPP_RAW), parseZypper(
-                            ExecutingCommand.runNative("zypper --no-refresh --non-interactive --quiet list-updates")));
+                    // zypper exits with 106 when a repository has no cache, and its list would be incomplete
+                    List<String> zypper = ExecutingCommand.runNativeIfSucceeded(
+                            new String[] { "zypper", "--no-refresh", "--non-interactive", "--quiet", "list-updates" },
+                            0);
+                    return zypper == null ? AvailableUpdates.NONE
+                            : new AvailableUpdates(zypperLastChecked(ZYPP_RAW), parseZypper(zypper));
                 }
                 break;
             case "apk":
-                return new AvailableUpdates(apkLastChecked(APK_CACHE),
-                        parseApk(ExecutingCommand.runNative("apk --no-network list --upgradable")));
+                List<String> apk = ExecutingCommand
+                        .runNativeIfSucceeded(new String[] { "apk", "--no-network", "list", "--upgradable" }, 0);
+                return apk == null ? AvailableUpdates.NONE
+                        : new AvailableUpdates(apkLastChecked(APK_CACHE), parseApk(apk));
             case "pacman":
+                // pacman -Qu exits with 1 both when nothing is upgradable and when it fails, so its status says nothing
                 return new AvailableUpdates(pacmanLastChecked(PACMAN_SYNC),
                         parsePacman(ExecutingCommand.runNative("pacman -Qu"), installedApps.get()));
             default:
@@ -111,30 +127,45 @@ public final class LinuxAvailableUpdates {
     /**
      * Queries dnf, reading the system cache directly. Without {@code cachedir}, dnf 5 run by a non-root user copies the
      * whole system cache into the user's home directory, and goes on reading that copy after the system cache is
-     * refreshed. dnf 4 already reads the system cache, so the option changes nothing for it.
+     * refreshed. dnf 4 already reads its configured cache, which is the one passed. {@code dnf check-update} exits with
+     * 0 when there are no updates and 100 when there are; a query that fails prints nothing, as one that finds nothing
+     * does, so only its status tells them apart.
      */
     private static AvailableUpdates queryDnf(String dnf, String cache, Supplier<List<ApplicationInfo>> installedApps) {
-        String checkUpdate = dnf + " -C -q --setopt=cachedir=" + cache + " check-update";
-        // dnf prints nothing both when no update is a security update and when the query fails, so print its status
-        List<String> security = ExecutingCommand
-                .runNative(new String[] { "sh", "-c", checkUpdate + " --security; echo $?" });
-        return new AvailableUpdates(dnfLastChecked(cache),
-                parseDnf(ExecutingCommand.runNative(checkUpdate), dnfSucceeded(security), installedApps.get()));
+        String[] checkUpdate = { dnf, "-C", "-q", "--setopt=cachedir=" + cache, "check-update" };
+        List<String> all = ExecutingCommand.runNativeIfSucceeded(checkUpdate, 0, 100);
+        if (all == null) {
+            return AvailableUpdates.NONE;
+        }
+        String[] checkSecurity = Arrays.copyOf(checkUpdate, checkUpdate.length + 1);
+        checkSecurity[checkUpdate.length] = "--security";
+        List<String> security = ExecutingCommand.runNativeIfSucceeded(checkSecurity, 0, 100);
+        return new AvailableUpdates(dnfLastChecked(cache), parseDnf(all, security, installedApps.get()));
     }
 
     /**
-     * Separates the output of a dnf command from the exit status printed after it. {@code dnf check-update} exits with
-     * 0 when there are no updates and 100 when there are; anything else is a failure.
+     * Reads the cache directory set in the {@code [main]} section of dnf's configuration.
      *
-     * @param lines the output, with the exit status on the last line
-     * @return the output without the status, or {@code null} if the command failed or did not run
+     * @param conf     the lines of {@code dnf.conf}
+     * @param key      the option naming the cache directory: {@code system_cachedir} for dnf 5, {@code cachedir} for
+     *                 dnf 4
+     * @param fallback the default cache directory
+     * @return the configured directory, or the fallback if none is set
      */
-    static @Nullable List<String> dnfSucceeded(List<String> lines) {
-        if (lines.isEmpty()) {
-            return null;
+    static String dnfCacheDir(List<String> conf, String key, String fallback) {
+        boolean main = false;
+        for (String line : conf) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("[")) {
+                main = "[main]".equals(trimmed);
+            } else if (main) {
+                int eq = trimmed.indexOf('=');
+                if (eq > 0 && key.equals(trimmed.substring(0, eq).trim())) {
+                    return ParseUtil.getStringValueOrDefault(trimmed.substring(eq + 1).trim(), fallback);
+                }
+            }
         }
-        int status = ParseUtil.parseIntOrDefault(lines.get(lines.size() - 1).trim(), -1);
-        return status == 0 || status == 100 ? lines.subList(0, lines.size() - 1) : null;
+        return fallback;
     }
 
     private static boolean hasCommand(String name) {

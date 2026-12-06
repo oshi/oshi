@@ -8,7 +8,6 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -145,13 +144,22 @@ class LinuxAvailableUpdatesTest {
     }
 
     @Test
-    void testDnfSucceeded() {
-        List<String> output = List.of("Upgrades", "curl.aarch64          8.21.0-10.fc45 updates", "100");
-        assertThat(LinuxAvailableUpdates.dnfSucceeded(output), is(output.subList(0, 2)));
-        assertThat(LinuxAvailableUpdates.dnfSucceeded(List.of("0")), is(empty()));
-        assertThat(LinuxAvailableUpdates.dnfSucceeded(List.of("1")), is(nullValue()));
-        assertThat(LinuxAvailableUpdates.dnfSucceeded(List.of("Error: Cache-only enabled", "1")), is(nullValue()));
-        assertThat(LinuxAvailableUpdates.dnfSucceeded(Collections.emptyList()), is(nullValue()));
+    void testDnfCacheDir() {
+        List<String> conf = """
+                # see `man dnf.conf` for defaults and possible options
+                [main]
+                gpgcheck=1
+                cachedir = /srv/dnf-cache
+                [updates]
+                system_cachedir=/elsewhere
+                """.lines().toList();
+        assertThat(LinuxAvailableUpdates.dnfCacheDir(conf, "cachedir", "/var/cache/dnf"), is("/srv/dnf-cache"));
+        assertThat(LinuxAvailableUpdates.dnfCacheDir(conf, "system_cachedir", "/var/cache/libdnf5"),
+                is("/var/cache/libdnf5"));
+        assertThat(LinuxAvailableUpdates.dnfCacheDir(List.of("[main]", "cachedir="), "cachedir", "/var/cache/dnf"),
+                is("/var/cache/dnf"));
+        assertThat(LinuxAvailableUpdates.dnfCacheDir(Collections.emptyList(), "cachedir", "/var/cache/dnf"),
+                is("/var/cache/dnf"));
     }
 
     @Test

@@ -423,7 +423,8 @@ public interface OperatingSystem {
      * <p>
      * An empty list does not prove the system is up to date. It is also what is returned when the index has never been
      * refreshed, when the package manager cannot be run or its output is not recognized, and where this method is not
-     * supported. Check {@link AvailableUpdates#getLastChecked()} before relying on an empty list.
+     * supported. Where the package manager reports that its query failed, the last-checked time is {@code 0} as well,
+     * so check {@link AvailableUpdates#getLastChecked()} before relying on an empty list.
      * <p>
      * Supported only on Linux, with apt (Debian, Ubuntu), dnf (Fedora, RHEL and derivatives), zypper (openSUSE, SLES),
      * apk (Alpine) and pacman (Arch). Security updates are identified with apt, from the {@code -security} suite of the

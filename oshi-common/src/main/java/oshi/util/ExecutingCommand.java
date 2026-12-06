@@ -132,6 +132,22 @@ public final class ExecutingCommand {
      * @return the lines of the command's output, or an empty list if it failed or was stopped
      */
     static List<String> runNative(String[] cmdToRunWithArgs, String @Nullable [] envp, long timeoutMillis) {
+        List<String> output = runNative(cmdToRunWithArgs, envp, timeoutMillis, null);
+        return output == null ? Collections.emptyList() : output;
+    }
+
+    /**
+     * Executes a command, stopping it if it runs longer than a timeout, and checks its exit status if asked to.
+     *
+     * @param cmdToRunWithArgs Command to run and args, in an array
+     * @param envp             the environment, or {@code null} to inherit this process's
+     * @param timeoutMillis    how long the command may run, in milliseconds; zero or negative for no limit
+     * @param successStatuses  the exit statuses that mean the command succeeded, or {@code null} to accept any
+     * @return the lines of the command's output, or {@code null} if it failed, was stopped, or exited with a status not
+     *         among {@code successStatuses}
+     */
+    static @Nullable List<String> runNative(String[] cmdToRunWithArgs, String @Nullable [] envp, long timeoutMillis,
+            int @Nullable [] successStatuses) {
         Process p = null;
         ScheduledFuture<?> timer = null;
         AtomicBoolean stopped = new AtomicBoolean();
@@ -140,7 +156,15 @@ public final class ExecutingCommand {
             timer = stopAfter(p, timeoutMillis, stopped);
             List<String> output = getProcessOutput(p, cmdToRunWithArgs);
             if (!stopped.get()) {
-                return output;
+                if (successStatuses == null) {
+                    return output;
+                }
+                // Still running only if reading its output was interrupted, which leaves no status to check
+                if (!p.isAlive() && hasStatus(p.exitValue(), successStatuses)) {
+                    return output;
+                }
+                LOG.debug("Command {} did not succeed", Arrays.toString(cmdToRunWithArgs));
+                return null;
             }
             // Its output may end part way through a line or a table, so report it as failed
             LOG.debug("Stopped command {} after {} ms", Arrays.toString(cmdToRunWithArgs), timeoutMillis);
@@ -155,7 +179,29 @@ public final class ExecutingCommand {
                 destroyProcess(p);
             }
         }
-        return Collections.emptyList();
+        return null;
+    }
+
+    /**
+     * Executes a command and returns its output only if it exits with one of the given statuses. Use it where a command
+     * that fails and one that finds nothing both print nothing, and only the exit status tells them apart.
+     *
+     * @param cmdToRunWithArgs Command to run and args, in an array
+     * @param successStatuses  the exit statuses that mean the command succeeded
+     * @return the lines of the command's output, or {@code null} if it could not be run, was stopped, or exited with
+     *         any other status
+     */
+    public static @Nullable List<String> runNativeIfSucceeded(String[] cmdToRunWithArgs, int... successStatuses) {
+        return runNative(cmdToRunWithArgs, DEFAULT_ENV, TIMEOUT_MILLIS, successStatuses);
+    }
+
+    private static boolean hasStatus(int status, int[] statuses) {
+        for (int s : statuses) {
+            if (s == status) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
