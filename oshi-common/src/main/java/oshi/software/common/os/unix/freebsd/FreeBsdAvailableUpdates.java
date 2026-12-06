@@ -7,15 +7,11 @@ package oshi.software.common.os.unix.freebsd;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.common.UpdateQueries;
@@ -40,10 +36,10 @@ public final class FreeBsdAvailableUpdates {
     /** The heading of the upgrades in a {@code pkg upgrade} plan. */
     private static final String UPGRADED = "Installed packages to be UPGRADED:";
     /**
-     * An upgrade in the plan: {@code name: installed -> available [repository]}, then {@code (vulnerable!)} if the
-     * available version is itself vulnerable.
+     * An upgrade in the plan: {@code name: installed -> available [repository]}, then, from some versions of pkg,
+     * {@code (vulnerable!)} if the available version is itself vulnerable, which the audit checks instead.
      */
-    private static final Pattern UPGRADE = Pattern.compile("^\\s+(\\S+): (\\S+) -> (\\S+)(?: \\[([^\\]]+)\\])?(.*)$");
+    private static final Pattern UPGRADE = Pattern.compile("^\\s+(\\S+): (\\S+) -> (\\S+)(?: \\[([^\\]]+)\\])?.*$");
 
     private FreeBsdAvailableUpdates() {
     }
@@ -61,29 +57,23 @@ public final class FreeBsdAvailableUpdates {
         if (plan == null) {
             return AvailableUpdates.NONE;
         }
-        Set<String> vulnerable = null;
-        if (new File(VULN_XML).exists()) {
-            // pkg audit exits with 1 when it finds a vulnerable package
-            List<String> audit = ExecutingCommand.runNativeIfSucceeded(new String[] { "pkg", "audit", "-q" }, 0, 1);
-            if (audit != null) {
-                vulnerable = new HashSet<>(audit);
-            }
+        List<SoftwareUpdate> updates = parsePkgUpgrade(plan, installedApps.get());
+        if (!new File(VULN_XML).exists()) {
+            return new AvailableUpdates(lastChecked, updates);
         }
-        return new AvailableUpdates(lastChecked, parsePkgUpgrade(plan, vulnerable, installedApps.get()));
+        // pkg audit checks any package named, installed or not, and -q prints each vulnerable one as name-version
+        return new AvailableUpdates(lastChecked, UpdateQueries.classifyByAudit(updates,
+                new String[] { "pkg", "audit", "-q" }, line -> line.trim().isEmpty() ? null : line.trim()));
     }
 
     /**
-     * Parses the upgrades in the plan {@code pkg upgrade -n} prints. An update is a security update when the installed
-     * version is in the vulnerability list and the available version is not, which pkg marks {@code (vulnerable!)}.
+     * Parses the upgrades in the plan {@code pkg upgrade -n} prints.
      *
      * @param lines         the output of {@code pkg upgrade -n}
-     * @param vulnerable    the installed packages, as {@code name-version}, that {@code pkg audit -q} lists as
-     *                      vulnerable, or {@code null} if there is no vulnerability list to check
      * @param installedApps the installed applications, whose architecture each update takes
-     * @return the updates
+     * @return the updates, with an unknown classification
      */
-    static List<SoftwareUpdate> parsePkgUpgrade(List<String> lines, @Nullable Set<String> vulnerable,
-            List<ApplicationInfo> installedApps) {
+    static List<SoftwareUpdate> parsePkgUpgrade(List<String> lines, List<ApplicationInfo> installedApps) {
         Map<String, String> archs = new HashMap<>();
         for (ApplicationInfo app : installedApps) {
             String arch = app.getAdditionalInfo().get(UpdateQueries.ARCHITECTURE);
@@ -101,12 +91,7 @@ public final class FreeBsdAvailableUpdates {
             Matcher m = UPGRADE.matcher(line);
             if (upgrades && m.matches()) {
                 String name = m.group(1);
-                Classification classification = Classification.UNKNOWN;
-                if (vulnerable != null) {
-                    classification = vulnerable.contains(name + '-' + m.group(2))
-                            && !m.group(5).contains("(vulnerable!)") ? Classification.SECURITY : Classification.OTHER;
-                }
-                updates.add(UpdateQueries.update(name, m.group(2), m.group(3), classification, archs.get(name),
+                updates.add(UpdateQueries.update(name, m.group(2), m.group(3), Classification.UNKNOWN, archs.get(name),
                         m.group(4)));
             }
         }

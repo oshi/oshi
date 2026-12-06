@@ -28,7 +28,7 @@ import oshi.software.os.SoftwareUpdate.Classification;
 class FreeBsdAvailableUpdatesTest {
 
     // pkg upgrade -n -U as a non-root user on FreeBSD 15.1 after moving from the quarterly to the latest packages,
-    // trimmed; pkg checks the available version against the vulnerability list for (vulnerable!)
+    // trimmed; this version of pkg marks an available version that is itself vulnerable
     private static final List<String> PLAN = """
             Checking for upgrades (115 candidates): .......... done
             Processing candidates (115 candidates): .......... done
@@ -57,28 +57,22 @@ class FreeBsdAvailableUpdatesTest {
             new ApplicationInfo("zstd", "1.5.7_2", "", 0L, Map.of("architecture", "FreeBSD:15:amd64")));
 
     @Test
-    void testParsePkgUpgradeWithVulnerabilityList() {
-        // pkg audit -q from the same system lists the installed versions
-        List<SoftwareUpdate> updates = FreeBsdAvailableUpdates.parsePkgUpgrade(PLAN,
-                Set.of("zstd-1.5.7_2", "python312-3.12.15"), INSTALLED);
+    void testParsePkgUpgrade() {
+        List<SoftwareUpdate> updates = FreeBsdAvailableUpdates.parsePkgUpgrade(PLAN, INSTALLED);
 
         assertThat(updates, hasSize(4));
-        assertUpdate(updates.get(0), "FreeBSD-bsnmp", "15.1p5", "15.1p8", Classification.OTHER, "FreeBSD-base");
-        assertUpdate(updates.get(1), "brotli", "1.2.1_1,1", "1.2.1_2,1", Classification.OTHER, "FreeBSD-ports");
-        // Vulnerable before and after, so upgrading fixes no known vulnerability
-        assertUpdate(updates.get(2), "python312", "3.12.15", "3.12.16_1", Classification.OTHER, "FreeBSD-ports");
-        assertUpdate(updates.get(3), "zstd", "1.5.7_2", "1.5.7_3", Classification.SECURITY, "FreeBSD-ports");
+        assertUpdate(updates.get(0), "FreeBSD-bsnmp", "15.1p5", "15.1p8", "FreeBSD-base");
+        assertUpdate(updates.get(1), "brotli", "1.2.1_1,1", "1.2.1_2,1", "FreeBSD-ports");
+        assertUpdate(updates.get(2), "python312", "3.12.15", "3.12.16_1", "FreeBSD-ports");
+        assertUpdate(updates.get(3), "zstd", "1.5.7_2", "1.5.7_3", "FreeBSD-ports");
         assertThat(updates.get(3).getAdditionalInfo().get("architecture"), is("FreeBSD:15:amd64"));
     }
 
     @Test
-    void testParsePkgUpgradeWithoutVulnerabilityList() {
-        List<SoftwareUpdate> updates = FreeBsdAvailableUpdates.parsePkgUpgrade(PLAN, null, Collections.emptyList());
+    void testParsePkgUpgradeWithoutInstalledApps() {
+        List<SoftwareUpdate> updates = FreeBsdAvailableUpdates.parsePkgUpgrade(PLAN, Collections.emptyList());
 
         assertThat(updates, hasSize(4));
-        for (SoftwareUpdate update : updates) {
-            assertThat(update.getClassification(), is(Classification.UNKNOWN));
-        }
         assertThat("No installed application to take the architecture from",
                 updates.get(0).getAdditionalInfo().keySet(), is(Set.of("repository")));
     }
@@ -91,8 +85,8 @@ class FreeBsdAvailableUpdatesTest {
                 Checking integrity... done (0 conflicting)
                 Your packages are up to date.
                 """.lines().toList();
-        assertThat(FreeBsdAvailableUpdates.parsePkgUpgrade(lines, Set.of(), INSTALLED), is(empty()));
-        assertThat(FreeBsdAvailableUpdates.parsePkgUpgrade(Collections.emptyList(), null, INSTALLED), is(empty()));
+        assertThat(FreeBsdAvailableUpdates.parsePkgUpgrade(lines, INSTALLED), is(empty()));
+        assertThat(FreeBsdAvailableUpdates.parsePkgUpgrade(Collections.emptyList(), INSTALLED), is(empty()));
     }
 
     @Test
@@ -109,11 +103,11 @@ class FreeBsdAvailableUpdatesTest {
     }
 
     private static void assertUpdate(SoftwareUpdate update, String name, String installed, String available,
-            Classification classification, String repository) {
+            String repository) {
         assertThat(update.getName(), is(name));
         assertThat(update.getInstalledVersion(), is(installed));
         assertThat(update.getAvailableVersion(), is(available));
-        assertThat(update.getClassification(), is(classification));
+        assertThat(update.getClassification(), is(Classification.UNKNOWN));
         assertThat(update.getAdditionalInfo().get("repository"), is(repository));
     }
 }

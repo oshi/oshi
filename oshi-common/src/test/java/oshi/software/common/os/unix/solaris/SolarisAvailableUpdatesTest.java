@@ -68,6 +68,21 @@ class SolarisAvailableUpdatesTest {
     }
 
     @Test
+    void testNewestFromTheInstalledPublisher() {
+        // Constructed: two publishers offer vim, and the one listed first is not the one it was installed from
+        List<SoftwareUpdate> updates = SolarisAvailableUpdates.toUpdates(
+                SolarisInstalledApps.parsePkgList(
+                        List.of("pkg://zpub/editor/vim@2.0:20261001T000000Z                               i--")),
+                SolarisInstalledApps.parsePkgList(
+                        List.of("pkg://apub/editor/vim@1.0:20261101T000000Z                               ---",
+                                "pkg://zpub/editor/vim@3.0:20261101T000000Z                               ---")));
+
+        assertThat(updates, hasSize(1));
+        assertThat(updates.get(0).getAvailableVersion(), is("3.0"));
+        assertThat(updates.get(0).getAdditionalInfo(), is(Map.of("repository", "zpub")));
+    }
+
+    @Test
     void testPackageMissingFromNewestOrCurrentIsSkipped() {
         List<SoftwareUpdate> updates = SolarisAvailableUpdates.toUpdates(
                 SolarisInstalledApps.parsePkgList(

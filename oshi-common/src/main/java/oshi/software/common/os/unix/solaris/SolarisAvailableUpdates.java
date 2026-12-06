@@ -39,21 +39,28 @@ public final class SolarisAvailableUpdates {
      */
     public static AvailableUpdates queryAvailableUpdates() {
         long lastChecked = pkgLastChecked(PUBLISHERS);
-        // pkg list exits with 1 both when no package has an update and when it fails, so only a command that could not
-        // run or was stopped is known to have failed
-        List<String> upgradable = ExecutingCommand.runNativeIfSucceeded(new String[] { "pkg", "list", "-Huv" }, 0, 1);
+        // --no-refresh keeps pkg from refreshing the catalogs, which it otherwise does when it can. pkg list exits with
+        // 1
+        // both when no package has an update and when it fails
+        List<String> upgradable = ExecutingCommand
+                .runNativeIfSucceeded(new String[] { "pkg", "list", "-Huv", "--no-refresh" }, 0, 1);
         if (upgradable == null) {
             return AvailableUpdates.NONE;
         }
         List<ApplicationInfo> installed = SolarisInstalledApps.parsePkgList(upgradable);
         if (installed.isEmpty()) {
-            return new AvailableUpdates(lastChecked, null);
+            // So when it lists nothing, confirm that pkg works by listing pkg itself, which every image has installed
+            return ExecutingCommand.runNativeIfSucceeded(
+                    new String[] { "pkg", "list", "-H", "--no-refresh", "package/pkg" }, 0) == null
+                            ? AvailableUpdates.NONE
+                            : new AvailableUpdates(lastChecked, null);
         }
         // -n lists the newest version the catalogs hold of each package named
         List<String> cmd = new ArrayList<>();
         cmd.add("pkg");
         cmd.add("list");
         cmd.add("-Hnv");
+        cmd.add("--no-refresh");
         for (ApplicationInfo app : installed) {
             cmd.add(app.getName());
         }
@@ -68,20 +75,27 @@ public final class SolarisAvailableUpdates {
      * Pairs each installed package that {@code pkg list -Huv} lists with the newest version {@code pkg list -Hnv} lists
      * for it. A package is often republished with only a newer timestamp in its FMRI, as OmniOS does for its core
      * packages, so the versions are compared with their timestamps, and shown with them when that is all that differs.
-     * IPS reports nothing about security, so the classification is unknown.
+     * When more than one publisher offers a package, the newest version from the publisher it was installed from is
+     * taken, as pkg updates a package only from that publisher unless it is made non-sticky. IPS reports nothing about
+     * security, so the classification is unknown.
      *
      * @param installed the installed packages that have a newer version, as parsed from {@code pkg list -Huv}
      * @param newest    the newest version of each, as parsed from {@code pkg list -Hnv}
      * @return the updates
      */
     static List<SoftwareUpdate> toUpdates(List<ApplicationInfo> installed, List<ApplicationInfo> newest) {
+        Map<String, ApplicationInfo> byPublisher = new HashMap<>();
         Map<String, ApplicationInfo> byName = new HashMap<>();
         for (ApplicationInfo app : newest) {
+            byPublisher.putIfAbsent(app.getVendor() + '/' + app.getName(), app);
             byName.putIfAbsent(app.getName(), app);
         }
         List<SoftwareUpdate> updates = new ArrayList<>();
         for (ApplicationInfo app : installed) {
-            ApplicationInfo available = byName.get(app.getName());
+            ApplicationInfo available = byPublisher.get(app.getVendor() + '/' + app.getName());
+            if (available == null) {
+                available = byName.get(app.getName());
+            }
             String installedFmri = fmriVersion(app);
             String availableFmri = available == null ? "" : fmriVersion(available);
             if (available != null && !availableFmri.equals(installedFmri)) {
