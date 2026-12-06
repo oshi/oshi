@@ -4,6 +4,7 @@
  */
 package oshi.hardware.common.platform.unix.aix;
 
+import static oshi.util.Memoizer.defaultExpiration;
 import static oshi.util.Memoizer.memoize;
 
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.unix.aix.Lssrad;
+import oshi.hardware.CpuStats;
 import oshi.hardware.common.AbstractCentralProcessor;
 import oshi.util.Constants;
 import oshi.util.ExecutingCommand;
@@ -44,6 +46,10 @@ public abstract class AixCentralProcessor extends AbstractCentralProcessor {
 
     // Fixed for the life of the system; measured once so STEAL never decreases between samples
     private final Supplier<Long> timebaseHz = memoize(() -> timebaseHz(queryCpuTotal()));
+
+    // The perfstat reads the processor's methods share; a stats session reads them afresh
+    private final Supplier<CpuTotalRow> cpuTotal = memoize(this::queryCpuTotal, defaultExpiration());
+    private final Supplier<CpuTickRow[]> perCpuTicks = memoize(this::queryPerCpuTicks, defaultExpiration());
 
     /** Tick values OSHI consumes from {@code perfstat_cpu_total_t} and {@code perfstat_cpu_t}. */
     public static class CpuTickRow {
@@ -216,8 +222,7 @@ public abstract class AixCentralProcessor extends AbstractCentralProcessor {
 
     @Override
     public long[] querySystemCpuLoadTicks() {
-        CpuTotalRow row = queryCpuTotal();
-        return ticksFromRow(row, timebaseHz.get());
+        return ticksFromRow(cpuTotal.get(), timebaseHz.get());
     }
 
     @Override
@@ -251,7 +256,7 @@ public abstract class AixCentralProcessor extends AbstractCentralProcessor {
 
     @Override
     protected long queryMaxFreq() {
-        return queryCpuTotal().processorHZ;
+        return cpuTotal.get().processorHZ;
     }
 
     @Override
@@ -260,7 +265,7 @@ public abstract class AixCentralProcessor extends AbstractCentralProcessor {
             throw new IllegalArgumentException("Must include from one to three elements.");
         }
         double[] average = new double[nelem];
-        long[] loadavg = queryCpuTotal().loadavg;
+        long[] loadavg = cpuTotal.get().loadavg;
         for (int i = 0; i < nelem; i++) {
             average[i] = loadavg[i] / (double) (1L << SBITS);
         }
@@ -269,7 +274,10 @@ public abstract class AixCentralProcessor extends AbstractCentralProcessor {
 
     @Override
     public long[][] queryProcessorCpuLoadTicks() {
-        CpuTickRow[] cpu = queryPerCpuTicks();
+        return processorTicks(perCpuTicks.get());
+    }
+
+    private long[][] processorTicks(CpuTickRow[] cpu) {
         long tbHz = timebaseHz.get();
         long[][] ticks = new long[getLogicalProcessorCount()][TickType.values().length];
         for (int i = 0; i < cpu.length && i < ticks.length; i++) {
@@ -280,13 +288,42 @@ public abstract class AixCentralProcessor extends AbstractCentralProcessor {
 
     @Override
     public long queryContextSwitches() {
-        return queryCpuTotal().pswitch;
+        return cpuTotal.get().pswitch;
     }
 
     @Override
     public long queryInterrupts() {
-        CpuTotalRow row = queryCpuTotal();
+        return interrupts(cpuTotal.get());
+    }
+
+    private static long interrupts(CpuTotalRow row) {
         return row.devintrs + row.softintrs;
+    }
+
+    @Override
+    public CpuStats createStatsSession() {
+        // The processor's methods share cached perfstat reads; a session reads perfstat afresh each time
+        return new QueryingCpuStats() {
+            @Override
+            protected long[] querySystemCpuLoadTicks() {
+                return ticksFromRow(queryCpuTotal(), timebaseHz.get());
+            }
+
+            @Override
+            protected long[][] queryProcessorCpuLoadTicks() {
+                return processorTicks(queryPerCpuTicks());
+            }
+
+            @Override
+            protected long queryContextSwitches() {
+                return queryCpuTotal().pswitch;
+            }
+
+            @Override
+            protected long queryInterrupts() {
+                return interrupts(queryCpuTotal());
+            }
+        };
     }
 
     /**
@@ -353,14 +390,14 @@ public abstract class AixCentralProcessor extends AbstractCentralProcessor {
     protected abstract PartitionInfo queryPartitionInfo();
 
     /**
-     * Queries the aggregate CPU statistics.
+     * Queries the aggregate CPU statistics afresh. This class caches the result for the processor's own methods.
      *
      * @return aggregate CPU ticks + load avg + freq
      */
     protected abstract CpuTotalRow queryCpuTotal();
 
     /**
-     * Queries per-CPU statistics.
+     * Queries per-CPU statistics afresh. This class caches the result for the processor's own methods.
      *
      * @return per-CPU tick rows
      */
