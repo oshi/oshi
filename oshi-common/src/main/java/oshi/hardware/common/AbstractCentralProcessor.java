@@ -132,12 +132,21 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
 
     @Override
     public long[] getCurrentFreq() {
-        long[] freq = currentFreq.get();
+        return perProcessorFreqs(currentFreq.get());
+    }
+
+    /**
+     * Spreads a frequency that a platform reports once for the whole processor across every logical processor.
+     *
+     * @param freq the frequencies as queried
+     * @return one frequency per logical processor
+     */
+    private long[] perProcessorFreqs(long[] freq) {
         if (freq.length == getLogicalProcessorCount()) {
             return freq;
         }
         long[] freqs = new long[getLogicalProcessorCount()];
-        Arrays.fill(freqs, freq[0]);
+        Arrays.fill(freqs, freq.length > 0 ? freq[0] : -1L);
         return freqs;
     }
 
@@ -222,10 +231,11 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
     }
 
     /**
-     * A session with nothing to hold open, which reads each value afresh through this processor's query methods.
+     * A session with nothing to hold open, which reads each value afresh through this processor's query methods. A
+     * platform whose query methods read a cached source overrides the reads that use it.
      */
     @ThreadSafe
-    private final class QueryingCpuStats extends AbstractCpuStats {
+    protected class QueryingCpuStats extends AbstractCpuStats {
         @Override
         protected long[] querySystemCpuLoadTicks() {
             return AbstractCentralProcessor.this.querySystemCpuLoadTicks();
@@ -238,7 +248,7 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
 
         @Override
         protected long[] queryCurrentFreq() {
-            return AbstractCentralProcessor.this.queryCurrentFreq();
+            return perProcessorFreqs(AbstractCentralProcessor.this.queryCurrentFreq());
         }
 
         @Override

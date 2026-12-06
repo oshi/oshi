@@ -813,9 +813,8 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
                     : null;
             // A baseline, so the first frequency read averages over the interval since the session opened
             synchronized (this) {
-                if (performanceQuery != null) {
-                    Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> baseline = performanceQuery
-                            .read();
+                if (isWindows8OrGreater()) {
+                    Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> baseline = readPerformance();
                     this.lastPerformance = baseline.getA().isEmpty() ? null : baseline;
                 }
             }
@@ -852,12 +851,23 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
             return currentFreqs(this::performanceFreqs);
         }
 
+        /**
+         * Reads the processor performance counters through the held-open query, or as the processor reads them if it
+         * could not be opened or read.
+         */
+        private Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> readPerformance() {
+            if (performanceQuery != null) {
+                Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> counters = performanceQuery.read();
+                if (!counters.getA().isEmpty()) {
+                    return counters;
+                }
+            }
+            return queryProcessorPerformanceCounters();
+        }
+
         @GuardedBy("this")
         private long @Nullable [] performanceFreqs(long maxFreq) {
-            if (performanceQuery == null) {
-                return null;
-            }
-            Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> current = performanceQuery.read();
+            Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> current = readPerformance();
             Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> previous = lastPerformance;
             if (current.getA().isEmpty()) {
                 lastPerformance = null;

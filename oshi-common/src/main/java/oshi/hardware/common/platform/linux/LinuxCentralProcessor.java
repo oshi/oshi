@@ -38,6 +38,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.hardware.CpuStats;
 import oshi.hardware.common.AbstractCentralProcessor;
 import oshi.util.Constants;
 import oshi.util.ExceptionUtil;
@@ -827,7 +828,11 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
 
     @Override
     public long[] querySystemCpuLoadTicks() {
-        long[] ticks = CpuStat.parseSystemCpuLoadTicks(procStat.get());
+        return systemCpuLoadTicks(procStat);
+    }
+
+    private long[] systemCpuLoadTicks(Supplier<List<String>> stat) {
+        long[] ticks = CpuStat.parseSystemCpuLoadTicks(stat.get());
         // In rare cases, /proc/stat reading fails. If so, try again.
         if (LongStream.of(ticks).sum() == 0) {
             ticks = CpuStat.parseSystemCpuLoadTicks(readProcStat());
@@ -992,7 +997,11 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
 
     @Override
     public long[][] queryProcessorCpuLoadTicks() {
-        long[][] ticks = CpuStat.parseProcessorCpuLoadTicks(procStat.get(), getLogicalProcessorCount());
+        return processorCpuLoadTicks(procStat);
+    }
+
+    private long[][] processorCpuLoadTicks(Supplier<List<String>> stat) {
+        long[][] ticks = CpuStat.parseProcessorCpuLoadTicks(stat.get(), getLogicalProcessorCount());
         // In rare cases, /proc/stat reading fails. If so, try again.
         // In theory we should check all of them, but on failure we can expect all 0's
         // so we only need to check for processor 0
@@ -1115,6 +1124,32 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
     @Override
     public long queryInterrupts() {
         return CpuStat.parseInterrupts(procStat.get());
+    }
+
+    @Override
+    public CpuStats createStatsSession() {
+        // The query methods share a cached read of /proc/stat; a session reads it afresh each time
+        return new QueryingCpuStats() {
+            @Override
+            protected long[] querySystemCpuLoadTicks() {
+                return systemCpuLoadTicks(LinuxCentralProcessor::readProcStat);
+            }
+
+            @Override
+            protected long[][] queryProcessorCpuLoadTicks() {
+                return processorCpuLoadTicks(LinuxCentralProcessor::readProcStat);
+            }
+
+            @Override
+            protected long queryContextSwitches() {
+                return CpuStat.parseContextSwitches(readProcStat());
+            }
+
+            @Override
+            protected long queryInterrupts() {
+                return CpuStat.parseInterrupts(readProcStat());
+            }
+        };
     }
 
     private static List<String> readProcStat() {

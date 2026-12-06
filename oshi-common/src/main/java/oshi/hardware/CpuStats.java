@@ -85,7 +85,8 @@ public interface CpuStats extends AutoCloseable {
      * previous call, a session averages over the interval since this session's previous call, or since it was opened.
      * The interval has no upper limit, so the caller's polling rate sets it.
      *
-     * @return an array of processor frequencies in Hertz, or zeros if they could not be read
+     * @return an array of processor frequencies in Hertz, one per logical processor; an element is {@code -1} or
+     *         {@code 0} where that frequency could not be read
      * @throws IllegalStateException if the session has been closed
      */
     long[] getCurrentFreq();
