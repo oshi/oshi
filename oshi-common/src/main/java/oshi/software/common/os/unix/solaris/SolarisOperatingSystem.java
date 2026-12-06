@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.common.AbstractOperatingSystem;
 import oshi.software.os.ApplicationInfo;
+import oshi.software.os.AvailableUpdates;
 import oshi.software.os.InternetProtocolStats;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OSService;
@@ -221,5 +222,10 @@ public abstract class SolarisOperatingSystem extends AbstractOperatingSystem {
     @Override
     protected List<ApplicationInfo> queryInstalledApps() {
         return SolarisInstalledApps.queryInstalledApps();
+    }
+
+    @Override
+    protected AvailableUpdates queryAvailableUpdates() {
+        return SolarisAvailableUpdates.queryAvailableUpdates();
     }
 }
