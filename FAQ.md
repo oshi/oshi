@@ -503,6 +503,7 @@ list is empty and the serial number comes only from `dmidecode`.
 | Install | What it adds |
 |---|---|
 | pkgsrc **`java-jna`**, with `-Djna.boot.library.path=/usr/pkg/lib` | Native calls for `oshi-core`, which JNA cannot load from its own jar on NetBSD. Without it, `oshi-core` runs commands instead (`sysctl` for CPU ticks and load average, `netstat` for the routing table), which is slower but reports the same values, with three exceptions: the current thread ID is `0`, other processes' environment variables are empty, and the current process's open-file limits are the system-wide ones. `oshi-core-ffm` does not need it. |
+| **pkgin** | Available updates (`getAvailableUpdates()`), from the package summaries pkgin last fetched. Without it, no updates are reported: the base package tools keep no local record of newer packages. Security updates are identified when the vulnerability list (`pkg_admin fetch-pkg-vulnerabilities`) is present. |
 
 #### AIX
 
