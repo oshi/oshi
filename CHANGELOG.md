@@ -2,7 +2,8 @@
 
 ##### New Features
 
-* [#3962](https://github.com/oshi/oshi/pull/3962): Added `OperatingSystem.getAvailableUpdates()`, listing the updates to installed applications that the package manager already knows about, and when it last checked, without refreshing anything or contacting a repository. Supported on Linux with apt, dnf, zypper, apk and pacman, with security updates identified for apt and dnf - [@dbwiddis](https://github.com/dbwiddis).
+* [#3962](https://github.com/oshi/oshi/pull/3962),
+  [#3964](https://github.com/oshi/oshi/pull/3964): Added `OperatingSystem.getAvailableUpdates()`, listing the updates to installed applications that the package manager already knows about, and when it last checked, without refreshing anything or contacting a repository. Supported on Linux with apt, dnf, zypper, apk and pacman, on FreeBSD and DragonFly BSD with pkg, on NetBSD with pkgin, and on Solaris and illumos with IPS, with security updates identified for apt, dnf, pkg and pkgin - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27), 7.8.2 (2026-12-05)
 

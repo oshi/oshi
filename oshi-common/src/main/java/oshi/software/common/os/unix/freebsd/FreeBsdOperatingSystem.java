@@ -15,6 +15,7 @@ import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.common.os.unix.bsd.BsdOperatingSystem;
 import oshi.software.common.os.unix.bsd.BsdPsKeyword;
 import oshi.software.os.ApplicationInfo;
+import oshi.software.os.AvailableUpdates;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OSSession;
 import oshi.software.os.OSThread;
@@ -108,5 +109,10 @@ public abstract class FreeBsdOperatingSystem extends BsdOperatingSystem {
     @Override
     protected List<ApplicationInfo> queryInstalledApps() {
         return FreeBsdInstalledApps.queryInstalledApps();
+    }
+
+    @Override
+    protected AvailableUpdates queryAvailableUpdates() {
+        return FreeBsdAvailableUpdates.queryAvailableUpdates(this::getInstalledApplications);
     }
 }

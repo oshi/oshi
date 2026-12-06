@@ -9,11 +9,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,6 +19,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.software.common.UpdateQueries;
 import oshi.software.os.ApplicationInfo;
 import oshi.software.os.AvailableUpdates;
 import oshi.software.os.SoftwareUpdate;
@@ -68,9 +67,6 @@ public final class LinuxAvailableUpdates {
     /** An Alpine package and version: the version never contains a hyphen and ends in a revision. */
     private static final Pattern APK_NAME_VERSION = Pattern.compile("^(.+)-([^-]+-r\\d+)$");
 
-    private static final String ARCHITECTURE = "architecture";
-    private static final String REPOSITORY = "repository";
-
     private LinuxAvailableUpdates() {
     }
 
@@ -85,7 +81,7 @@ public final class LinuxAvailableUpdates {
         switch (LinuxInstalledApps.packageDatabase()) {
             case "dpkg":
                 if (hasCommand("apt-get")) {
-                    return query(aptLastChecked(APT_LISTS, APT_SUCCESS_STAMP),
+                    return UpdateQueries.query(aptLastChecked(APT_LISTS, APT_SUCCESS_STAMP),
                             new String[] { "apt-get", "-s", "-o", "Debug::NoLocking=1", "dist-upgrade" },
                             LinuxAvailableUpdates::parseApt, 0);
                 }
@@ -102,39 +98,24 @@ public final class LinuxAvailableUpdates {
                 }
                 if (hasCommand("zypper")) {
                     // zypper exits with 106 when a repository has no cache, and its list would be incomplete
-                    return query(zypperLastChecked(ZYPP_RAW),
+                    return UpdateQueries.query(zypperLastChecked(ZYPP_RAW),
                             new String[] { "zypper", "--no-refresh", "--non-interactive", "--quiet", "list-updates" },
                             LinuxAvailableUpdates::parseZypper, 0);
                 }
                 break;
             case "apk":
-                return query(apkLastChecked(APK_CACHE), new String[] { "apk", "--no-network", "list", "--upgradable" },
-                        LinuxAvailableUpdates::parseApk, 0);
+                return UpdateQueries.query(apkLastChecked(APK_CACHE),
+                        new String[] { "apk", "--no-network", "list", "--upgradable" }, LinuxAvailableUpdates::parseApk,
+                        0);
             case "pacman":
                 // pacman -Qu exits with 1 both when nothing is upgradable and when it fails, so only a command that
                 // could not run or was stopped is known to have failed
-                return query(pacmanLastChecked(PACMAN_SYNC), new String[] { "pacman", "-Qu" },
+                return UpdateQueries.query(pacmanLastChecked(PACMAN_SYNC), new String[] { "pacman", "-Qu" },
                         lines -> parsePacman(lines, installedApps.get()), 0, 1);
             default:
                 break;
         }
         return AvailableUpdates.NONE;
-    }
-
-    /**
-     * Runs an update query and pairs its result with the last-checked time. The time is read first, so that a refresh
-     * finishing during the query can make the time older than the list, but never newer.
-     *
-     * @param lastChecked     the last-checked time, read before the query runs
-     * @param cmd             the query
-     * @param parse           parses the query's output
-     * @param successStatuses the exit statuses that mean the query succeeded
-     * @return the available updates, or {@link AvailableUpdates#NONE} if the query failed
-     */
-    private static AvailableUpdates query(long lastChecked, String[] cmd,
-            Function<List<String>, List<SoftwareUpdate>> parse, int... successStatuses) {
-        List<String> lines = ExecutingCommand.runNativeIfSucceeded(cmd, successStatuses);
-        return lines == null ? AvailableUpdates.NONE : new AvailableUpdates(lastChecked, parse.apply(lines));
     }
 
     /**
@@ -338,7 +319,7 @@ public final class LinuxAvailableUpdates {
     static List<SoftwareUpdate> parsePacman(List<String> lines, List<ApplicationInfo> installedApps) {
         Map<String, String> archs = new HashMap<>();
         for (ApplicationInfo app : installedApps) {
-            String arch = app.getAdditionalInfo().get(ARCHITECTURE);
+            String arch = app.getAdditionalInfo().get(UpdateQueries.ARCHITECTURE);
             if (arch != null) {
                 archs.putIfAbsent(app.getName(), arch);
             }
@@ -360,7 +341,7 @@ public final class LinuxAvailableUpdates {
     private static Map<String, String> installedVersions(List<ApplicationInfo> installedApps) {
         Map<String, String> versions = new HashMap<>();
         for (ApplicationInfo app : installedApps) {
-            String arch = app.getAdditionalInfo().get(ARCHITECTURE);
+            String arch = app.getAdditionalInfo().get(UpdateQueries.ARCHITECTURE);
             versions.putIfAbsent(app.getName() + '.' + arch, app.getVersion());
         }
         return versions;
@@ -454,13 +435,10 @@ public final class LinuxAvailableUpdates {
         return files == null ? new File[0] : files;
     }
 
+    /** Every Linux package manager has an architecture, so an unreported one is recorded as unknown. */
     private static SoftwareUpdate toUpdate(String name, @Nullable String installedVersion, String availableVersion,
             Classification classification, @Nullable String arch, @Nullable String repository) {
-        Map<String, String> additionalInfo = new LinkedHashMap<>();
-        additionalInfo.put(ARCHITECTURE, ParseUtil.getStringValueOrUnknown(arch));
-        if (repository != null) {
-            additionalInfo.put(REPOSITORY, repository);
-        }
-        return new SoftwareUpdate(name, installedVersion, availableVersion, classification, additionalInfo);
+        return UpdateQueries.update(name, installedVersion, availableVersion, classification,
+                ParseUtil.getStringValueOrUnknown(arch), repository);
     }
 }

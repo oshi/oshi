@@ -426,15 +426,18 @@ public interface OperatingSystem {
      * supported. Where the package manager reports that its query failed, the last-checked time is {@code 0} as well,
      * so check {@link AvailableUpdates#getLastChecked()} before relying on an empty list.
      * <p>
-     * Supported only on Linux, with apt (Debian, Ubuntu), dnf (Fedora, RHEL and derivatives), zypper (openSUSE, SLES),
-     * apk (Alpine) and pacman (Arch). Security updates are identified with apt, from the {@code -security} suite of the
-     * update, and with dnf, from the repository's advisories; the classification is only as good as that metadata, and
-     * it is {@link SoftwareUpdate.Classification#UNKNOWN} with the other package managers, or if dnf's security query
-     * fails. As a non-root user, dnf 4 keeps a small cache of its own under {@code /var/tmp}.
+     * Supported on Linux, with apt (Debian, Ubuntu), dnf (Fedora, RHEL and derivatives), zypper (openSUSE, SLES), apk
+     * (Alpine) and pacman (Arch); on FreeBSD and DragonFly BSD, with {@code pkg}; on NetBSD, with pkgin, when it is
+     * installed, and otherwise none; and on Solaris and illumos, with the Image Packaging System. Security updates are
+     * identified with apt, from the {@code -security} suite of the update; with dnf, from the repository's advisories;
+     * and with {@code pkg} and pkgin, as an update from a version the system's vulnerability list marks vulnerable to
+     * one it does not. The classification is only as good as that metadata, and it is
+     * {@link SoftwareUpdate.Classification#UNKNOWN} with the other package managers, without a vulnerability list, or
+     * if dnf's security query fails. As a non-root user, dnf 4 keeps a small cache of its own under {@code /var/tmp}.
      * <p>
      * On Windows, the installed applications come from the registry, which no package manager covers, and the closest,
      * {@code winget}, cannot be queried without the network, so no updates are reported. Run
-     * {@code winget upgrade --source winget} to list them. macOS and the other UNIX variants report no updates.
+     * {@code winget upgrade --source winget} to list them. macOS, OpenBSD and AIX report no updates.
      * <p>
      * OSHI's implementations cache the result for one minute, as they do {@link #getInstalledApplications()}, so a
      * refresh or an upgrade made within that time may not show until the cached result expires.
