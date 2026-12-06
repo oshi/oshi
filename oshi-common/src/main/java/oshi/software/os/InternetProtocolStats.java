@@ -100,6 +100,23 @@ public interface InternetProtocolStats {
     List<IPConnection> getConnections();
 
     /**
+     * Gets a list of TCP and UDP connections, optionally without looking up the process that owns each one.
+     *
+     * <p>
+     * On some platforms finding a connection's owner means examining every open file of every process, which costs far
+     * more than listing the connections. A caller that does not use {@link IPConnection#getowningProcessId()}, such as
+     * one counting connections by state, can pass {@code false} to skip that work; each connection then reports an
+     * owning process ID of -1 on platforms where skipping it saves time. On other platforms the owner costs nothing
+     * extra and is reported either way.
+     *
+     * @param includeOwningProcess whether to look up the process that owns each connection
+     * @return A list of {@link IPConnection} objects for TCP and UDP connections.
+     */
+    default List<IPConnection> getConnections(boolean includeOwningProcess) {
+        return getConnections();
+    }
+
+    /**
      * Encapsulates statistics associated with a TCP connection.
      */
     @PublicApi

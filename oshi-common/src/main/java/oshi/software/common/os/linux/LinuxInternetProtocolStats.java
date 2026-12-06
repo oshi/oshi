@@ -90,8 +90,15 @@ public class LinuxInternetProtocolStats extends AbstractInternetProtocolStats {
 
     @Override
     public List<IPConnection> getConnections() {
+        return getConnections(true);
+    }
+
+    @Override
+    public List<IPConnection> getConnections(boolean includeOwningProcess) {
         List<IPConnection> conns = new ArrayList<>();
-        Map<Long, Integer> pidMap = ProcessStat.querySocketToPidMap();
+        // Mapping sockets to processes reads every descriptor of every process
+        Map<Long, Integer> pidMap = includeOwningProcess ? ProcessStat.querySocketToPidMap()
+                : Collections.<Long, Integer>emptyMap();
         conns.addAll(queryConnections("tcp", 4, pidMap));
         conns.addAll(queryConnections("tcp", 6, pidMap));
         conns.addAll(queryConnections("udp", 4, pidMap));
