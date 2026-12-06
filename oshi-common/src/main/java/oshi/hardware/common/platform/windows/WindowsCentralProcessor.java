@@ -410,7 +410,7 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
      * @param previous the earlier reading
      * @param current  the later reading
      * @return the performance of each instance of the later reading, or {@code null} if the readings list different
-     *         instances or a counter did not advance
+     *         instances, either holds an invalid reading, or a counter did not advance
      */
     static @Nullable List<Long> performancePercents(
             Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> previous,
@@ -427,6 +427,10 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
         }
         List<Long> percents = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
+            // An instance whose status was not valid reads 0 for both values, which is no baseline to measure from
+            if (prevBase.get(i) == 0L || curBase.get(i) == 0L) {
+                return null;
+            }
             long deltaPerf = curPerf.get(i) - prevPerf.get(i);
             long deltaBase = curBase.get(i) - prevBase.get(i);
             if (deltaBase <= 0 || deltaPerf < 0) {

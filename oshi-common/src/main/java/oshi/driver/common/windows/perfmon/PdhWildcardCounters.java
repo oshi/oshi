@@ -21,10 +21,11 @@ import oshi.util.tuples.Pair;
  * Builds the result of a wildcard performance counter query from the raw counter arrays both backends read.
  * <p>
  * A wildcard query adds one counter per property, with the instance {@code *}, and reads every instance's value in one
- * call to {@code PdhGetRawCounterArray}, rather than listing the instances and adding a counter for each. The arrays of
- * the counters on one object, collected together, list the same instances in the same order, which is checked here.
- * Instance names are not unique: every {@code svchost} process is named {@code svchost}, so instances are matched by
- * position, never by name.
+ * call to {@code PdhGetRawCounterArray}, rather than listing the instances and adding a counter for each. PDH fills the
+ * array of every counter on one object from the same collected data, in that data's instance order, so the arrays are
+ * matched by position. Their names are compared here, which catches a difference in the instances listed but not two
+ * same-named instances in a different order: instance names are not unique, as every {@code svchost} process is named
+ * {@code svchost}.
  */
 @ThreadSafe
 public final class PdhWildcardCounters {

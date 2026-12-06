@@ -137,6 +137,11 @@ class WindowsCentralProcessorTest {
         assertThat(WindowsCentralProcessor.performancePercents(earlier, performance(List.of("0,2", "0,3"),
                 List.of(1_997_340_374L, 3_014_655_585L), List.of(11_325_494L, 17_433_709L))), is(nullValue()));
         assertThat(WindowsCentralProcessor.performancePercents(earlier, new Pair<>(names, Map.of())), is(nullValue()));
+        // An invalid reading reads 0 for both values; measuring from it would average over the counter's whole life
+        Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> invalid = performance(names,
+                List.of(0L, 3_013_700_000L), List.of(0L, 17_428_000L));
+        assertThat(WindowsCentralProcessor.performancePercents(invalid, later), is(nullValue()));
+        assertThat(WindowsCentralProcessor.performancePercents(earlier, invalid), is(nullValue()));
     }
 
     private static Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> performance(List<String> names,

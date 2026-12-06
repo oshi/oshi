@@ -90,9 +90,12 @@ public interface CentralProcessor {
      * <p>
      * May not be implemented on all Operating Systems.
      * <p>
-     * On Windows, returns an estimate based on the percent of maximum frequency. On Windows systems with more than 64
-     * logical processors, may only return frequencies for the current processor group in the first portion of the
-     * array.
+     * On Windows, returns an estimate from the processor performance counters, as a percentage of the maximum
+     * frequency. On Windows 8 and later that percentage is the average since the previous call, and exceeds 100% when
+     * the processor runs above its rated frequency, as with Intel Turbo Boost or AMD Precision Boost. It needs an
+     * interval, so the first call, and a call more than 10 seconds after the previous one, use the percentage of
+     * maximum frequency at that moment, which does not exceed 100%. On Windows systems with more than 64 logical
+     * processors, may only return frequencies for the current processor group in the first portion of the array.
      * <p>
      * On Apple Silicon, returns each core's cluster's nominal maximum, which does not change between calls. Setting
      * {@code oshi.os.mac.cpu.frequency.ioreport} to {@code true} instead returns the frequency each core's cluster
