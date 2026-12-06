@@ -64,6 +64,25 @@ public final class LinuxInstalledApps {
     }
 
     /**
+     * Names the package database {@link #queryInstalledApps()} reads, so that available updates are read from the same
+     * package manager.
+     *
+     * @return {@code dpkg}, {@code rpm}, {@code apk} or {@code pacman}, or an empty string if none was found
+     */
+    static String packageDatabase() {
+        if (!PACKAGE_MANAGER_COMMANDS.isEmpty()) {
+            return PACKAGE_MANAGER_COMMANDS.keySet().iterator().next();
+        }
+        if (new File(APK_INSTALLED).isFile()) {
+            return "apk";
+        }
+        if (new File(PACMAN_LOCAL).isDirectory()) {
+            return "pacman";
+        }
+        return "";
+    }
+
+    /**
      * Reads the installed packages from the apk or pacman database, which both keep as plain text, so no command is
      * needed. Package-private for testing.
      *

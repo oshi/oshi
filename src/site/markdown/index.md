@@ -27,7 +27,7 @@ Supported Features
 * Physical (core) and Logical (hyperthreaded) CPUs, processor groups, NUMA nodes, caches, feature flags
 * System and per-processor load, usage tick counters, interrupts, uptime
 * Process uptime, CPU, memory usage, user/group, command line args, thread details
-* Services and daemons, login sessions, desktop windows, installed applications
+* Services and daemons, login sessions, desktop windows, installed applications and their available updates
 * Physical and virtual memory used/available
 * Mounted filesystems (type, usable and total space, options, reads and writes)
 * Disk drives (model, serial, size, reads and writes), partitions, and logical volume groups

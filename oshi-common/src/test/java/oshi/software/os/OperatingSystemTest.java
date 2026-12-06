@@ -279,6 +279,12 @@ class OperatingSystemTest {
     }
 
     @Test
+    void testDefaultGetAvailableUpdates() {
+        assertThat(MINIMAL.getAvailableUpdates().getLastChecked(), is(0L));
+        assertThat(MINIMAL.getAvailableUpdates().getUpdates(), is(empty()));
+    }
+
+    @Test
     void testOverriddenDefaults() {
         assertThat(OVERRIDING.isElevated(), is(true));
         assertThat(OVERRIDING.getServices(), hasSize(1));

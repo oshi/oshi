@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 import oshi.software.os.ApplicationInfo;
+import oshi.software.os.AvailableUpdates;
 import oshi.software.os.OSDesktopWindow;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OSSession;
@@ -58,6 +59,8 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
     private final Supplier<Integer> bitness = memoize(this::queryPlatformBitness);
     private final Supplier<List<ApplicationInfo>> installedApps = memoize(
             () -> Collections.unmodifiableList(queryInstalledApps()), installedAppsExpiration());
+    private final Supplier<AvailableUpdates> availableUpdates = memoize(this::queryAvailableUpdates,
+            installedAppsExpiration());
 
     @Override
     public String getManufacturer() {
@@ -284,5 +287,26 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
      */
     protected List<ApplicationInfo> queryInstalledApps() {
         return Collections.emptyList();
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The result is cached for the same period as {@link #getInstalledApplications()}, one minute.
+     */
+    @Override
+    public final AvailableUpdates getAvailableUpdates() {
+        return availableUpdates.get();
+    }
+
+    /**
+     * Queries the updates available from this operating system's package manager, reading only what the system has
+     * already fetched. {@link #getAvailableUpdates()} caches the result.
+     *
+     * @return the available updates, or {@link AvailableUpdates#NONE} if this operating system does not support listing
+     *         them
+     */
+    protected AvailableUpdates queryAvailableUpdates() {
+        return AvailableUpdates.NONE;
     }
 }

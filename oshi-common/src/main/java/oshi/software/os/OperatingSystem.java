@@ -410,6 +410,43 @@ public interface OperatingSystem {
     }
 
     /**
+     * Retrieves the updates to installed applications that the operating system's package manager knows are available.
+     * This is a companion to {@link #getInstalledApplications()}: each update comes from the same package manager, and
+     * its {@link SoftwareUpdate#getName()} matches {@link ApplicationInfo#getName()}. Applications that package manager
+     * did not install, such as Flatpak or Snap packages or software installed by hand, are not covered.
+     * <p>
+     * This is a best-effort report of what the system already knows, not a fresh check. OSHI never contacts a
+     * repository or refreshes a package index. It reports what the system learned the last time its package index was
+     * refreshed, as {@link AvailableUpdates#getLastChecked()} reports, so the list can be out of date, and how out of
+     * date depends on the system. Keeping the index current is left to the system, through its own scheduled refresh or
+     * a command such as {@code apt-get update} or {@code dnf makecache}.
+     * <p>
+     * An empty list does not prove the system is up to date. It is also what is returned when the index has never been
+     * refreshed, when the package manager cannot be run or its output is not recognized, and where this method is not
+     * supported. Where the package manager reports that its query failed, the last-checked time is {@code 0} as well,
+     * so check {@link AvailableUpdates#getLastChecked()} before relying on an empty list.
+     * <p>
+     * Supported only on Linux, with apt (Debian, Ubuntu), dnf (Fedora, RHEL and derivatives), zypper (openSUSE, SLES),
+     * apk (Alpine) and pacman (Arch). Security updates are identified with apt, from the {@code -security} suite of the
+     * update, and with dnf, from the repository's advisories; the classification is only as good as that metadata, and
+     * it is {@link SoftwareUpdate.Classification#UNKNOWN} with the other package managers, or if dnf's security query
+     * fails. As a non-root user, dnf 4 keeps a small cache of its own under {@code /var/tmp}.
+     * <p>
+     * On Windows, the installed applications come from the registry, which no package manager covers, and the closest,
+     * {@code winget}, cannot be queried without the network, so no updates are reported. Run
+     * {@code winget upgrade --source winget} to list them. macOS and the other UNIX variants report no updates.
+     * <p>
+     * OSHI's implementations cache the result for one minute, as they do {@link #getInstalledApplications()}, so a
+     * refresh or an upgrade made within that time may not show until the cached result expires.
+     *
+     * @return the available updates, with no updates and a last-checked time of {@code 0} if unsupported or if no
+     *         supported package manager is found
+     */
+    default AvailableUpdates getAvailableUpdates() {
+        return AvailableUpdates.NONE;
+    }
+
+    /**
      * Retrieves cgroup information for the current process.
      * <p>
      * On Linux, this returns detailed cgroup resource limits and usage metrics. On non-Linux platforms, this returns a
