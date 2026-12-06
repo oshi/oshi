@@ -157,7 +157,7 @@
         <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
         <maven-fluido-skin.version>2.1.0</maven-fluido-skin.version>
         <!-- build plugins -->
-        <git-commit-id-maven-plugin.version>10.0.1</git-commit-id-maven-plugin.version>
+        <git-commit-id-maven-plugin.version>10.0.2</git-commit-id-maven-plugin.version>
         <build-helper-maven-plugin.version>3.9.0</build-helper-maven-plugin.version>
         <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
         <bnd-maven-plugin.version>7.5.0</bnd-maven-plugin.version>
@@ -176,7 +176,7 @@
         <maven-release-plugin.version>3.3.1</maven-release-plugin.version>
         <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
         <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
-        <properties-maven-plugin.version>1.4.0</properties-maven-plugin.version>
+        <properties-maven-plugin.version>1.5.0</properties-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <sortpom-plugin.version>4.0.0</sortpom-plugin.version>
         <spotless-plugin.version>3.12.0</spotless-plugin.version>
@@ -190,7 +190,7 @@
         <maven-project-info-reports-plugin.version>3.9.0</maven-project-info-reports-plugin.version>
         <maven-surefire-report-plugin.version>3.6.1</maven-surefire-report-plugin.version>
         <taglist-maven-plugin.version>3.3.1</taglist-maven-plugin.version>
-        <versions-maven-plugin.version>2.25.3</versions-maven-plugin.version>
+        <versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
         <!-- Misc. -->
         <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
         <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
