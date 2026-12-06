@@ -119,6 +119,9 @@ class OperatingSystemTest {
 
     @Test
     void testAvailableUpdates() {
+        // Installed applications first: a package removed in between then has no update to list, and one installed in
+        // between is normally current
+        List<ApplicationInfo> installedApps = os.getInstalledApplications();
         AvailableUpdates available = os.getAvailableUpdates();
         // A day of slack for a clock set back since the last check
         assertThat("Last check should not be in the future", available.getLastChecked(),
@@ -128,7 +131,7 @@ class OperatingSystemTest {
             return;
         }
         Set<String> installed = new HashSet<>();
-        for (ApplicationInfo app : os.getInstalledApplications()) {
+        for (ApplicationInfo app : installedApps) {
             installed.add(app.getName() + '/' + app.getAdditionalInfo().get("architecture"));
         }
         for (SoftwareUpdate update : available.getUpdates()) {

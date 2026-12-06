@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -84,10 +85,9 @@ public final class LinuxAvailableUpdates {
         switch (LinuxInstalledApps.packageDatabase()) {
             case "dpkg":
                 if (hasCommand("apt-get")) {
-                    List<String> apt = ExecutingCommand.runNativeIfSucceeded(
-                            new String[] { "apt-get", "-s", "-o", "Debug::NoLocking=1", "dist-upgrade" }, 0);
-                    return apt == null ? AvailableUpdates.NONE
-                            : new AvailableUpdates(aptLastChecked(APT_LISTS, APT_SUCCESS_STAMP), parseApt(apt));
+                    return query(aptLastChecked(APT_LISTS, APT_SUCCESS_STAMP),
+                            new String[] { "apt-get", "-s", "-o", "Debug::NoLocking=1", "dist-upgrade" },
+                            LinuxAvailableUpdates::parseApt, 0);
                 }
                 break;
             case "rpm":
@@ -102,26 +102,39 @@ public final class LinuxAvailableUpdates {
                 }
                 if (hasCommand("zypper")) {
                     // zypper exits with 106 when a repository has no cache, and its list would be incomplete
-                    List<String> zypper = ExecutingCommand.runNativeIfSucceeded(
+                    return query(zypperLastChecked(ZYPP_RAW),
                             new String[] { "zypper", "--no-refresh", "--non-interactive", "--quiet", "list-updates" },
-                            0);
-                    return zypper == null ? AvailableUpdates.NONE
-                            : new AvailableUpdates(zypperLastChecked(ZYPP_RAW), parseZypper(zypper));
+                            LinuxAvailableUpdates::parseZypper, 0);
                 }
                 break;
             case "apk":
-                List<String> apk = ExecutingCommand
-                        .runNativeIfSucceeded(new String[] { "apk", "--no-network", "list", "--upgradable" }, 0);
-                return apk == null ? AvailableUpdates.NONE
-                        : new AvailableUpdates(apkLastChecked(APK_CACHE), parseApk(apk));
+                return query(apkLastChecked(APK_CACHE), new String[] { "apk", "--no-network", "list", "--upgradable" },
+                        LinuxAvailableUpdates::parseApk, 0);
             case "pacman":
-                // pacman -Qu exits with 1 both when nothing is upgradable and when it fails, so its status says nothing
-                return new AvailableUpdates(pacmanLastChecked(PACMAN_SYNC),
-                        parsePacman(ExecutingCommand.runNative("pacman -Qu"), installedApps.get()));
+                // pacman -Qu exits with 1 both when nothing is upgradable and when it fails, so only a command that
+                // could not run or was stopped is known to have failed
+                return query(pacmanLastChecked(PACMAN_SYNC), new String[] { "pacman", "-Qu" },
+                        lines -> parsePacman(lines, installedApps.get()), 0, 1);
             default:
                 break;
         }
         return AvailableUpdates.NONE;
+    }
+
+    /**
+     * Runs an update query and pairs its result with the last-checked time. The time is read first, so that a refresh
+     * finishing during the query can make the time older than the list, but never newer.
+     *
+     * @param lastChecked     the last-checked time, read before the query runs
+     * @param cmd             the query
+     * @param parse           parses the query's output
+     * @param successStatuses the exit statuses that mean the query succeeded
+     * @return the available updates, or {@link AvailableUpdates#NONE} if the query failed
+     */
+    private static AvailableUpdates query(long lastChecked, String[] cmd,
+            Function<List<String>, List<SoftwareUpdate>> parse, int... successStatuses) {
+        List<String> lines = ExecutingCommand.runNativeIfSucceeded(cmd, successStatuses);
+        return lines == null ? AvailableUpdates.NONE : new AvailableUpdates(lastChecked, parse.apply(lines));
     }
 
     /**
@@ -132,6 +145,7 @@ public final class LinuxAvailableUpdates {
      * does, so only its status tells them apart.
      */
     private static AvailableUpdates queryDnf(String dnf, String cache, Supplier<List<ApplicationInfo>> installedApps) {
+        long lastChecked = dnfLastChecked(cache);
         String[] checkUpdate = { dnf, "-C", "-q", "--setopt=cachedir=" + cache, "check-update" };
         List<String> all = ExecutingCommand.runNativeIfSucceeded(checkUpdate, 0, 100);
         if (all == null) {
@@ -140,7 +154,7 @@ public final class LinuxAvailableUpdates {
         String[] checkSecurity = Arrays.copyOf(checkUpdate, checkUpdate.length + 1);
         checkSecurity[checkUpdate.length] = "--security";
         List<String> security = ExecutingCommand.runNativeIfSucceeded(checkSecurity, 0, 100);
-        return new AvailableUpdates(dnfLastChecked(cache), parseDnf(all, security, installedApps.get()));
+        return new AvailableUpdates(lastChecked, parseDnf(all, security, installedApps.get()));
     }
 
     /**
