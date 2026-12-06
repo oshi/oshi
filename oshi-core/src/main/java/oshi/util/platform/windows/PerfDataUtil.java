@@ -23,7 +23,9 @@ import com.sun.jna.platform.win32.WinDef.DWORDByReference;
 import com.sun.jna.platform.win32.WinError;
 import com.sun.jna.platform.win32.WinNT.HANDLEByReference;
 
+import oshi.annotation.concurrent.NotThreadSafe;
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.windows.perfmon.PdhQuerySession;
 import oshi.driver.common.windows.perfmon.PdhRawCounterItem;
 import oshi.jna.ByRef.CloseableLONGLONGByReference;
 import oshi.jna.Struct.CloseablePdhRawCounter;
@@ -203,6 +205,84 @@ public final class PerfDataUtil {
      */
     public static boolean removeCounter(HANDLEByReference p) {
         return WinError.ERROR_SUCCESS == PDH.PdhRemoveCounter(p.getValue());
+    }
+
+    /**
+     * Get the raw value of a single-instance pdh counter
+     *
+     * @param counter The counter to get the value of
+     * @return the raw value, with an empty name, or {@code null} if the read failed
+     */
+    public static @Nullable PdhRawCounterItem queryRawCounter(HANDLEByReference counter) {
+        try (CloseablePdhRawCounter counterValue = new CloseablePdhRawCounter()) {
+            int ret = PDH.PdhGetRawCounterValue(counter.getValue(), PDH_FMT_RAW, counterValue);
+            if (ret != WinError.ERROR_SUCCESS) {
+                handleError(ret, WARN, "Failed to get counter.", 0L);
+                return null;
+            }
+            int status = counterValue.CStatus;
+            return new PdhRawCounterItem("",
+                    status == PdhMsg.PDH_CSTATUS_VALID_DATA || status == PdhMsg.PDH_CSTATUS_NEW_DATA,
+                    counterValue.FirstValue, counterValue.SecondValue);
+        }
+    }
+
+    /**
+     * Opens a pdh query to hold open across reads
+     *
+     * @return the open query, or {@code null} if it could not be opened
+     */
+    public static @Nullable PdhQuerySession openSession() {
+        HANDLEByReference query = new HANDLEByReference();
+        return openQuery(query) ? new JnaPdhQuerySession(query) : null;
+    }
+
+    /**
+     * A pdh query held open across reads.
+     */
+    @NotThreadSafe
+    private static final class JnaPdhQuerySession implements PdhQuerySession {
+        private final HANDLEByReference query;
+        private final List<HANDLEByReference> counters = new ArrayList<>();
+        private boolean closed;
+
+        private JnaPdhQuerySession(HANDLEByReference query) {
+            this.query = query;
+        }
+
+        @Override
+        public int addCounter(String path) {
+            HANDLEByReference counter = new HANDLEByReference();
+            if (closed || !PerfDataUtil.addCounter(query, path, counter)) {
+                return -1;
+            }
+            counters.add(counter);
+            return counters.size() - 1;
+        }
+
+        @Override
+        public boolean collect() {
+            return !closed && updateQueryTimestamp(query) > 0L;
+        }
+
+        @Override
+        public @Nullable List<PdhRawCounterItem> readArray(int counter) {
+            return closed ? null : queryCounterArray(counters.get(counter));
+        }
+
+        @Override
+        public @Nullable PdhRawCounterItem readValue(int counter) {
+            return closed ? null : queryRawCounter(counters.get(counter));
+        }
+
+        @Override
+        public void close() {
+            if (!closed) {
+                closed = true;
+                // Closing the query also closes its counters
+                closeQuery(query);
+            }
+        }
     }
 
     static <T> T handleError(int ret, LogLevel level, String message, T defaultValue) {

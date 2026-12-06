@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.hardware.CentralProcessor;
+import oshi.hardware.CpuStats;
 import oshi.util.FileUtil;
 import oshi.util.ParseUtil;
 import oshi.util.tuples.Quartet;
@@ -214,6 +215,42 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
      * @return The processor CPU load ticks
      */
     protected abstract long[][] queryProcessorCpuLoadTicks();
+
+    @Override
+    public CpuStats createStatsSession() {
+        return new QueryingCpuStats();
+    }
+
+    /**
+     * A session with nothing to hold open, which reads each value afresh through this processor's query methods.
+     */
+    @ThreadSafe
+    private final class QueryingCpuStats extends AbstractCpuStats {
+        @Override
+        protected long[] querySystemCpuLoadTicks() {
+            return AbstractCentralProcessor.this.querySystemCpuLoadTicks();
+        }
+
+        @Override
+        protected long[][] queryProcessorCpuLoadTicks() {
+            return AbstractCentralProcessor.this.queryProcessorCpuLoadTicks();
+        }
+
+        @Override
+        protected long[] queryCurrentFreq() {
+            return AbstractCentralProcessor.this.queryCurrentFreq();
+        }
+
+        @Override
+        protected long queryContextSwitches() {
+            return AbstractCentralProcessor.this.queryContextSwitches();
+        }
+
+        @Override
+        protected long queryInterrupts() {
+            return AbstractCentralProcessor.this.queryInterrupts();
+        }
+    }
 
     @Override
     public double getSystemCpuLoadBetweenTicks(long[] oldTicks) {

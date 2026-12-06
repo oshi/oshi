@@ -417,6 +417,20 @@ public interface CentralProcessor {
     long getInterrupts();
 
     /**
+     * Opens a {@link CpuStats} session for reading this processor's load ticks, frequencies, context switches and
+     * interrupts repeatedly. The session sets up what it reads from once rather than on every call, so prefer it to the
+     * methods of this interface when polling. The caller must close the session when done, preferably with
+     * try-with-resources.
+     *
+     * <p>
+     * Never returns null and never throws. A session that cannot set up its preferred source reads the same values the
+     * methods of this interface do. Its read methods throw {@link IllegalStateException} once it is closed.
+     *
+     * @return a new, open {@link CpuStats} session
+     */
+    CpuStats createStatsSession();
+
+    /**
      * Index of CPU tick counters in the {@link #getSystemCpuLoadTicks()} and {@link #getProcessorCpuLoadTicks()}
      * arrays.
      */

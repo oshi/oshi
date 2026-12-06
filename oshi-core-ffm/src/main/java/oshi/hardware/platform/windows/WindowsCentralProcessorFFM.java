@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.windows.perfmon.PerfCounterQueryExecutor;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.InterruptsProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorFrequencyProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorPerformanceProperty;
@@ -30,6 +31,7 @@ import oshi.driver.common.windows.wmi.Win32Processor.ProcessorIdProperty;
 import oshi.driver.common.windows.wmi.WmiUtil;
 import oshi.driver.windows.LogicalProcessorInformationFFM;
 import oshi.driver.windows.perfmon.LoadAverageFFM;
+import oshi.driver.windows.perfmon.PerfCounterQueryExecutorFFM;
 import oshi.driver.windows.perfmon.ProcessorInformationFFM;
 import oshi.driver.windows.perfmon.SystemInformationFFM;
 import oshi.driver.windows.wmi.Win32ProcessorFFM;
@@ -242,6 +244,11 @@ class WindowsCentralProcessorFFM extends WindowsCentralProcessor {
     @Override
     protected Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> queryProcessorCounters() {
         return ProcessorInformationFFM.queryProcessorCounters();
+    }
+
+    @Override
+    protected PerfCounterQueryExecutor perfCounterQueryExecutor() {
+        return PerfCounterQueryExecutorFFM.INSTANCE;
     }
 
     @Override

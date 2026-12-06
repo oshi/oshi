@@ -13,10 +13,12 @@ import com.sun.jna.platform.win32.VersionHelpers;
 
 import oshi.driver.common.windows.perfmon.PdhCounterProperty;
 import oshi.driver.common.windows.perfmon.PdhCounterWildcardProperty;
+import oshi.driver.common.windows.perfmon.PdhQuerySession;
 import oshi.driver.common.windows.perfmon.PerfCounterQueryExecutor;
 import oshi.driver.windows.registry.HkeyPerformanceDataUtilJNA;
 import oshi.util.platform.windows.PerfCounterQuery;
 import oshi.util.platform.windows.PerfCounterWildcardQuery;
+import oshi.util.platform.windows.PerfDataUtil;
 import oshi.util.tuples.Pair;
 import oshi.util.tuples.Triplet;
 
@@ -76,6 +78,11 @@ public final class PerfCounterQueryExecutorJNA implements PerfCounterQueryExecut
     @Override
     public boolean isPerfDiskDisabled() {
         return PerfmonDisabled.PERF_DISK_DISABLED;
+    }
+
+    @Override
+    public @Nullable PdhQuerySession openSession() {
+        return PerfDataUtil.openSession();
     }
 
     @Override

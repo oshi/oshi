@@ -4,6 +4,9 @@
  */
 package oshi.hardware.common.platform.windows;
 
+import static oshi.driver.common.windows.perfmon.PerfmonConstants.PROCESSOR;
+import static oshi.driver.common.windows.perfmon.PerfmonConstants.PROCESSOR_INFORMATION;
+import static oshi.driver.common.windows.perfmon.PerfmonConstants.SYSTEM;
 import static oshi.util.Memoizer.memoize;
 
 import java.util.ArrayList;
@@ -23,11 +26,17 @@ import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.GuardedBy;
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.windows.perfmon.PerfCounterQueryExecutor;
+import oshi.driver.common.windows.perfmon.PreparedCounterQuery;
+import oshi.driver.common.windows.perfmon.ProcessorInformation.InterruptsProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorFrequencyProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorPerformanceProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorTickCountProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorUtilityTickCountProperty;
+import oshi.driver.common.windows.perfmon.SystemInformation.ContextSwitchProperty;
+import oshi.hardware.CpuStats;
 import oshi.hardware.common.AbstractCentralProcessor;
+import oshi.hardware.common.AbstractCpuStats;
 import oshi.util.GlobalConfig;
 import oshi.util.ParseUtil;
 import oshi.util.tuples.Pair;
@@ -319,6 +328,13 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
     protected abstract Pair<List<String>, Map<ProcessorFrequencyProperty, List<Long>>> queryFrequencyCounters();
 
     /**
+     * Subclasses provide the performance counter backend that a {@link CpuStats} session opens its queries with.
+     *
+     * @return the backend
+     */
+    protected abstract PerfCounterQueryExecutor perfCounterQueryExecutor();
+
+    /**
      * Subclasses call {@code CallNtPowerInformation} for Processor information, returning the requested field for each
      * logical processor as the system reports it.
      *
@@ -357,12 +373,22 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
 
     @Override
     public long[] queryCurrentFreq() {
+        return currentFreqs(this::queryPerformanceFreqs);
+    }
+
+    /**
+     * Reads each processor's current frequency, from the processor performance counters if they give one.
+     *
+     * @param performanceFreqs computes the frequencies from the processor performance counters
+     * @return the frequencies
+     */
+    private long[] currentFreqs(PerformanceFreqs performanceFreqs) {
         if (isWindows7OrGreater()) {
             long maxFreq = this.getMaxFreq();
             if (maxFreq > 0) {
                 // Prefer % Processor Performance (Win8+), which reports above 100% with turbo boost. It needs two
-                // readings, so the first call, and a call long after the last, read % of Maximum Frequency instead.
-                long[] freqs = isWindows8OrGreater() ? queryPerformanceFreqs(maxFreq) : null;
+                // readings, so without a usable previous one read % of Maximum Frequency instead.
+                long[] freqs = isWindows8OrGreater() ? performanceFreqs.query(maxFreq) : null;
                 if (freqs != null) {
                     return freqs;
                 }
@@ -377,6 +403,20 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
         }
         // If <Win7 or anything failed in PDH/WMI, use the native call
         return queryNTPower(2); // Current is field index 2
+    }
+
+    /**
+     * Computes each processor's frequency from the processor performance counters.
+     */
+    @FunctionalInterface
+    private interface PerformanceFreqs {
+        /**
+         * Computes the frequencies.
+         *
+         * @param maxFreq the frequency that 100% performance represents
+         * @return the frequencies, or {@code null} if they could not be computed
+         */
+        long @Nullable [] query(long maxFreq);
     }
 
     /**
@@ -525,20 +565,29 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
             initProcessorUtilityBase = getInitialUtilityCounters()
                     .get(ProcessorUtilityTickCountProperty.PERCENTPROCESSORUTILITY_BASE);
         } else {
-            Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> instanceValuePair = queryProcessorCounters();
-            instances = instanceValuePair.getA();
-            Map<ProcessorTickCountProperty, List<Long>> valueMap = instanceValuePair.getB();
-            systemList = valueMap.get(ProcessorTickCountProperty.PERCENTPRIVILEGEDTIME);
-            userList = valueMap.get(ProcessorTickCountProperty.PERCENTUSERTIME);
-            irqList = valueMap.get(ProcessorTickCountProperty.PERCENTINTERRUPTTIME);
-            softIrqList = valueMap.get(ProcessorTickCountProperty.PERCENTDPCTIME);
-            // % Processor Time is actually Idle time
-            idleList = valueMap.get(ProcessorTickCountProperty.PERCENTPROCESSORTIME);
+            return processorTicks(queryProcessorCounters());
         }
 
         return processTickData(instances, systemList, userList, irqList, softIrqList, idleList, baseList, systemUtility,
                 processorUtility, processorUtilityBase, initSystemList, initUserList, initBase, initSystemUtility,
                 initProcessorUtility, initProcessorUtilityBase);
+    }
+
+    /**
+     * Converts the per-processor tick counters to tick arrays.
+     *
+     * @param instanceValuePair the instance names and processor tick counter values
+     * @return the processed tick array
+     */
+    private long[][] processorTicks(Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> instanceValuePair) {
+        Map<ProcessorTickCountProperty, List<Long>> valueMap = instanceValuePair.getB();
+        // % Processor Time is actually Idle time
+        return processTickData(instanceValuePair.getA(), valueMap.get(ProcessorTickCountProperty.PERCENTPRIVILEGEDTIME),
+                valueMap.get(ProcessorTickCountProperty.PERCENTUSERTIME),
+                valueMap.get(ProcessorTickCountProperty.PERCENTINTERRUPTTIME),
+                valueMap.get(ProcessorTickCountProperty.PERCENTDPCTIME),
+                valueMap.get(ProcessorTickCountProperty.PERCENTPROCESSORTIME), null, null, null, null, null, null, null,
+                null, null, null);
     }
 
     /**
@@ -724,5 +773,137 @@ public abstract class WindowsCentralProcessor extends AbstractCentralProcessor {
     protected static List<String> queryFeatureFlags(IntPredicate featurePresent) {
         return Arrays.stream(ProcessorFeature.values()).filter(feature -> featurePresent.test(feature.value))
                 .map(ProcessorFeature::name).collect(Collectors.toList());
+    }
+
+    @Override
+    public CpuStats createStatsSession() {
+        return new WindowsCpuStats();
+    }
+
+    /**
+     * A session holding open a performance counter query for each group of values it reads. A value whose query could
+     * not be opened, or fails a read, is read as the processor's own methods read it.
+     */
+    @ThreadSafe
+    private final class WindowsCpuStats extends AbstractCpuStats {
+        // Absent with processor utility ticks, which are read as the processor reads them
+        private final PreparedCounterQuery.@Nullable Wildcard<ProcessorTickCountProperty> tickQuery;
+        private final PreparedCounterQuery.@Nullable Wildcard<ProcessorPerformanceProperty> performanceQuery;
+        private final PreparedCounterQuery.@Nullable Single<ContextSwitchProperty> contextSwitchQuery;
+        private final PreparedCounterQuery.@Nullable Single<InterruptsProperty> interruptQuery;
+        // The previous processor performance reading, from which the next frequency is computed
+        @GuardedBy("this")
+        private @Nullable Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> lastPerformance;
+
+        private WindowsCpuStats() {
+            PerfCounterQueryExecutor executor = perfCounterQueryExecutor();
+            boolean perfOs = !executor.isPerfOsDisabled();
+            this.tickQuery = perfOs && !USE_CPU_UTILITY ? PreparedCounterQuery.openWildcard(executor.openSession(),
+                    ProcessorTickCountProperty.class, executor.isWin7OrGreater() ? PROCESSOR_INFORMATION : PROCESSOR)
+                    : null;
+            this.performanceQuery = perfOs && isWindows8OrGreater()
+                    ? PreparedCounterQuery.openWildcard(executor.openSession(), ProcessorPerformanceProperty.class,
+                            PROCESSOR_INFORMATION)
+                    : null;
+            this.contextSwitchQuery = perfOs
+                    ? PreparedCounterQuery.openSingle(executor.openSession(), ContextSwitchProperty.class, SYSTEM)
+                    : null;
+            this.interruptQuery = perfOs
+                    ? PreparedCounterQuery.openSingle(executor.openSession(), InterruptsProperty.class, PROCESSOR)
+                    : null;
+            // A baseline, so the first frequency read averages over the interval since the session opened
+            synchronized (this) {
+                if (performanceQuery != null) {
+                    Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> baseline = performanceQuery
+                            .read();
+                    this.lastPerformance = baseline.getA().isEmpty() ? null : baseline;
+                }
+            }
+        }
+
+        @Override
+        protected long[] querySystemCpuLoadTicks() {
+            if (useLegacySystemCounters()) {
+                return WindowsCentralProcessor.this.querySystemCpuLoadTicks();
+            }
+            // The _Total instance is an average rather than a total, so add up the processors
+            long[] ticks = new long[TickType.values().length];
+            for (long[] procTicks : queryProcessorCpuLoadTicks()) {
+                for (int i = 0; i < ticks.length; i++) {
+                    ticks[i] += procTicks[i];
+                }
+            }
+            return ticks;
+        }
+
+        @Override
+        protected long[][] queryProcessorCpuLoadTicks() {
+            if (tickQuery != null) {
+                Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> counters = tickQuery.read();
+                if (!counters.getA().isEmpty()) {
+                    return processorTicks(counters);
+                }
+            }
+            return WindowsCentralProcessor.this.queryProcessorCpuLoadTicks();
+        }
+
+        @Override
+        protected long[] queryCurrentFreq() {
+            return currentFreqs(this::performanceFreqs);
+        }
+
+        @GuardedBy("this")
+        private long @Nullable [] performanceFreqs(long maxFreq) {
+            if (performanceQuery == null) {
+                return null;
+            }
+            Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> current = performanceQuery.read();
+            Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> previous = lastPerformance;
+            if (current.getA().isEmpty()) {
+                lastPerformance = null;
+                return null;
+            }
+            lastPerformance = current;
+            return previous == null ? null
+                    : mapPercentToFreqs(current.getA(), performancePercents(previous, current), maxFreq);
+        }
+
+        @Override
+        protected long queryContextSwitches() {
+            if (contextSwitchQuery != null) {
+                Long value = contextSwitchQuery.read().get(ContextSwitchProperty.CONTEXTSWITCHESPERSEC);
+                if (value != null) {
+                    return value;
+                }
+            }
+            return WindowsCentralProcessor.this.queryContextSwitches();
+        }
+
+        @Override
+        protected long queryInterrupts() {
+            if (interruptQuery != null) {
+                Long value = interruptQuery.read().get(InterruptsProperty.INTERRUPTSPERSEC);
+                if (value != null) {
+                    return value;
+                }
+            }
+            return WindowsCentralProcessor.this.queryInterrupts();
+        }
+
+        @Override
+        protected void release() {
+            if (tickQuery != null) {
+                tickQuery.close();
+            }
+            if (performanceQuery != null) {
+                performanceQuery.close();
+            }
+            if (contextSwitchQuery != null) {
+                contextSwitchQuery.close();
+            }
+            if (interruptQuery != null) {
+                interruptQuery.close();
+            }
+        }
     }
 }

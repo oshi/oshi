@@ -41,8 +41,10 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import oshi.annotation.concurrent.NotThreadSafe;
 import oshi.driver.common.windows.perfmon.PdhCounterProperty;
 import oshi.driver.common.windows.perfmon.PdhCounterWildcardProperty;
+import oshi.driver.common.windows.perfmon.PdhQuerySession;
 import oshi.driver.common.windows.perfmon.PdhRawCounterItem;
 import oshi.driver.common.windows.perfmon.PdhWildcardCounters;
 import oshi.driver.common.windows.perfmon.PerfCounter;
@@ -276,4 +278,102 @@ public final class PerfDataUtilFFM {
         return items;
     }
 
+    /**
+     * Opens a PDH query to hold open across reads.
+     *
+     * @return the open query, or {@code null} if it could not be opened
+     */
+    public static @Nullable PdhQuerySession openSession() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment queryPtr = arena.allocate(ADDRESS);
+            checkSuccess(PdhOpenQuery(MemorySegment.NULL, 0L, queryPtr));
+            // The handle is a value, usable after the arena that received it closes
+            return new FfmPdhQuerySession(queryPtr.get(ADDRESS, 0));
+        } catch (Throwable t) {
+            LOG.debug("Failed to open PDH query", t);
+            return null;
+        }
+    }
+
+    /**
+     * A PDH query held open across reads. Its handles are plain values; each call allocates what it needs in an arena
+     * of its own.
+     */
+    @NotThreadSafe
+    private static final class FfmPdhQuerySession implements PdhQuerySession {
+        private final MemorySegment query;
+        private final List<MemorySegment> counters = new ArrayList<>();
+        private boolean closed;
+
+        private FfmPdhQuerySession(MemorySegment query) {
+            this.query = query;
+        }
+
+        @Override
+        public int addCounter(String path) {
+            if (closed) {
+                return -1;
+            }
+            try (Arena arena = Arena.ofConfined()) {
+                counters.add(addEnglishCounter(arena, query, path));
+                return counters.size() - 1;
+            } catch (Throwable t) {
+                LOG.warn("Failed to add counter {}", path, t);
+                return -1;
+            }
+        }
+
+        @Override
+        public boolean collect() {
+            if (closed) {
+                return false;
+            }
+            try {
+                collectQueryDataWithRetry(query);
+                return true;
+            } catch (Throwable t) {
+                LOG.debug("Failed to collect PDH query data", t);
+                return false;
+            }
+        }
+
+        @Override
+        public @Nullable List<PdhRawCounterItem> readArray(int counter) {
+            if (closed) {
+                return null;
+            }
+            try (Arena arena = Arena.ofConfined()) {
+                return readRawCounterArray(arena, counters.get(counter));
+            } catch (Throwable t) {
+                LOG.debug("Failed to read PDH counter array", t);
+                return null;
+            }
+        }
+
+        @Override
+        public @Nullable PdhRawCounterItem readValue(int counter) {
+            if (closed) {
+                return null;
+            }
+            try (Arena arena = Arena.ofConfined()) {
+                MemorySegment value = arena.allocate(PDH_RAW_COUNTER_LAYOUT);
+                checkSuccess(PdhGetRawCounterValue(counters.get(counter), MemorySegment.NULL, value));
+                int status = value.get(JAVA_INT, RAW_CSTATUS_OFFSET);
+                return new PdhRawCounterItem("", status == PDH_CSTATUS_VALID_DATA || status == PDH_CSTATUS_NEW_DATA,
+                        value.get(JAVA_LONG, RAW_FIRST_VALUE_OFFSET), value.get(JAVA_LONG, RAW_SECOND_VALUE_OFFSET));
+            } catch (Throwable t) {
+                LOG.debug("Failed to read PDH counter", t);
+                return null;
+            }
+        }
+
+        @Override
+        public void close() {
+            if (!closed) {
+                closed = true;
+                // Closing the query also closes its counters
+                runOrLog(() -> PdhCloseQuery(query), LOG, "Failed to close PDH query");
+            }
+        }
+    }
 }
