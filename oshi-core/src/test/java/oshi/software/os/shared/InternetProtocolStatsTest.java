@@ -14,6 +14,8 @@ import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
+import java.io.IOException;
+import java.net.ServerSocket;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.TestInstance.Lifecycle;
 import oshi.SystemInfo;
 import oshi.software.os.InternetProtocolStats;
 import oshi.software.os.InternetProtocolStats.IPConnection;
+import oshi.software.os.InternetProtocolStats.TcpState;
 import oshi.software.os.InternetProtocolStats.TcpStats;
 import oshi.software.os.InternetProtocolStats.UdpStats;
 import oshi.util.PlatformEnum;
@@ -124,14 +127,30 @@ class InternetProtocolStatsTest {
     }
 
     @Test
-    void testGetConnectionsWithoutOwner() {
-        List<IPConnection> conns = ipStats.getConnections(false);
-        assertConnections(conns);
-        if (PlatformEnum.getCurrentPlatform() == PlatformEnum.LINUX) {
-            for (IPConnection conn : conns) {
-                assertThat("Linux should skip the owner lookup", conn.getowningProcessId(), is(-1));
+    void testGetConnectionsWithoutOwner() throws IOException {
+        // A listener of the test's own, open across both queries, which each path must find
+        try (ServerSocket listener = new ServerSocket(0)) {
+            int port = listener.getLocalPort();
+            List<IPConnection> conns = ipStats.getConnections(false);
+            assertConnections(conns);
+            PlatformEnum platform = PlatformEnum.getCurrentPlatform();
+            if (platform == PlatformEnum.LINUX || platform == PlatformEnum.MACOS) {
+                for (IPConnection conn : conns) {
+                    assertThat("The owner lookup should be skipped", conn.getowningProcessId(), is(-1));
+                }
+            }
+            if (platform == PlatformEnum.MACOS) {
+                // macOS reads the two lists from different sources
+                assertThat("Listener on port " + port + " without the owner", isListening(conns, port), is(true));
+                assertThat("Listener on port " + port + " with the owner", isListening(ipStats.getConnections(), port),
+                        is(true));
             }
         }
+    }
+
+    private static boolean isListening(List<IPConnection> conns, int port) {
+        return conns.stream().anyMatch(
+                c -> c.getType().startsWith("tcp") && c.getState() == TcpState.LISTEN && c.getLocalPort() == port);
     }
 
     private static void assertConnections(List<IPConnection> conns) {

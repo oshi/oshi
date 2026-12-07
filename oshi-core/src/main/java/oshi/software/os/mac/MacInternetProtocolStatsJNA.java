@@ -134,6 +134,13 @@ public class MacInternetProtocolStatsJNA extends MacInternetProtocolStats {
     }
 
     @Override
+    protected byte[] queryPcbList(String name) {
+        try (Memory m = SysctlUtil.sysctl(name)) {
+            return m == null ? new byte[0] : m.getByteArray(0, (int) m.size());
+        }
+    }
+
+    @Override
     protected BsdTcpstat queryTcpstat() {
         try (Memory m = SysctlUtil.sysctl("net.inet.tcp.stats")) {
             if (m != null && m.size() >= 128) {

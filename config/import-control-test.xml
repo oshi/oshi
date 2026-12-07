@@ -62,6 +62,11 @@
         <allow class="java.net.Socket" />
     </file>
 
+    <!-- One test holds a listening socket open, so that both macOS connection paths have one to find -->
+    <file name="InternetProtocolStatsTest">
+        <allow class="java.net.ServerSocket" />
+    </file>
+
     <!-- Micrometer imports for metrics module tests -->
     <subpackage name="metrics">
         <allow pkg="io.micrometer.core.instrument" />

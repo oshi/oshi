@@ -105,8 +105,9 @@ public interface InternetProtocolStats {
      * <p>
      * On some platforms finding a connection's owner means examining every open file of every process, which costs far
      * more than listing the connections. A caller that does not use {@link IPConnection#getowningProcessId()}, such as
-     * one counting connections by state, can pass {@code false} to skip that work. On Linux each connection then
-     * reports an owning process ID of -1. Other platforms currently ignore the flag and report the owner as
+     * one counting connections by state, can pass {@code false} to skip that work. On Linux and macOS each connection
+     * then reports an owning process ID of -1. On macOS the list then also includes the connections of processes the
+     * caller is not permitted to inspect. Other platforms currently ignore the flag and report the owner as
      * {@link #getConnections()} does.
      *
      * @param includeOwningProcess whether to look up the process that owns each connection
