@@ -81,8 +81,12 @@ public final class PcbList {
         int minLength = tcp ? XTCPCB64_READ : XINPCB64_READ;
         int offset = buf.getInt(0);
         while (offset >= XINPGEN_SIZE && offset + XINPGEN_SIZE <= table.length) {
-            int length = buf.getInt(offset);
-            if (length <= XINPGEN_SIZE || offset + length > table.length) {
+            // A TCP record begins with xtcpcb64's 32-bit xt_len, a UDP one with xinpcb64's 64-bit xi_len. Read as 64
+            // bits, the UDP table's trailer joins its xig_len and xig_count into a length past the end, which ends the
+            // walk as the trailer should.
+            int length = tcp || offset + Long.BYTES > table.length ? buf.getInt(offset)
+                    : (int) Math.min(buf.getLong(offset), Integer.MAX_VALUE);
+            if (length <= XINPGEN_SIZE || length > table.length - offset) {
                 // The trailer, or a record cut short
                 break;
             }

@@ -14,9 +14,9 @@ import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
+import java.io.IOException;
+import java.net.ServerSocket;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -127,31 +127,30 @@ class InternetProtocolStatsTest {
     }
 
     @Test
-    void testGetConnectionsWithoutOwner() {
-        List<IPConnection> conns = ipStats.getConnections(false);
-        assertConnections(conns);
-        PlatformEnum platform = PlatformEnum.getCurrentPlatform();
-        if (platform == PlatformEnum.LINUX || platform == PlatformEnum.MACOS) {
-            for (IPConnection conn : conns) {
-                assertThat("The owner lookup should be skipped", conn.getowningProcessId(), is(-1));
+    void testGetConnectionsWithoutOwner() throws IOException {
+        // A listener of the test's own, open across both queries, which each path must find
+        try (ServerSocket listener = new ServerSocket(0)) {
+            int port = listener.getLocalPort();
+            List<IPConnection> conns = ipStats.getConnections(false);
+            assertConnections(conns);
+            PlatformEnum platform = PlatformEnum.getCurrentPlatform();
+            if (platform == PlatformEnum.LINUX || platform == PlatformEnum.MACOS) {
+                for (IPConnection conn : conns) {
+                    assertThat("The owner lookup should be skipped", conn.getowningProcessId(), is(-1));
+                }
             }
-        }
-        if (platform == PlatformEnum.MACOS) {
-            // macOS reads the two lists from different sources. Listening sockets rarely come and go, so nearly all of
-            // those the descriptor walk finds should be in the kernel's table too.
-            Set<String> withoutOwner = listeners(conns);
-            Set<String> withOwner = listeners(ipStats.getConnections());
-            if (withOwner.size() >= 4) {
-                long found = withOwner.stream().filter(withoutOwner::contains).count();
-                assertThat("Listeners found by both paths: " + withOwner + " vs " + withoutOwner, found * 4,
-                        greaterThanOrEqualTo(withOwner.size() * 3L));
+            if (platform == PlatformEnum.MACOS) {
+                // macOS reads the two lists from different sources
+                assertThat("Listener on port " + port + " without the owner", isListening(conns, port), is(true));
+                assertThat("Listener on port " + port + " with the owner", isListening(ipStats.getConnections(), port),
+                        is(true));
             }
         }
     }
 
-    private static Set<String> listeners(List<IPConnection> conns) {
-        return conns.stream().filter(c -> c.getState() == TcpState.LISTEN)
-                .map(c -> c.getType() + ":" + c.getLocalPort()).collect(Collectors.toSet());
+    private static boolean isListening(List<IPConnection> conns, int port) {
+        return conns.stream().anyMatch(
+                c -> c.getType().startsWith("tcp") && c.getState() == TcpState.LISTEN && c.getLocalPort() == port);
     }
 
     private static void assertConnections(List<IPConnection> conns) {

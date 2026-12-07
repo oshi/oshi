@@ -149,7 +149,7 @@ Many of the individual objects returned by lists, such as `OSProcess`, `NetworkI
 
 ## Connections and their owning processes
 
-`InternetProtocolStats.getConnections()` reports the process that owns each connection. On Linux and macOS, finding it means examining every open descriptor of every process, which costs far more than listing the connections themselves, and grows with the number of processes. A caller that does not use `IPConnection.getowningProcessId()`, such as one counting connections by state, should call `getConnections(false)`. On Linux that skips the descriptor scan; on macOS it reads the kernel's connection tables instead, about 0.1 ms against tens of milliseconds, and also lists connections of processes the caller cannot inspect. Windows reports the owner with the connection list, so the flag makes no difference there.
+`InternetProtocolStats.getConnections()` reports the process that owns each connection. On Linux and macOS, finding it means examining every open descriptor of every process, which costs far more than listing the connections themselves, and grows with the number of processes. A caller that does not use `IPConnection.getowningProcessId()`, such as one counting connections by state, should call `getConnections(false)`. On Linux that skips the descriptor scan; on macOS it reads the kernel's connection tables instead, and also lists connections of processes the caller cannot inspect. On an M2 Max with about 1,050 processes and 270 connections (median of 30 calls), `getConnections()` took 92.5 ms with JNA and 5.4 ms with FFM, and `getConnections(false)` about 0.4 ms with either. Windows reports the owner with the connection list, so the flag makes no difference there.
 
 ## Windows performance counters
 
