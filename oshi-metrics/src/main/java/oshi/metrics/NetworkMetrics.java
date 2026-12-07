@@ -163,7 +163,7 @@ public class NetworkMetrics implements MeterBinder {
             synchronized (this) {
                 long now = System.currentTimeMillis();
                 if (now - cacheTimestamp > CACHE_TTL_MS) {
-                    List<IPConnection> connections = ipStats.getConnections();
+                    List<IPConnection> connections = ipStats.getConnections(false);
                     Map<TcpState, Long> tcp = new EnumMap<>(TcpState.class);
                     long udp = 0;
                     for (IPConnection conn : connections) {

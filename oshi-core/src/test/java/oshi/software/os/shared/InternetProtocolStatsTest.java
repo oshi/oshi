@@ -14,6 +14,8 @@ import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -24,6 +26,7 @@ import oshi.software.os.InternetProtocolStats;
 import oshi.software.os.InternetProtocolStats.IPConnection;
 import oshi.software.os.InternetProtocolStats.TcpStats;
 import oshi.software.os.InternetProtocolStats.UdpStats;
+import oshi.util.PlatformEnum;
 
 /**
  * Test IP stats
@@ -117,7 +120,22 @@ class InternetProtocolStatsTest {
 
     @Test
     void testGetConnections() {
-        for (IPConnection conn : ipStats.getConnections()) {
+        assertConnections(ipStats.getConnections());
+    }
+
+    @Test
+    void testGetConnectionsWithoutOwner() {
+        List<IPConnection> conns = ipStats.getConnections(false);
+        assertConnections(conns);
+        if (PlatformEnum.getCurrentPlatform() == PlatformEnum.LINUX) {
+            for (IPConnection conn : conns) {
+                assertThat("Linux should skip the owner lookup", conn.getowningProcessId(), is(-1));
+            }
+        }
+    }
+
+    private static void assertConnections(List<IPConnection> conns) {
+        for (IPConnection conn : conns) {
             assertThat("Protocol name is not null or empty", conn.getType(),
                     allOf(is(not(emptyString())), is(notNullValue())));
             if (conn.getType().contains("46")) {

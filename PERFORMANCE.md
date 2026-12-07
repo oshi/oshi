@@ -147,6 +147,10 @@ Holding a `SystemInfo` and one snapshot of *every* subsystem it returns (measure
 
 Many of the individual objects returned by lists, such as `OSProcess`, `NetworkIF`, `OSFileStore`, and others, have an `updateAttributes()` method that operates only on that object. These are intended for use primarily if that individual process is the only one being monitored/updated.  In many cases, the entire list must be queried to provide the information, so users updating multiple objects in a list should simply re-query the entire list once and then correlate the new set of results to the old ones in their own application.
 
+## Connections and their owning processes
+
+`InternetProtocolStats.getConnections()` reports the process that owns each connection. On Linux and macOS, finding it means examining every open descriptor of every process, which costs far more than listing the connections themselves, and grows with the number of processes. A caller that does not use `IPConnection.getowningProcessId()`, such as one counting connections by state, should call `getConnections(false)`, which skips that work on Linux. Windows reports the owner with the connection list, so the flag makes no difference there.
+
 ## Windows performance counters
 
 OSHI attempts to read process and thread information from the registry base key HKEY_PERFORMANCE_DATA in preference to performance counters for performance reasons. This approach may cause problems with localization and can be disabled in the configuration file, or by calling `GlobalConfig.set(GlobalConfig.OSHI_OS_WINDOWS_HKEYPERFDATA, false);` shortly after startup (at least before querying process lists).
