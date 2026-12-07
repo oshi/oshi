@@ -25,6 +25,11 @@ class MacInternetProtocolStatsTest {
         }
 
         @Override
+        protected byte[] queryPcbList(String name) {
+            return new byte[0];
+        }
+
+        @Override
         protected BsdTcpstat queryTcpstat() {
             return new BsdTcpstat(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }

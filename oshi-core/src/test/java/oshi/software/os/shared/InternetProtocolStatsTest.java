@@ -15,6 +15,8 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.TestInstance.Lifecycle;
 import oshi.SystemInfo;
 import oshi.software.os.InternetProtocolStats;
 import oshi.software.os.InternetProtocolStats.IPConnection;
+import oshi.software.os.InternetProtocolStats.TcpState;
 import oshi.software.os.InternetProtocolStats.TcpStats;
 import oshi.software.os.InternetProtocolStats.UdpStats;
 import oshi.util.PlatformEnum;
@@ -127,11 +130,28 @@ class InternetProtocolStatsTest {
     void testGetConnectionsWithoutOwner() {
         List<IPConnection> conns = ipStats.getConnections(false);
         assertConnections(conns);
-        if (PlatformEnum.getCurrentPlatform() == PlatformEnum.LINUX) {
+        PlatformEnum platform = PlatformEnum.getCurrentPlatform();
+        if (platform == PlatformEnum.LINUX || platform == PlatformEnum.MACOS) {
             for (IPConnection conn : conns) {
-                assertThat("Linux should skip the owner lookup", conn.getowningProcessId(), is(-1));
+                assertThat("The owner lookup should be skipped", conn.getowningProcessId(), is(-1));
             }
         }
+        if (platform == PlatformEnum.MACOS) {
+            // macOS reads the two lists from different sources. Listening sockets rarely come and go, so nearly all of
+            // those the descriptor walk finds should be in the kernel's table too.
+            Set<String> withoutOwner = listeners(conns);
+            Set<String> withOwner = listeners(ipStats.getConnections());
+            if (withOwner.size() >= 4) {
+                long found = withOwner.stream().filter(withoutOwner::contains).count();
+                assertThat("Listeners found by both paths: " + withOwner + " vs " + withoutOwner, found * 4,
+                        greaterThanOrEqualTo(withOwner.size() * 3L));
+            }
+        }
+    }
+
+    private static Set<String> listeners(List<IPConnection> conns) {
+        return conns.stream().filter(c -> c.getState() == TcpState.LISTEN)
+                .map(c -> c.getType() + ":" + c.getLocalPort()).collect(Collectors.toSet());
     }
 
     private static void assertConnections(List<IPConnection> conns) {

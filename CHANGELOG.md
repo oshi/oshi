@@ -5,7 +5,8 @@
 * [#3962](https://github.com/oshi/oshi/pull/3962),
   [#3964](https://github.com/oshi/oshi/pull/3964): Added `OperatingSystem.getAvailableUpdates()`, listing the updates to installed applications that the package manager already knows about, and when it last checked, without refreshing anything or contacting a repository. Supported on Linux with apt, dnf, zypper, apk and pacman, on FreeBSD and DragonFly BSD with pkg, on NetBSD with pkgin, and on Solaris and illumos with IPS, with security updates identified for apt, dnf, pkg and pkgin - [@dbwiddis](https://github.com/dbwiddis).
 * [#3966](https://github.com/oshi/oshi/pull/3966): Added `CentralProcessor.createStatsSession()`, returning a `CpuStats` session for polling load ticks, current frequencies, context switches and interrupts. On Windows the session keeps its performance counter queries open between reads instead of setting them up on every call - [@dbwiddis](https://github.com/dbwiddis).
-* [#3967](https://github.com/oshi/oshi/pull/3967): Added `InternetProtocolStats.getConnections(boolean includeOwningProcess)`. On Linux, passing `false` skips looking up each connection's owning process, which examines every open descriptor of every process; other platforms ignore the flag for now. `oshi-metrics` now counts connections this way - [@dbwiddis](https://github.com/dbwiddis).
+* [#3967](https://github.com/oshi/oshi/pull/3967),
+  [#3968](https://github.com/oshi/oshi/pull/3968): Added `InternetProtocolStats.getConnections(boolean includeOwningProcess)`. On Linux and macOS, passing `false` skips looking up each connection's owning process, which examines every open descriptor of every process; macOS reads the kernel's connection tables instead, which also list connections of processes the caller cannot inspect. Other platforms ignore the flag for now. `oshi-metrics` now counts connections this way - [@dbwiddis](https://github.com/dbwiddis).
 
 ##### Behavior Changes
 

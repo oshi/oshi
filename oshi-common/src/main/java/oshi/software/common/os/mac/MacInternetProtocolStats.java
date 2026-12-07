@@ -7,9 +7,12 @@ package oshi.software.common.os.mac;
 import static oshi.util.Memoizer.defaultExpiration;
 import static oshi.util.Memoizer.memoize;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.mac.PcbList;
 import oshi.software.common.AbstractInternetProtocolStats;
 import oshi.util.ParseUtil;
 import oshi.util.driver.unix.NetStat;
@@ -74,6 +77,31 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
      * @return the IPv6 statistics
      */
     protected abstract BsdIp6stat queryIp6stat();
+
+    /**
+     * Reads a connection table sysctl, {@link PcbList#TCP_PCBLIST} or {@link PcbList#UDP_PCBLIST}.
+     *
+     * @param name the sysctl name
+     * @return the table's bytes, or an empty array if it could not be read
+     */
+    protected abstract byte[] queryPcbList(String name);
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Without the owner, the connections are read from the kernel's connection tables rather than from each process's
+     * descriptors. The tables hold every connection on the system, so they include those of processes the caller is not
+     * permitted to inspect, which {@link #getConnections()} leaves out.
+     */
+    @Override
+    public List<IPConnection> getConnections(boolean includeOwningProcess) {
+        if (includeOwningProcess) {
+            return getConnections();
+        }
+        List<IPConnection> conns = new ArrayList<>(PcbList.parse(queryPcbList(PcbList.TCP_PCBLIST), true));
+        conns.addAll(PcbList.parse(queryPcbList(PcbList.UDP_PCBLIST), false));
+        return conns;
+    }
 
     @Override
     public TcpStats getTCPv4Stats() {

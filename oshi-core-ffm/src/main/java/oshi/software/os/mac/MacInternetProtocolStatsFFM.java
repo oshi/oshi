@@ -212,6 +212,12 @@ public class MacInternetProtocolStatsFFM extends MacInternetProtocolStats {
     }
 
     @Override
+    protected byte[] queryPcbList(String name) {
+        MemorySegment m = SysctlUtilFFM.sysctl(name);
+        return m == null ? new byte[0] : m.toArray(JAVA_BYTE);
+    }
+
+    @Override
     protected BsdTcpstat queryTcpstat() {
         MemorySegment m = SysctlUtilFFM.sysctl("net.inet.tcp.stats");
         if (m != null && m.byteSize() >= 128) {

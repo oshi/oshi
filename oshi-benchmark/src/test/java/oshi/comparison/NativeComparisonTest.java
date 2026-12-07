@@ -877,11 +877,20 @@ class NativeComparisonTest {
 
     @RetryingComparison
     void internetProtocolConnections() {
+        compareConnections(true);
+    }
+
+    @RetryingComparison
+    void internetProtocolConnectionsWithoutOwner() {
+        compareConnections(false);
+    }
+
+    private void compareConnections(boolean includeOwningProcess) {
         InternetProtocolStats jna = jnaOs.getInternetProtocolStats();
         InternetProtocolStats ffm = ffmOs.getInternetProtocolStats();
 
-        List<InternetProtocolStats.IPConnection> jnaConns = jna.getConnections();
-        List<InternetProtocolStats.IPConnection> ffmConns = ffm.getConnections();
+        List<InternetProtocolStats.IPConnection> jnaConns = jna.getConnections(includeOwningProcess);
+        List<InternetProtocolStats.IPConnection> ffmConns = ffm.getConnections(includeOwningProcess);
         assertThat(ffmConns).as("FFM connections").isNotNull();
         assertThat(jnaConns).as("JNA connections").isNotNull();
 
