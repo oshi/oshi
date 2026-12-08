@@ -4,11 +4,15 @@
  */
 package oshi.software.common.os.unix.openbsd;
 
+import static oshi.util.Memoizer.defaultExpiration;
+import static oshi.util.Memoizer.memoize;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.common.os.unix.bsd.BsdOperatingSystem;
@@ -37,6 +41,10 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
     private static final int KERN_OSTYPE = 1;
     private static final int KERN_OSRELEASE = 2;
     private static final int KERN_VERSION = 4;
+
+    // One thread listing serves the process count, the thread count, and the thread column ps lacks in a full listing
+    private final Supplier<Map<String, Integer>> threadsByPid = memoize(
+            () -> countThreadsByPid(ExecutingCommand.runNative("ps -axHo pid")), defaultExpiration());
 
     @Override
     public Pair<String, OSVersionInfo> queryFamilyVersionInfo() {
@@ -73,18 +81,16 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
         }
 
         // ps has no nlwp column, so one thread listing supplies every process's count; without it, each process would
-        // run its own ps to count its threads. A process missing from the listing falls back to that query.
-        Map<String, String> threadCounts = pid < 0 ? countThreadsByPid(ExecutingCommand.runNative("ps -axHo pid"))
-                : Collections.emptyMap();
+        // run its own ps to count its threads. A single process runs that query.
+        Map<String, Integer> threadCounts = pid < 0 ? threadsByPid.get() : Collections.emptyMap();
         // remove header row
         procList.remove(0);
         // Fill list
         for (String proc : procList) {
             Map<BsdPsKeyword, String> psMap = ParseUtil.stringToEnumMap(BsdPsKeyword.class,
                     OpenBsdOSProcess.PS_KEYWORDS, proc.trim(), ' ');
-            String threads = threadCounts.get(ParseUtil.getStringValueOrEmpty(psMap.get(BsdPsKeyword.PID)));
-            if (threads != null) {
-                psMap.put(BsdPsKeyword.NLWP, threads);
+            if (pid < 0) {
+                putThreadCount(psMap, threadCounts);
             }
             // Check if last (thus all) value populated
             if (psMap.containsKey(BsdPsKeyword.ARGS)) {
@@ -100,9 +106,9 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
      * Package-private for testing.
      *
      * @param psThreads the output, header first
-     * @return the number of threads of each process ID, as text, the form a {@code ps} column takes
+     * @return the number of threads of each process ID
      */
-    static Map<String, String> countThreadsByPid(List<String> psThreads) {
+    static Map<String, Integer> countThreadsByPid(List<String> psThreads) {
         Map<String, Integer> counts = new HashMap<>();
         for (String line : psThreads.subList(Math.min(1, psThreads.size()), psThreads.size())) {
             String pid = line.trim();
@@ -110,9 +116,28 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
                 counts.merge(pid, 1, Integer::sum);
             }
         }
-        Map<String, String> result = new HashMap<>();
-        counts.forEach((p, n) -> result.put(p, Integer.toString(n)));
-        return result;
+        return counts;
+    }
+
+    /**
+     * Supplies a process listing row's thread count, the {@code nlwp} column OpenBSD's {@code ps} lacks, from a thread
+     * listing. Package-private for testing.
+     * <p>
+     * A process missing from the thread listing exited or started between the two listings. The listing's own
+     * {@code ps} is always one of them, having exited before the thread listing ran. A live process has at least one
+     * thread, so it is given one rather than a {@code ps} of its own to count them.
+     *
+     * @param psMap        the parsed process row
+     * @param threadCounts the number of threads of each process ID
+     */
+    static void putThreadCount(Map<BsdPsKeyword, String> psMap, Map<String, Integer> threadCounts) {
+        Integer threads = threadCounts.get(ParseUtil.getStringValueOrEmpty(psMap.get(BsdPsKeyword.PID)));
+        psMap.put(BsdPsKeyword.NLWP, threads == null ? "1" : Integer.toString(threads));
+    }
+
+    @Override
+    public int getProcessCount() {
+        return threadsByPid.get().size();
     }
 
     @Override
@@ -125,15 +150,7 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
 
     @Override
     public int getThreadCount() {
-        // -H "Also display information about kernel visible threads"
-        // -k "Also display information about kernel threads"
-        // column TID holds thread ID
-        List<String> threadList = ExecutingCommand.runNative("ps -axHo tid");
-        if (!threadList.isEmpty()) {
-            // Subtract 1 for header
-            return threadList.size() - 1;
-        }
-        return 0;
+        return threadsByPid.get().values().stream().mapToInt(Integer::intValue).sum();
     }
 
     @Override

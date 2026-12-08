@@ -92,6 +92,8 @@ public abstract class DragonFlyBsdOSProcess extends BsdOSProcess {
     private final OperatingSystem os;
 
     private volatile String ucomm = "";
+    // From the last status read that found it; a process's start time does not change
+    private volatile long statusStartMillis = -1L;
 
     /**
      * Constructs a new {@code DragonFlyBsdOSProcess}.
@@ -165,8 +167,9 @@ public abstract class DragonFlyBsdOSProcess extends BsdOSProcess {
             return path;
         }
         String command = ParseUtil.getStringValueOrEmpty(psMap.get(UCOMM));
-        // The NUL-separated arguments keep a path with spaces whole, which ps's space-separated column does not
-        List<String> args = queryArguments();
+        // The NUL-separated arguments keep a path with spaces whole, which ps's space-separated column does not. The
+        // memoized arguments, so each refresh does not read cmdline again.
+        List<String> args = getArguments();
         String argv0 = args.isEmpty() ? "" : args.get(0);
         String argv0Name = argv0.substring(argv0.lastIndexOf('/') + 1);
         return !command.isEmpty() && namesProgram(argv0Name, command) ? argv0 : command;
@@ -265,14 +268,30 @@ public abstract class DragonFlyBsdOSProcess extends BsdOSProcess {
         return this.os.getBitness();
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The start time is in the same {@code status} line as the CPU times, which {@link #queryKernelUserTime()} reads
+     * first, and does not change, so it is read again only if no read has found it yet.
+     */
     @Override
     protected long queryStartTimeMillis() {
-        return queryStartTimeFromProc(getProcessID());
+        long start = this.statusStartMillis;
+        return start > 0L ? start : parseStartTimeMillis(readStatus());
     }
 
     @Override
     protected long[] queryKernelUserTime() {
-        return parseKernelUserTime(FileUtil.readFile("/proc/" + getProcessID() + "/status", false));
+        List<String> status = readStatus();
+        long start = parseStartTimeMillis(status);
+        if (start > 0L) {
+            this.statusStartMillis = start;
+        }
+        return parseKernelUserTime(status);
+    }
+
+    private List<String> readStatus() {
+        return FileUtil.readFile("/proc/" + getProcessID() + "/status", false);
     }
 
     /**
@@ -311,8 +330,13 @@ public abstract class DragonFlyBsdOSProcess extends BsdOSProcess {
         return seconds < 0L || micros < 0L ? -1L : seconds * 1000L + micros / 1000L;
     }
 
-    private static long queryStartTimeFromProc(int pid) {
-        List<String> status = FileUtil.readFile("/proc/" + pid + "/status", false);
+    /**
+     * Parses the start time from DragonFly's {@code /proc/<pid>/status}. Package-private for testing.
+     *
+     * @param status the lines of {@code /proc/<pid>/status}, empty if the process has exited
+     * @return the start time in milliseconds since the epoch, or -1 if it could not be read
+     */
+    static long parseStartTimeMillis(List<String> status) {
         if (!status.isEmpty()) {
             // Format: name pid ... startSec,startUsec ...
             String[] split = ParseUtil.whitespaces.split(status.get(0).trim(), -1);
