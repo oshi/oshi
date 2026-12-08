@@ -37,7 +37,7 @@ class OpenBsdOperatingSystemTest {
         listed.put(BsdPsKeyword.PID, "4242");
         OpenBsdOperatingSystem.putThreadCount(listed, counts);
         assertThat(listed.get(BsdPsKeyword.NLWP), is("3"));
-        // Missing from the thread listing, as the listing's own ps always is: one thread, and no ps to count them
+        // Missing from the thread listing, as a zombie or the listing's own ps is: one thread, and no ps to count them
         Map<BsdPsKeyword, String> exited = new EnumMap<>(BsdPsKeyword.class);
         exited.put(BsdPsKeyword.PID, "5150");
         OpenBsdOperatingSystem.putThreadCount(exited, counts);
