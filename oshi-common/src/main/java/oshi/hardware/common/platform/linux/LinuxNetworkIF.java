@@ -6,6 +6,7 @@ package oshi.hardware.common.platform.linux;
 
 import java.io.File;
 import java.net.NetworkInterface;
+import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
@@ -15,6 +16,7 @@ import oshi.hardware.common.AbstractNetworkIF;
 import oshi.util.FileUtil;
 import oshi.util.ParseUtil;
 import oshi.util.Util;
+import oshi.util.linux.ProcPath;
 import oshi.util.linux.SysPath;
 import oshi.util.linux.UdevData;
 
@@ -23,6 +25,16 @@ import oshi.util.linux.UdevData;
  */
 @ThreadSafe
 public abstract class LinuxNetworkIF extends AbstractNetworkIF {
+
+    private static final int PROC_NET_DEV_FIELDS = 16;
+    // Indices of the /proc/net/dev counters used
+    private static final int RX_BYTES = 0;
+    private static final int RX_PACKETS = 1;
+    private static final int RX_ERRS = 2;
+    private static final int TX_BYTES = 8;
+    private static final int TX_PACKETS = 9;
+    private static final int TX_ERRS = 10;
+    private static final int TX_COLLS = 13;
 
     private volatile int ifType;
     private volatile boolean connectorPresent;
@@ -118,13 +130,26 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
         this.timeStamp = System.currentTimeMillis();
         this.ifType = FileUtil.getIntFromFile(name + "/type");
         this.connectorPresent = FileUtil.getIntFromFile(name + "/carrier") > 0;
-        this.bytesSent = FileUtil.getUnsignedLongFromFile(name + "/statistics/tx_bytes");
-        this.bytesRecv = FileUtil.getUnsignedLongFromFile(name + "/statistics/rx_bytes");
-        this.packetsSent = FileUtil.getUnsignedLongFromFile(name + "/statistics/tx_packets");
-        this.packetsRecv = FileUtil.getUnsignedLongFromFile(name + "/statistics/rx_packets");
-        this.outErrors = FileUtil.getUnsignedLongFromFile(name + "/statistics/tx_errors");
-        this.inErrors = FileUtil.getUnsignedLongFromFile(name + "/statistics/rx_errors");
-        this.collisions = FileUtil.getUnsignedLongFromFile(name + "/statistics/collisions");
+        // One read of /proc/net/dev replaces seven of sysfs's per-counter files
+        long[] counters = parseProcNetDev(FileUtil.readFile(ProcPath.NET_DEV, false), getName());
+        if (counters.length > 0) {
+            this.bytesRecv = counters[RX_BYTES];
+            this.packetsRecv = counters[RX_PACKETS];
+            this.inErrors = counters[RX_ERRS];
+            this.bytesSent = counters[TX_BYTES];
+            this.packetsSent = counters[TX_PACKETS];
+            this.outErrors = counters[TX_ERRS];
+            this.collisions = counters[TX_COLLS];
+        } else {
+            this.bytesSent = FileUtil.getUnsignedLongFromFile(name + "/statistics/tx_bytes");
+            this.bytesRecv = FileUtil.getUnsignedLongFromFile(name + "/statistics/rx_bytes");
+            this.packetsSent = FileUtil.getUnsignedLongFromFile(name + "/statistics/tx_packets");
+            this.packetsRecv = FileUtil.getUnsignedLongFromFile(name + "/statistics/rx_packets");
+            this.outErrors = FileUtil.getUnsignedLongFromFile(name + "/statistics/tx_errors");
+            this.inErrors = FileUtil.getUnsignedLongFromFile(name + "/statistics/rx_errors");
+            this.collisions = FileUtil.getUnsignedLongFromFile(name + "/statistics/collisions");
+        }
+        // Not from /proc/net/dev, whose drop column adds rx_missed_errors to rx_dropped
         this.inDrops = FileUtil.getUnsignedLongFromFile(name + "/statistics/rx_dropped");
         long speedMbps = FileUtil.getUnsignedLongFromFile(name + "/speed");
         // speed may be -1 from file.
@@ -133,6 +158,35 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
         this.ifOperStatus = parseIfOperStatus(FileUtil.getStringFromFile(name + "/operstate"));
 
         return true;
+    }
+
+    /**
+     * Finds an interface's counters in the contents of {@code /proc/net/dev}. Package-private for testing.
+     * <p>
+     * After two header lines, each line is the interface name, a colon, eight receive counters (bytes, packets, errs,
+     * drop, fifo, frame, compressed, multicast) and eight transmit counters (bytes, packets, errs, drop, fifo, colls,
+     * carrier, compressed). Older kernels print no space after the colon.
+     *
+     * @param lines the lines of {@code /proc/net/dev}
+     * @param name  the interface name
+     * @return the sixteen counters in file order, or an empty array if the interface is not listed
+     */
+    static long[] parseProcNetDev(List<String> lines, String name) {
+        for (String line : lines) {
+            int colon = line.indexOf(':');
+            if (colon > 0 && name.equals(line.substring(0, colon).trim())) {
+                String[] fields = ParseUtil.whitespaces.split(line.substring(colon + 1).trim(), -1);
+                if (fields.length < PROC_NET_DEV_FIELDS) {
+                    return new long[0];
+                }
+                long[] counters = new long[PROC_NET_DEV_FIELDS];
+                for (int i = 0; i < PROC_NET_DEV_FIELDS; i++) {
+                    counters[i] = ParseUtil.parseUnsignedLongOrDefault(fields[i], 0L);
+                }
+                return counters;
+            }
+        }
+        return new long[0];
     }
 
     /**

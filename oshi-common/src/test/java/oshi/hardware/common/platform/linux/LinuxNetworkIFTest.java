@@ -11,6 +11,7 @@ import static oshi.util.TestFileUtil.writeFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -111,5 +112,47 @@ class LinuxNetworkIFTest {
     @Test
     void testParseIfOperStatusUnrecognized() {
         assertThat(LinuxNetworkIF.parseIfOperStatus("somethingelse"), is(IfOperStatus.UNKNOWN));
+    }
+
+    // -------------------------------------------------------------------------
+    // parseProcNetDev
+    // -------------------------------------------------------------------------
+
+    private static final List<String> PROC_NET_DEV = List.of(
+            "Inter-|   Receive                                                |  Transmit",
+            " face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed",
+            "    lo:  123456     789    0    0    0     0          0         0   123456     789    0    0    0     0       0          0",
+            "  eth0: 18446744073709551615 2000 3 4 5 6 7 8 9000 10000 11 12 13 14 15 16",
+            "eth1:42 1 0 0 0 0 0 0 43 2 0 0 0 0 0 0");
+
+    @Test
+    void testParseProcNetDev() {
+        long[] eth0 = LinuxNetworkIF.parseProcNetDev(PROC_NET_DEV, "eth0");
+        assertThat(eth0.length, is(16));
+        // Counters are unsigned 64-bit
+        assertThat(eth0[0], is(-1L));
+        assertThat(eth0[1], is(2000L));
+        assertThat(eth0[2], is(3L));
+        assertThat(eth0[8], is(9000L));
+        assertThat(eth0[9], is(10000L));
+        assertThat(eth0[10], is(11L));
+        assertThat(eth0[13], is(14L));
+        assertThat(LinuxNetworkIF.parseProcNetDev(PROC_NET_DEV, "lo")[8], is(123456L));
+    }
+
+    @Test
+    void testParseProcNetDevNoSpaceAfterColon() {
+        long[] eth1 = LinuxNetworkIF.parseProcNetDev(PROC_NET_DEV, "eth1");
+        assertThat(eth1[0], is(42L));
+        assertThat(eth1[8], is(43L));
+    }
+
+    @Test
+    void testParseProcNetDevMissingOrShort() {
+        assertThat(LinuxNetworkIF.parseProcNetDev(PROC_NET_DEV, "eth2").length, is(0));
+        // A name that is a prefix of a listed one is not a match
+        assertThat(LinuxNetworkIF.parseProcNetDev(PROC_NET_DEV, "eth").length, is(0));
+        assertThat(LinuxNetworkIF.parseProcNetDev(List.of("eth0: 1 2 3"), "eth0").length, is(0));
+        assertThat(LinuxNetworkIF.parseProcNetDev(List.of(), "eth0").length, is(0));
     }
 }

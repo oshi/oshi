@@ -14,8 +14,8 @@ import static oshi.driver.common.mac.PcbList.INP_FPORT;
 import static oshi.driver.common.mac.PcbList.INP_LADDR;
 import static oshi.driver.common.mac.PcbList.INP_LPORT;
 import static oshi.driver.common.mac.PcbList.INP_VFLAG;
-import static oshi.driver.common.mac.PcbList.SO_INCQLEN;
-import static oshi.driver.common.mac.PcbList.SO_QLEN;
+import static oshi.driver.common.mac.PcbList.SO_RCV;
+import static oshi.driver.common.mac.PcbList.SO_SND;
 import static oshi.driver.common.mac.PcbList.T_STATE;
 import static oshi.driver.common.mac.PcbList.XINPGEN_SIZE;
 import static oshi.driver.common.mac.PcbList.XI_SOCKET;
@@ -50,7 +50,7 @@ class PcbListTest {
     }
 
     private static void fillInpcb(ByteBuffer b, int inp, int vflag, byte[] laddr, byte[] faddr, int lport, int fport,
-            short qlen, short incqlen) {
+            int sendQueue, int receiveQueue) {
         b.put(inp + INP_VFLAG, (byte) vflag);
         int addrOffset = laddr.length == 4 ? IA46_ADDR4 : 0;
         for (int i = 0; i < laddr.length; i++) {
@@ -60,14 +60,14 @@ class PcbListTest {
         // Ports are in network order whatever the host order
         b.put(inp + INP_LPORT, (byte) (lport >> 8)).put(inp + INP_LPORT + 1, (byte) lport);
         b.put(inp + INP_FPORT, (byte) (fport >> 8)).put(inp + INP_FPORT + 1, (byte) fport);
-        b.putShort(inp + XI_SOCKET + SO_QLEN, qlen);
-        b.putShort(inp + XI_SOCKET + SO_INCQLEN, incqlen);
+        b.putInt(inp + XI_SOCKET + SO_SND, sendQueue);
+        b.putInt(inp + XI_SOCKET + SO_RCV, receiveQueue);
     }
 
     private static byte[] tcpRecord(int vflag, byte[] laddr, byte[] faddr, int lport, int fport, int state) {
         ByteBuffer b = ByteBuffer.allocate(XTCPCB64_SIZE).order(ByteOrder.nativeOrder());
         b.putInt(0, XTCPCB64_SIZE);
-        fillInpcb(b, XT_INPCB, vflag, laddr, faddr, lport, fport, (short) 3, (short) 4);
+        fillInpcb(b, XT_INPCB, vflag, laddr, faddr, lport, fport, 1460, 2920);
         b.putInt(T_STATE, state);
         return b.array();
     }
@@ -76,7 +76,7 @@ class PcbListTest {
         ByteBuffer b = ByteBuffer.allocate(XINPCB64_SIZE).order(ByteOrder.nativeOrder());
         // xi_len is a 64-bit field
         b.putLong(0, XINPCB64_SIZE);
-        fillInpcb(b, 0, vflag, laddr, faddr, lport, 0, (short) 0, (short) 0);
+        fillInpcb(b, 0, vflag, laddr, faddr, lport, 0, 0, 0);
         return b.array();
     }
 
@@ -106,8 +106,8 @@ class PcbListTest {
         assertThat(v4.getLocalPort(), is(52396));
         assertThat(v4.getForeignPort(), is(443));
         assertThat(v4.getState(), is(TcpState.ESTABLISHED));
-        assertThat(v4.getTransmitQueue(), is(3));
-        assertThat(v4.getReceiveQueue(), is(4));
+        assertThat(v4.getTransmitQueue(), is(1460));
+        assertThat(v4.getReceiveQueue(), is(2920));
         assertThat(v4.getowningProcessId(), is(-1));
 
         IPConnection v6 = conns.get(1);
