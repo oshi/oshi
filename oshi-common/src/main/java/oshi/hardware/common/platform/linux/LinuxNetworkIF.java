@@ -6,12 +6,14 @@ package oshi.hardware.common.platform.linux;
 
 import java.io.File;
 import java.net.NetworkInterface;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.hardware.NetworkIF;
 import oshi.hardware.common.AbstractNetworkIF;
 import oshi.util.FileUtil;
 import oshi.util.ParseUtil;
@@ -44,13 +46,44 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
     /**
      * Creates a LinuxNetworkIF.
      *
-     * @param netint the network interface
-     * @param model  the model string
+     * @param netint     the network interface
+     * @param model      the model string
+     * @param procNetDev every interface's counters from {@code /proc/net/dev}, read once for the whole list
      * @throws InstantiationException if the interface cannot be instantiated
      */
-    protected LinuxNetworkIF(NetworkInterface netint, String model) throws InstantiationException {
+    protected LinuxNetworkIF(NetworkInterface netint, String model, Map<String, long[]> procNetDev)
+            throws InstantiationException {
         super(netint, model);
-        updateAttributes();
+        updateAttributes(procNetDev);
+    }
+
+    /**
+     * Creates a platform-specific {@link LinuxNetworkIF} from a {@link NetworkInterface} and the counters of every
+     * interface.
+     */
+    @FunctionalInterface
+    protected interface LinuxNetworkIFFactory {
+        /**
+         * Creates an interface.
+         *
+         * @param netint     the network interface
+         * @param procNetDev every interface's counters from {@code /proc/net/dev}
+         * @return the interface
+         * @throws InstantiationException if the interface cannot be instantiated
+         */
+        NetworkIF create(NetworkInterface netint, Map<String, long[]> procNetDev) throws InstantiationException;
+    }
+
+    /**
+     * Gets the network interfaces, reading {@code /proc/net/dev} once for all of them.
+     *
+     * @param includeLocalInterfaces include local interfaces in the result
+     * @param factory                creates each interface
+     * @return the interfaces
+     */
+    protected static List<NetworkIF> getNetworks(boolean includeLocalInterfaces, LinuxNetworkIFFactory factory) {
+        Map<String, long[]> procNetDev = queryProcNetDev();
+        return getNetworks(includeLocalInterfaces, netint -> factory.create(netint, procNetDev));
     }
 
     /**
@@ -117,6 +150,10 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
 
     @Override
     public synchronized boolean updateAttributes() {
+        return updateAttributes(queryProcNetDev());
+    }
+
+    private synchronized boolean updateAttributes(Map<String, long[]> procNetDev) {
         String name = SysPath.NET + getName();
         try {
             File ifDir = new File(name + "/statistics");
@@ -130,9 +167,9 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
         this.timeStamp = System.currentTimeMillis();
         this.ifType = FileUtil.getIntFromFile(name + "/type");
         this.connectorPresent = FileUtil.getIntFromFile(name + "/carrier") > 0;
-        // One read of /proc/net/dev replaces seven of sysfs's per-counter files
-        long[] counters = parseProcNetDev(FileUtil.readFile(ProcPath.NET_DEV, false), getName());
-        if (counters.length > 0) {
+        // One row of /proc/net/dev replaces seven of sysfs's per-counter files
+        long[] counters = procNetDev.get(getName());
+        if (counters != null) {
             this.bytesRecv = counters[RX_BYTES];
             this.packetsRecv = counters[RX_PACKETS];
             this.inErrors = counters[RX_ERRS];
@@ -160,33 +197,37 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
         return true;
     }
 
+    private static Map<String, long[]> queryProcNetDev() {
+        return parseProcNetDev(FileUtil.readFile(ProcPath.NET_DEV, false));
+    }
+
     /**
-     * Finds an interface's counters in the contents of {@code /proc/net/dev}. Package-private for testing.
+     * Parses every interface's counters from the contents of {@code /proc/net/dev}. Package-private for testing.
      * <p>
      * After two header lines, each line is the interface name, a colon, eight receive counters (bytes, packets, errs,
      * drop, fifo, frame, compressed, multicast) and eight transmit counters (bytes, packets, errs, drop, fifo, colls,
      * carrier, compressed). Older kernels print no space after the colon.
      *
      * @param lines the lines of {@code /proc/net/dev}
-     * @param name  the interface name
-     * @return the sixteen counters in file order, or an empty array if the interface is not listed
+     * @return the sixteen counters of each interface in file order, keyed by interface name
      */
-    static long[] parseProcNetDev(List<String> lines, String name) {
+    static Map<String, long[]> parseProcNetDev(List<String> lines) {
+        Map<String, long[]> procNetDev = new HashMap<>();
         for (String line : lines) {
             int colon = line.indexOf(':');
-            if (colon > 0 && name.equals(line.substring(0, colon).trim())) {
-                String[] fields = ParseUtil.whitespaces.split(line.substring(colon + 1).trim(), -1);
-                if (fields.length < PROC_NET_DEV_FIELDS) {
-                    return new long[0];
-                }
+            if (colon <= 0) {
+                continue;
+            }
+            String[] fields = ParseUtil.whitespaces.split(line.substring(colon + 1).trim(), -1);
+            if (fields.length >= PROC_NET_DEV_FIELDS) {
                 long[] counters = new long[PROC_NET_DEV_FIELDS];
                 for (int i = 0; i < PROC_NET_DEV_FIELDS; i++) {
                     counters[i] = ParseUtil.parseUnsignedLongOrDefault(fields[i], 0L);
                 }
-                return counters;
+                procNetDev.put(line.substring(0, colon).trim(), counters);
             }
         }
-        return new long[0];
+        return procNetDev;
     }
 
     /**

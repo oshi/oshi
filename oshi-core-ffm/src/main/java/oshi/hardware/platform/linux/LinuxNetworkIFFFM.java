@@ -11,6 +11,7 @@ import static oshi.util.LogLevel.WARN;
 import java.lang.foreign.MemorySegment;
 import java.net.NetworkInterface;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,8 +31,8 @@ public final class LinuxNetworkIFFFM extends LinuxNetworkIF {
 
     private static final Logger LOG = LoggerFactory.getLogger(LinuxNetworkIFFFM.class);
 
-    LinuxNetworkIFFFM(NetworkInterface netint) throws InstantiationException {
-        super(netint, queryIfModel(netint));
+    LinuxNetworkIFFFM(NetworkInterface netint, Map<String, long[]> procNetDev) throws InstantiationException {
+        super(netint, queryIfModel(netint), procNetDev);
     }
 
     private static String queryIfModel(NetworkInterface netint) {
