@@ -24,8 +24,8 @@ import oshi.util.linux.SysPath;
 @ThreadSafe
 public final class LinuxNetworkIFJNA extends LinuxNetworkIF {
 
-    LinuxNetworkIFJNA(NetworkInterface netint) throws InstantiationException {
-        super(netint, queryIfModel(netint));
+    LinuxNetworkIFJNA(NetworkInterface netint, ProcNetDev procNetDev) throws InstantiationException {
+        super(netint, queryIfModel(netint), procNetDev);
     }
 
     private static String queryIfModel(NetworkInterface netint) {

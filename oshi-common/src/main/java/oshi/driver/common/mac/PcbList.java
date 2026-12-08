@@ -44,9 +44,10 @@ public final class PcbList {
     static final int INP_FADDR = 96;
     static final int INP_LADDR = 112;
     static final int XI_SOCKET = 144;
-    // struct xsocket64, from xi_socket
-    static final int SO_QLEN = 36;
-    static final int SO_INCQLEN = 38;
+    // struct xsocket64, from xi_socket: the receive and send buffers, each a struct xsockbuf whose first field, sb_cc,
+    // is the bytes it holds
+    static final int SO_RCV = 56;
+    static final int SO_SND = 80;
     // struct in_addr_4in6: the IPv4 address follows 12 bytes of padding
     static final int IA46_ADDR4 = 12;
     // struct xtcpcb64
@@ -54,7 +55,7 @@ public final class PcbList {
     static final int T_STATE = 292;
 
     /** The bytes of an {@code xinpcb64} that are read. */
-    static final int XINPCB64_READ = XI_SOCKET + SO_INCQLEN + 2;
+    static final int XINPCB64_READ = XI_SOCKET + SO_SND + 4;
     /** The bytes of an {@code xtcpcb64} that are read. */
     static final int XTCPCB64_READ = T_STATE + 4;
 
@@ -124,9 +125,9 @@ public final class PcbList {
         // Ports are in network order
         int lport = ((table[inp + INP_LPORT] & 0xff) << 8) | (table[inp + INP_LPORT + 1] & 0xff);
         int fport = ((table[inp + INP_FPORT] & 0xff) << 8) | (table[inp + INP_FPORT + 1] & 0xff);
-        // The same socket fields the descriptor walk reports as the queues
-        int qlen = buf.getShort(inp + XI_SOCKET + SO_QLEN);
-        int incqlen = buf.getShort(inp + XI_SOCKET + SO_INCQLEN);
-        return new IPConnection(type, laddr, lport, faddr, fport, state, qlen, incqlen, -1);
+        // The bytes in the send and receive buffers, netstat's Send-Q and Recv-Q
+        int sendQueue = buf.getInt(inp + XI_SOCKET + SO_SND);
+        int receiveQueue = buf.getInt(inp + XI_SOCKET + SO_RCV);
+        return new IPConnection(type, laddr, lport, faddr, fport, state, sendQueue, receiveQueue, -1);
     }
 }

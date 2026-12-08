@@ -7,7 +7,6 @@ package oshi.software.os.mac;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
-import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 import static oshi.ffm.ForeignFunctions.callInArenaOrDefault;
 import static oshi.ffm.platform.mac.MacSystem.AF_INET;
 import static oshi.ffm.platform.mac.MacSystem.AF_INET6;
@@ -30,10 +29,10 @@ import static oshi.ffm.platform.mac.MacSystem.SOCKET_INFO;
 import static oshi.ffm.platform.mac.MacSystem.SOCKINFO_IN;
 import static oshi.ffm.platform.mac.MacSystem.SOCKINFO_TCP;
 import static oshi.ffm.platform.mac.MacSystem.SOI_FAMILY;
-import static oshi.ffm.platform.mac.MacSystem.SOI_INCQLEN;
 import static oshi.ffm.platform.mac.MacSystem.SOI_KIND;
 import static oshi.ffm.platform.mac.MacSystem.SOI_PROTO;
-import static oshi.ffm.platform.mac.MacSystem.SOI_QLEN;
+import static oshi.ffm.platform.mac.MacSystem.SOI_RCV;
+import static oshi.ffm.platform.mac.MacSystem.SOI_SND;
 import static oshi.ffm.platform.mac.MacSystem.TCPSI_INI;
 import static oshi.ffm.platform.mac.MacSystem.TCPSI_STATE;
 import static oshi.ffm.platform.mac.MacSystem.TCP_SOCK_INFO;
@@ -194,10 +193,11 @@ public class MacInternetProtocolStatsFFM extends MacInternetProtocolStats {
             int lport = ParseUtil.bigEndian16ToLittleEndian(ini.get(JAVA_INT, IN_SOCK_INFO.byteOffset(INSI_LPORT)));
             int fport = ParseUtil.bigEndian16ToLittleEndian(ini.get(JAVA_INT, IN_SOCK_INFO.byteOffset(INSI_FPORT)));
 
-            int qlen = psi.get(JAVA_SHORT, SOCKET_INFO.byteOffset(SOI_QLEN));
-            int incqlen = psi.get(JAVA_SHORT, SOCKET_INFO.byteOffset(SOI_INCQLEN));
+            // sbi_cc, the first field of each sockbuf_info, is the bytes in the buffer
+            int sendQueue = psi.get(JAVA_INT, SOCKET_INFO.byteOffset(SOI_SND));
+            int receiveQueue = psi.get(JAVA_INT, SOCKET_INFO.byteOffset(SOI_RCV));
 
-            return new IPConnection(type, laddr, lport, faddr, fport, state, qlen, incqlen, pid);
+            return new IPConnection(type, laddr, lport, faddr, fport, state, sendQueue, receiveQueue, pid);
         }, null, LOG, TRACE, "Failed to query IP connection details");
     }
 

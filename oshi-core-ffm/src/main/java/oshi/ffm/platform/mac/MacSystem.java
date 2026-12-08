@@ -349,6 +349,8 @@ public interface MacSystem {
     PathElement SOI_KIND = groupElement("soi_kind");
     PathElement SOI_QLEN = groupElement("soi_qlen");
     PathElement SOI_INCQLEN = groupElement("soi_incqlen");
+    PathElement SOI_RCV = groupElement("soi_rcv");
+    PathElement SOI_SND = groupElement("soi_snd");
     PathElement SOI_PROTO = groupElement("soi_proto");
 
     StructLayout SOCKET_FD_INFO = structLayout(//

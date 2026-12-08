@@ -15,6 +15,7 @@
 ##### Bug Fixes and Improvements
 
 * [#3965](https://github.com/oshi/oshi/pull/3965): On Windows, performance counter queries over many instances (processors, disks, processes, threads, GPU engines) read each counter for every instance in one call instead of adding a counter per instance - [@dbwiddis](https://github.com/dbwiddis).
+* [#3969](https://github.com/oshi/oshi/pull/3969): Fixed `IPConnection.getTransmitQueue()` and `getReceiveQueue()` on macOS to report the bytes waiting to be sent and received, as `netstat` does, rather than the listen queue lengths. Linux `NetworkIF` counters other than `getInDrops()` are now read from `/proc/net/dev` - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27), 7.8.2 (2026-12-05)
 

@@ -30,8 +30,8 @@ public final class LinuxNetworkIFFFM extends LinuxNetworkIF {
 
     private static final Logger LOG = LoggerFactory.getLogger(LinuxNetworkIFFFM.class);
 
-    LinuxNetworkIFFFM(NetworkInterface netint) throws InstantiationException {
-        super(netint, queryIfModel(netint));
+    LinuxNetworkIFFFM(NetworkInterface netint, ProcNetDev procNetDev) throws InstantiationException {
+        super(netint, queryIfModel(netint), procNetDev);
     }
 
     private static String queryIfModel(NetworkInterface netint) {

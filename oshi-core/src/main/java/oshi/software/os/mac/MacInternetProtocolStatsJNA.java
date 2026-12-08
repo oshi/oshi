@@ -126,8 +126,9 @@ public class MacInternetProtocolStatsJNA extends MacInternetProtocolStats {
                 }
                 int lport = ParseUtil.bigEndian16ToLittleEndian(ini.insi_lport);
                 int fport = ParseUtil.bigEndian16ToLittleEndian(ini.insi_fport);
-                return new IPConnection(type, laddr, lport, faddr, fport, state, si.psi.soi_qlen, si.psi.soi_incqlen,
-                        pid);
+                // The bytes in the send and receive buffers, netstat's Send-Q and Recv-Q
+                return new IPConnection(type, laddr, lport, faddr, fport, state, si.psi.soi_snd.sbi_cc,
+                        si.psi.soi_rcv.sbi_cc, pid);
             }
         }
         return null;

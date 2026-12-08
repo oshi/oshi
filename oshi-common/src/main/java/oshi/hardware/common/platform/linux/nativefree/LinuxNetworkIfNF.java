@@ -17,8 +17,8 @@ import oshi.hardware.common.platform.linux.LinuxNetworkIF;
 @ThreadSafe
 public final class LinuxNetworkIfNF extends LinuxNetworkIF {
 
-    LinuxNetworkIfNF(NetworkInterface netint) throws InstantiationException {
-        super(netint, queryIfModelFromUdevData(netint.getName()));
+    LinuxNetworkIfNF(NetworkInterface netint, ProcNetDev procNetDev) throws InstantiationException {
+        super(netint, queryIfModelFromUdevData(netint.getName()), procNetDev);
     }
 
     /**
