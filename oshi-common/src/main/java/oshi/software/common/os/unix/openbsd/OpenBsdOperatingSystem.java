@@ -119,12 +119,15 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
      * A process missing from the thread listing is a zombie, which has no threads to list, or exited or started between
      * the two listings. The listing's own {@code ps} is always one of them, having exited before the thread listing
      * ran. Each is given one thread rather than a {@code ps} of its own to count them, which finds none and reports one
-     * too.
+     * too. An empty thread listing means the command failed, and adds nothing, leaving each process to count its own.
      *
      * @param psMap        the parsed process row
      * @param threadCounts the number of threads of each process ID
      */
     static void putThreadCount(Map<BsdPsKeyword, String> psMap, Map<String, Integer> threadCounts) {
+        if (threadCounts.isEmpty()) {
+            return;
+        }
         Integer threads = threadCounts.get(ParseUtil.getStringValueOrEmpty(psMap.get(BsdPsKeyword.PID)));
         psMap.put(BsdPsKeyword.NLWP, threads == null ? "1" : Integer.toString(threads));
     }

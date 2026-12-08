@@ -42,6 +42,11 @@ class OpenBsdOperatingSystemTest {
         exited.put(BsdPsKeyword.PID, "5150");
         OpenBsdOperatingSystem.putThreadCount(exited, counts);
         assertThat(exited.get(BsdPsKeyword.NLWP), is("1"));
+        // The thread listing failed: no count, so the process runs its own query
+        Map<BsdPsKeyword, String> unlisted = new EnumMap<>(BsdPsKeyword.class);
+        unlisted.put(BsdPsKeyword.PID, "4242");
+        OpenBsdOperatingSystem.putThreadCount(unlisted, Collections.emptyMap());
+        assertThat(unlisted.containsKey(BsdPsKeyword.NLWP), is(false));
     }
 
     @Test

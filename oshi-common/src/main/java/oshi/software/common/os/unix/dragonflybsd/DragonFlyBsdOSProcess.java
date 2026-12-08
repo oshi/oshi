@@ -94,8 +94,9 @@ public abstract class DragonFlyBsdOSProcess extends BsdOSProcess {
     private volatile String ucomm = "";
     // From the last status read that found it; a process's start time does not change
     private volatile long statusStartMillis = -1L;
-    // The arguments the path was last checked against
+    // The arguments the path was last checked against, and ps's command column when they were read
     private volatile List<String> pathArguments = Collections.emptyList();
+    private volatile String pathArgumentsCommand = "";
 
     /**
      * Constructs a new {@code DragonFlyBsdOSProcess}.
@@ -170,11 +171,13 @@ public abstract class DragonFlyBsdOSProcess extends BsdOSProcess {
         }
         String command = ParseUtil.getStringValueOrEmpty(psMap.get(UCOMM));
         // The NUL-separated arguments keep a path with spaces whole, which ps's space-separated column does not. Kept
-        // once read, so each refresh does not read cmdline again; an empty result, such as a failed read, is retried.
+        // while ps's command column is unchanged, so each refresh does not read cmdline again; an empty result, such as
+        // a failed read, is retried, and a new command line, such as after an exec, is read again.
         List<String> args = this.pathArguments;
-        if (args.isEmpty()) {
+        if (args.isEmpty() || !this.commandLineBackup.equals(this.pathArgumentsCommand)) {
             args = queryArguments();
             this.pathArguments = args;
+            this.pathArgumentsCommand = this.commandLineBackup;
         }
         String argv0 = args.isEmpty() ? "" : args.get(0);
         String argv0Name = argv0.substring(argv0.lastIndexOf('/') + 1);
