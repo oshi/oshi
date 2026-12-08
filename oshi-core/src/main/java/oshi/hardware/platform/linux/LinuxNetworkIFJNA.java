@@ -8,7 +8,6 @@ import static oshi.software.os.linux.LinuxOperatingSystemJNA.HAS_UDEV;
 
 import java.net.NetworkInterface;
 import java.util.List;
-import java.util.Map;
 
 import com.sun.jna.platform.linux.Udev;
 import com.sun.jna.platform.linux.Udev.UdevContext;
@@ -25,7 +24,7 @@ import oshi.util.linux.SysPath;
 @ThreadSafe
 public final class LinuxNetworkIFJNA extends LinuxNetworkIF {
 
-    LinuxNetworkIFJNA(NetworkInterface netint, Map<String, long[]> procNetDev) throws InstantiationException {
+    LinuxNetworkIFJNA(NetworkInterface netint, ProcNetDev procNetDev) throws InstantiationException {
         super(netint, queryIfModel(netint), procNetDev);
     }
 

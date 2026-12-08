@@ -51,10 +51,23 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
      * @param procNetDev every interface's counters from {@code /proc/net/dev}, read once for the whole list
      * @throws InstantiationException if the interface cannot be instantiated
      */
-    protected LinuxNetworkIF(NetworkInterface netint, String model, Map<String, long[]> procNetDev)
+    protected LinuxNetworkIF(NetworkInterface netint, String model, ProcNetDev procNetDev)
             throws InstantiationException {
         super(netint, model);
         updateAttributes(procNetDev);
+    }
+
+    /**
+     * Every interface's counters from one read of {@code /proc/net/dev}, and when it was read.
+     */
+    protected static final class ProcNetDev {
+        private final long timeStamp;
+        private final Map<String, long[]> counters;
+
+        private ProcNetDev(long timeStamp, Map<String, long[]> counters) {
+            this.timeStamp = timeStamp;
+            this.counters = counters;
+        }
     }
 
     /**
@@ -71,7 +84,7 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
          * @return the interface
          * @throws InstantiationException if the interface cannot be instantiated
          */
-        NetworkIF create(NetworkInterface netint, Map<String, long[]> procNetDev) throws InstantiationException;
+        NetworkIF create(NetworkInterface netint, ProcNetDev procNetDev) throws InstantiationException;
     }
 
     /**
@@ -82,7 +95,7 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
      * @return the interfaces
      */
     protected static List<NetworkIF> getNetworks(boolean includeLocalInterfaces, LinuxNetworkIFFactory factory) {
-        Map<String, long[]> procNetDev = queryProcNetDev();
+        ProcNetDev procNetDev = queryProcNetDev();
         return getNetworks(includeLocalInterfaces, netint -> factory.create(netint, procNetDev));
     }
 
@@ -153,7 +166,7 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
         return updateAttributes(queryProcNetDev());
     }
 
-    private synchronized boolean updateAttributes(Map<String, long[]> procNetDev) {
+    private synchronized boolean updateAttributes(ProcNetDev procNetDev) {
         String name = SysPath.NET + getName();
         try {
             File ifDir = new File(name + "/statistics");
@@ -164,12 +177,13 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
             return false;
         }
 
-        this.timeStamp = System.currentTimeMillis();
         this.ifType = FileUtil.getIntFromFile(name + "/type");
         this.connectorPresent = FileUtil.getIntFromFile(name + "/carrier") > 0;
         // One row of /proc/net/dev replaces seven of sysfs's per-counter files
-        long[] counters = procNetDev.get(getName());
+        long[] counters = procNetDev.counters.get(getName());
         if (counters != null) {
+            // The counters are as of the read, which a list shares
+            this.timeStamp = procNetDev.timeStamp;
             this.bytesRecv = counters[RX_BYTES];
             this.packetsRecv = counters[RX_PACKETS];
             this.inErrors = counters[RX_ERRS];
@@ -178,6 +192,7 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
             this.outErrors = counters[TX_ERRS];
             this.collisions = counters[TX_COLLS];
         } else {
+            this.timeStamp = System.currentTimeMillis();
             this.bytesSent = FileUtil.getUnsignedLongFromFile(name + "/statistics/tx_bytes");
             this.bytesRecv = FileUtil.getUnsignedLongFromFile(name + "/statistics/rx_bytes");
             this.packetsSent = FileUtil.getUnsignedLongFromFile(name + "/statistics/tx_packets");
@@ -197,8 +212,9 @@ public abstract class LinuxNetworkIF extends AbstractNetworkIF {
         return true;
     }
 
-    private static Map<String, long[]> queryProcNetDev() {
-        return parseProcNetDev(FileUtil.readFile(ProcPath.NET_DEV, false));
+    private static ProcNetDev queryProcNetDev() {
+        long timeStamp = System.currentTimeMillis();
+        return new ProcNetDev(timeStamp, parseProcNetDev(FileUtil.readFile(ProcPath.NET_DEV, false)));
     }
 
     /**
