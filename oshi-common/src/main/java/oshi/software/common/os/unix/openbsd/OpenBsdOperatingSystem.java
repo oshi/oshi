@@ -73,8 +73,8 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
         }
 
         // ps has no nlwp column, so one thread listing supplies every process's count; without it, each process would
-        // run its own ps to count its threads. A process missing from the listing falls back to that query.
-        Map<String, String> threadCounts = pid < 0 ? countThreadsByPid(ExecutingCommand.runNative("ps -axHo pid"))
+        // run its own ps to count its threads. A single process runs that query.
+        Map<String, Integer> threadCounts = pid < 0 ? countThreadsByPid(ExecutingCommand.runNative("ps -axHo pid"))
                 : Collections.emptyMap();
         // remove header row
         procList.remove(0);
@@ -82,9 +82,8 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
         for (String proc : procList) {
             Map<BsdPsKeyword, String> psMap = ParseUtil.stringToEnumMap(BsdPsKeyword.class,
                     OpenBsdOSProcess.PS_KEYWORDS, proc.trim(), ' ');
-            String threads = threadCounts.get(ParseUtil.getStringValueOrEmpty(psMap.get(BsdPsKeyword.PID)));
-            if (threads != null) {
-                psMap.put(BsdPsKeyword.NLWP, threads);
+            if (pid < 0) {
+                putThreadCount(psMap, threadCounts);
             }
             // Check if last (thus all) value populated
             if (psMap.containsKey(BsdPsKeyword.ARGS)) {
@@ -100,9 +99,9 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
      * Package-private for testing.
      *
      * @param psThreads the output, header first
-     * @return the number of threads of each process ID, as text, the form a {@code ps} column takes
+     * @return the number of threads of each process ID
      */
-    static Map<String, String> countThreadsByPid(List<String> psThreads) {
+    static Map<String, Integer> countThreadsByPid(List<String> psThreads) {
         Map<String, Integer> counts = new HashMap<>();
         for (String line : psThreads.subList(Math.min(1, psThreads.size()), psThreads.size())) {
             String pid = line.trim();
@@ -110,9 +109,27 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
                 counts.merge(pid, 1, Integer::sum);
             }
         }
-        Map<String, String> result = new HashMap<>();
-        counts.forEach((p, n) -> result.put(p, Integer.toString(n)));
-        return result;
+        return counts;
+    }
+
+    /**
+     * Supplies a process listing row's thread count, the {@code nlwp} column OpenBSD's {@code ps} lacks, from a thread
+     * listing. Package-private for testing.
+     * <p>
+     * A process missing from the thread listing is a zombie, which has no threads to list, or exited or started between
+     * the two listings. The listing's own {@code ps} is always one of them, having exited before the thread listing
+     * ran. Each is given one thread rather than a {@code ps} of its own to count them, which finds none and reports one
+     * too. An empty thread listing means the command failed, and adds nothing, leaving each process to count its own.
+     *
+     * @param psMap        the parsed process row
+     * @param threadCounts the number of threads of each process ID
+     */
+    static void putThreadCount(Map<BsdPsKeyword, String> psMap, Map<String, Integer> threadCounts) {
+        if (threadCounts.isEmpty()) {
+            return;
+        }
+        Integer threads = threadCounts.get(ParseUtil.getStringValueOrEmpty(psMap.get(BsdPsKeyword.PID)));
+        psMap.put(BsdPsKeyword.NLWP, threads == null ? "1" : Integer.toString(threads));
     }
 
     @Override

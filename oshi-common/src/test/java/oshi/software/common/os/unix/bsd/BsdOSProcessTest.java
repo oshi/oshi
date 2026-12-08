@@ -190,6 +190,21 @@ class BsdOSProcessTest {
     }
 
     @Test
+    void testFirstProcSplitNeverLowersTheTotal() {
+        // ps's sum and /proc's split are measured differently: on NetBSD a split totalling 8580 ms followed a ps sum of
+        // 8620 ms. Kernel time comes from the split; user time keeps the total from going backwards.
+        long[][] reads = { {}, { 1580L, 7000L } };
+        int[] call = { 0 };
+        BsdOSProcess proc = stubProcess(42, 42, "", () -> reads[Math.min(call[0]++, reads.length - 1)]);
+        proc.updateAttributes(psRow("0:08.62"));
+        assertThat(proc.getUserTime(), is(8620L));
+        proc.updateAttributes(psRow("0:08.62"));
+        assertThat(proc.getKernelTime(), is(1580L));
+        assertThat(proc.getUserTime(), is(7040L));
+        assertThat(proc.getKernelTime() + proc.getUserTime(), is(8620L));
+    }
+
+    @Test
     void testKernelTimeKeptWhenProcBecomesUnavailable() {
         // NetBSD and DragonFly split the times from /proc; ps has only their sum
         long[][] reads = { { 3000L, 5000L }, {}, { 4000L, 5000L } };

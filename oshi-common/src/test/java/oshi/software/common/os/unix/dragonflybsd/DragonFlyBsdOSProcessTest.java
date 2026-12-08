@@ -241,4 +241,15 @@ class DragonFlyBsdOSProcessTest {
                 DragonFlyBsdOSProcess.parseKernelUserTime(List.of("sh 1 0 1 1 -1,-1 noflags 1,0 3 0,0 nochan")).length,
                 is(0));
     }
+
+    @Test
+    void testParseStartTimeMillis() {
+        // The eighth field is the start time as seconds,microseconds
+        List<String> busy = List
+                .of("sh 670132 670131 670131 670131 -1,-1 noflags 1795723507,844877 3,977795 0,0 nochan "
+                        + "61873 61873 61873,61873 -");
+        assertThat(DragonFlyBsdOSProcess.parseStartTimeMillis(busy), is(1795723507000L));
+        assertThat(DragonFlyBsdOSProcess.parseStartTimeMillis(Collections.emptyList()), is(-1L));
+        assertThat(DragonFlyBsdOSProcess.parseStartTimeMillis(List.of("sh 1 0")), is(-1L));
+    }
 }
