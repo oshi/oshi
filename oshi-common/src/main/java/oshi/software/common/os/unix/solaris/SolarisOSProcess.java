@@ -14,6 +14,7 @@ import static oshi.software.os.OSProcess.State.ZOMBIE;
 import static oshi.util.Memoizer.defaultExpiration;
 import static oshi.util.Memoizer.memoize;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -82,7 +83,33 @@ public abstract class SolarisOSProcess extends AbstractProcOSProcess {
 
     @Override
     protected Pair<List<String>, Map<String, String>> queryCommandlineEnvironment() {
-        return PsInfo.queryArgsEnv(getProcessID(), psinfo.get(), this::openAddressSpace);
+        // The result is kept for the life of this object, so read psinfo afresh rather than the memoized copy, which
+        // may predate an exec. If the process execs during the read, the addresses belonged to the old image: read
+        // again with the new one.
+        int pid = getProcessID();
+        SolarisPsInfo before = PsInfo.queryPsInfo(pid);
+        Pair<List<String>, Map<String, String>> result = PsInfo.queryArgsEnv(pid, before, this::openAddressSpace);
+        SolarisPsInfo after = PsInfo.queryPsInfo(pid);
+        if (!sameImage(before, after)) {
+            result = PsInfo.queryArgsEnv(pid, after, this::openAddressSpace);
+        }
+        return result;
+    }
+
+    /**
+     * Tests whether two {@code psinfo} reads of a process describe the same program image, that is, whether it did not
+     * exec between them. An exec replaces the command and moves the argument and environment tables.
+     *
+     * @param before the earlier read, or {@code null} if it failed
+     * @param after  the later read, or {@code null} if it failed
+     * @return {@code true} if both describe the same image, or if either read failed
+     */
+    static boolean sameImage(@Nullable SolarisPsInfo before, @Nullable SolarisPsInfo after) {
+        if (before == null || after == null) {
+            return true;
+        }
+        return before.pr_argc == after.pr_argc && before.pr_argv == after.pr_argv && before.pr_envp == after.pr_envp
+                && before.pr_dmodel == after.pr_dmodel && Arrays.equals(before.pr_psargs, after.pr_psargs);
     }
 
     @Override
