@@ -10,6 +10,7 @@ import static oshi.util.Memoizer.memoize;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,6 +19,7 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.ProcAddressSpace;
 import oshi.driver.common.unix.aix.AixLwpsInfo;
 import oshi.driver.common.unix.aix.AixPerfstatProcess;
 import oshi.driver.common.unix.aix.AixPsInfo;
@@ -33,27 +35,23 @@ import oshi.util.tuples.Quartet;
 /**
  * Abstract base for AIX OSProcess. The {@code /proc} parsing, command-line/env memoization, thread enumeration, and
  * field assignment are shared (via {@link AbstractProcOSProcess}); concrete subclasses (JNA/FFM) provide the perfstat
- * lookup, the {@code rlimit} read, the affinity supplier, and the actual {@code queryArgsEnv} address-space read.
+ * lookup, the {@code rlimit} read, the affinity supplier, and the {@code /proc/<pid>/as} address space.
  */
 @ThreadSafe
 public abstract class AixOSProcess extends AbstractProcOSProcess {
 
     private final Supplier<@Nullable AixPsInfo> psinfo = memoize(this::queryPsInfoMemo, defaultExpiration());
-    private final Supplier<AixPerfstatProcess[]> procCpu;
     private final AixOperatingSystem os;
 
     /**
      * Constructs a new {@code AixOSProcess}.
      *
-     * @param pid     the process ID
-     * @param cpuMem  the CPU and memory counters for this process
-     * @param procCpu a supplier of the perfstat process array
-     * @param os      the owning operating system
+     * @param pid    the process ID
+     * @param cpuMem the CPU and memory counters for this process
+     * @param os     the owning operating system, which looks up this process's perfstat statistics on update
      */
-    protected AixOSProcess(int pid, Quartet<Long, Long, Long, Long> cpuMem, Supplier<AixPerfstatProcess[]> procCpu,
-            AixOperatingSystem os) {
+    protected AixOSProcess(int pid, Quartet<Long, Long, Long, Long> cpuMem, AixOperatingSystem os) {
         super(pid);
-        this.procCpu = procCpu;
         this.os = os;
         updateAttributes(cpuMem);
     }
@@ -64,7 +62,37 @@ public abstract class AixOSProcess extends AbstractProcOSProcess {
 
     @Override
     protected Pair<List<String>, Map<String, String>> queryCommandlineEnvironment() {
-        return queryArgsEnv(getProcessID(), psinfo.get());
+        // The result is kept for the life of this object, so read psinfo afresh rather than the memoized copy, which
+        // may predate an exec. If the process execs during the read, the addresses belonged to the old image, and if
+        // the first psinfo read failed there were none: read again with the later psinfo.
+        int pid = getProcessID();
+        AixPsInfo before = PsInfo.queryPsInfo(pid);
+        Pair<List<String>, Map<String, String>> result = PsInfo.queryArgsEnv(pid, before, this::openAddressSpace);
+        AixPsInfo after = PsInfo.queryPsInfo(pid);
+        if (!sameImage(before, after)) {
+            result = PsInfo.queryArgsEnv(pid, after, this::openAddressSpace);
+        }
+        return result;
+    }
+
+    /**
+     * Tests whether a read made with the earlier of two {@code psinfo} reads of a process stands, that is, whether the
+     * process did not exec between them. An exec replaces the command and moves the argument and environment tables.
+     *
+     * @param before the earlier read, or {@code null} if it failed
+     * @param after  the later read, or {@code null} if it failed
+     * @return {@code true} if both describe the same image, or if the later read failed; {@code false} if the image
+     *         changed, or if only the later read succeeded
+     */
+    static boolean sameImage(@Nullable AixPsInfo before, @Nullable AixPsInfo after) {
+        if (after == null) {
+            return true;
+        }
+        if (before == null) {
+            return false;
+        }
+        return before.pr_argc == after.pr_argc && before.pr_argv == after.pr_argv && before.pr_envp == after.pr_envp
+                && Arrays.equals(before.pr_psargs, after.pr_psargs);
     }
 
     @Override
@@ -117,14 +145,12 @@ public abstract class AixOSProcess extends AbstractProcOSProcess {
 
     @Override
     public boolean updateAttributes() {
-        for (AixPerfstatProcess stat : procCpu.get()) {
-            if ((int) stat.pid == getProcessID()) {
-                return updateAttributes(new Quartet<>((long) stat.ucpu_time, (long) stat.scpu_time,
-                        stat.real_inuse * 1024L, (stat.proc_real_mem_data + stat.proc_real_mem_text) * 1024L));
-            }
+        AixPerfstatProcess stat = this.os.getPerfstatProcess(getProcessID());
+        if (stat == null) {
+            this.state = INVALID;
+            return false;
         }
-        this.state = INVALID;
-        return false;
+        return updateAttributes(AixOperatingSystem.cpuMem(stat));
     }
 
     /**
@@ -173,13 +199,12 @@ public abstract class AixOSProcess extends AbstractProcOSProcess {
     }
 
     /**
-     * Performs the address-space read for command-line arguments and environment variables.
+     * Opens this process's {@code /proc/<pid>/as} address space for reading.
      *
-     * @param pid    the process id
-     * @param psinfo a populated {@link AixPsInfo}, or {@code null} if the psinfo file could not be read or parsed
-     * @return (argv list, env map) — may be empty if the address-space cannot be read
+     * @param pageSize the memory page size in bytes
+     * @return the open address space, or {@code null} if it could not be opened (e.g. insufficient permission)
      */
-    protected abstract Pair<List<String>, Map<String, String>> queryArgsEnv(int pid, @Nullable AixPsInfo psinfo);
+    protected abstract @Nullable ProcAddressSpace openAddressSpace(long pageSize);
 
     /**
      * Returns the per-process CPU affinity mask (from {@code PerfstatCpu.queryCpuAffinityMask}).

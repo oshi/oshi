@@ -8,7 +8,6 @@ import static oshi.software.os.OSProcess.State.INVALID;
 import static oshi.software.os.OSService.State.RUNNING;
 import static oshi.software.os.OSService.State.STOPPED;
 import static oshi.util.Memoizer.defaultExpiration;
-import static oshi.util.Memoizer.memoize;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -17,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -46,7 +44,8 @@ import oshi.util.tuples.Quartet;
 @ThreadSafe
 public abstract class AixOperatingSystem extends AbstractOperatingSystem {
 
-    private final Supplier<AixPerfstatProcess[]> procCpu = memoize(this::queryPerfstatProcesses, defaultExpiration());
+    private final AixProcessTable procCpu = new AixProcessTable(this::queryPerfstatProcesses,
+            this::queryPerfstatProcess, defaultExpiration(), System::nanoTime);
 
     // Boot time is constant, but the commands it is read from can fail transiently on a busy system. Caching only a
     // successful reading means such a failure is retried on the next call, rather than pinning the boot time to the
@@ -93,32 +92,30 @@ public abstract class AixOperatingSystem extends AbstractOperatingSystem {
 
     @Override
     public List<OSProcess> queryAllProcesses() {
-        return getProcessListFromProcfs(-1);
+        return getProcessListFromProcfs();
     }
 
     @Override
     public @Nullable OSProcess getProcess(int pid) {
         if (pid < 0) {
-            // A negative pid is the getProcessListFromProcfs "all processes" sentinel, not a real process
             return null;
         }
-        List<OSProcess> procs = getProcessListFromProcfs(pid);
-        return procs.isEmpty() ? null : procs.get(0);
+        AixPerfstatProcess stat = procCpu.get(pid);
+        if (stat == null) {
+            return null;
+        }
+        OSProcess proc = createProcess(pid, cpuMem(stat));
+        return proc.getState() == INVALID ? null : proc;
     }
 
-    private List<OSProcess> getProcessListFromProcfs(int pid) {
+    private List<OSProcess> getProcessListFromProcfs() {
         List<OSProcess> procs = new ArrayList<>();
-        AixPerfstatProcess[] perfstat = procCpu.get();
         Map<Integer, Quartet<Long, Long, Long, Long>> cpuMemMap = new HashMap<>();
-        for (AixPerfstatProcess stat : perfstat) {
-            int statpid = (int) stat.pid;
-            if (pid < 0 || statpid == pid) {
-                cpuMemMap.put(statpid, new Quartet<>((long) stat.ucpu_time, (long) stat.scpu_time,
-                        stat.real_inuse * 1024L, (stat.proc_real_mem_data + stat.proc_real_mem_text) * 1024L));
-            }
+        for (AixPerfstatProcess stat : procCpu.getAll()) {
+            cpuMemMap.put((int) stat.pid, cpuMem(stat));
         }
         for (Entry<Integer, Quartet<Long, Long, Long, Long>> entry : cpuMemMap.entrySet()) {
-            OSProcess proc = createProcess(entry.getKey(), entry.getValue(), procCpu);
+            OSProcess proc = createProcess(entry.getKey(), entry.getValue());
             if (proc.getState() != INVALID) {
                 procs.add(proc);
             }
@@ -126,9 +123,32 @@ public abstract class AixOperatingSystem extends AbstractOperatingSystem {
         return procs;
     }
 
+    /**
+     * Gets one process's {@code perfstat_process} statistics, querying only that process unless many are being looked
+     * up.
+     *
+     * @param pid the process ID
+     * @return the statistics, or {@code null} if there is no such process
+     */
+    @Nullable
+    AixPerfstatProcess getPerfstatProcess(int pid) {
+        return procCpu.get(pid);
+    }
+
+    /**
+     * Arranges a process's statistics as the (userTime, kernelTime, residentSetSize, privateResidentMemory) quartet.
+     *
+     * @param stat the statistics
+     * @return the quartet, in milliseconds and bytes
+     */
+    static Quartet<Long, Long, Long, Long> cpuMem(AixPerfstatProcess stat) {
+        return new Quartet<>((long) stat.ucpu_time, (long) stat.scpu_time, stat.real_inuse * 1024L,
+                (stat.proc_real_mem_data + stat.proc_real_mem_text) * 1024L);
+    }
+
     @Override
     public int getProcessCount() {
-        return procCpu.get().length;
+        return queryPerfstatProcessCount();
     }
 
     @Override
@@ -142,7 +162,7 @@ public abstract class AixOperatingSystem extends AbstractOperatingSystem {
     @Override
     public int getThreadCount() {
         long tc = 0L;
-        for (AixPerfstatProcess proc : procCpu.get()) {
+        for (AixPerfstatProcess proc : procCpu.getAll()) {
             tc += proc.num_threads;
         }
         return (int) tc;
@@ -267,6 +287,21 @@ public abstract class AixOperatingSystem extends AbstractOperatingSystem {
     protected abstract AixPerfstatProcess[] queryPerfstatProcesses();
 
     /**
+     * Queries one process's usage statistics via {@code perfstat_process}.
+     *
+     * @param pid the process ID
+     * @return the statistics, or {@code null} if there is no such process
+     */
+    protected abstract @Nullable AixPerfstatProcess queryPerfstatProcess(int pid);
+
+    /**
+     * Queries the number of processes via {@code perfstat_process}, without reading their statistics.
+     *
+     * @return the number of processes
+     */
+    protected abstract int queryPerfstatProcessCount();
+
+    /**
      * Returns the raw {@code OSBuild} string from the partition configuration, or an empty string if unavailable.
      *
      * @return the raw OS build string
@@ -283,11 +318,9 @@ public abstract class AixOperatingSystem extends AbstractOperatingSystem {
     /**
      * Creates a platform-specific {@code OSProcess} for the given process.
      *
-     * @param pid     the process ID
-     * @param cpuMem  the perfstat-derived (userTime, kernelTime, residentSetSize, privateResidentMemory) quartet
-     * @param procCpu the memoized perfstat process array, used by the process to refresh its own attributes
+     * @param pid    the process ID
+     * @param cpuMem the perfstat-derived (userTime, kernelTime, residentSetSize, privateResidentMemory) quartet
      * @return the OSProcess
      */
-    protected abstract OSProcess createProcess(int pid, Quartet<Long, Long, Long, Long> cpuMem,
-            Supplier<AixPerfstatProcess[]> procCpu);
+    protected abstract OSProcess createProcess(int pid, Quartet<Long, Long, Long, Long> cpuMem);
 }

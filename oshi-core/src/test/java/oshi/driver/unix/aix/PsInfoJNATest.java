@@ -21,11 +21,12 @@ import oshi.SystemInfo;
 import oshi.driver.common.unix.aix.AixLwpsInfo;
 import oshi.driver.common.unix.aix.AixPsInfo;
 import oshi.driver.common.unix.aix.PsInfo;
+import oshi.driver.unix.ProcAddressSpaceReader;
+import oshi.jna.platform.unix.AixLibc;
 import oshi.software.os.OperatingSystem;
 import oshi.util.Constants;
 import oshi.util.ParseUtil;
 import oshi.util.tuples.Pair;
-import oshi.util.tuples.Triplet;
 
 @EnabledOnOs(OS.AIX)
 class PsInfoJNATest {
@@ -37,10 +38,9 @@ class PsInfoJNATest {
         assertNotNull(psinfo, "psinfo should be readable for the current process");
         assertThat("Process ID in structure should match PID", psinfo.pr_pid, is((long) pid));
 
-        Triplet<Integer, Long, Long> addrs = PsInfo.queryArgsEnvAddrs(pid, psinfo);
-        assertNotNull(addrs);
-        Pair<List<String>, Map<String, String>> argsEnv = PsInfoJNA.queryArgsEnv(pid, psinfo);
-        assertThat("Arg list size should match argc", argsEnv.getA().size(), is(addrs.getA().intValue()));
+        Pair<List<String>, Map<String, String>> argsEnv = PsInfo.queryArgsEnv(pid, psinfo,
+                pageSize -> ProcAddressSpaceReader.open(AixLibc.INSTANCE, pid, pageSize, PsInfo.MAX_ARG_BYTES));
+        assertThat("Arg list size should match argc", argsEnv.getA().size(), is(psinfo.pr_argc));
 
         // A thread that has just ended can stay listed after its lwpsinfo is gone, as the executor thread of a test
         // with a timeout does, so only the current thread must be readable
