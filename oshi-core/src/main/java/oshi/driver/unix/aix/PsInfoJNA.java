@@ -57,7 +57,8 @@ public final class PsInfoJNA {
         Triplet<Integer, Long, Long> addrs = PsInfo.queryArgsEnvAddrs(pid, psinfo);
         if (addrs != null) {
             // Open the address space for reading (buffered a page at a time)
-            try (ProcAddressSpaceReader reader = ProcAddressSpaceReader.open(LIBC, pid, PAGE_SIZE)) {
+            try (ProcAddressSpaceReader reader = ProcAddressSpaceReader.open(LIBC, pid, PAGE_SIZE,
+                    PsInfo.MAX_ARG_BYTES)) {
                 if (reader == null) {
                     return new Pair<>(args, env);
                 }

@@ -6,28 +6,45 @@ package oshi.driver.common.unix.solaris;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.LongFunction;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.ProcAddressSpace;
+import oshi.util.ExecutingCommand;
 import oshi.util.FileUtil;
+import oshi.util.Memoizer;
+import oshi.util.ParseUtil;
+import oshi.util.tuples.Pair;
 
 /**
- * Shared utility to parse the pure-Java parts of Solaris {@code /proc/<pid>/psinfo},
- * {@code /proc/<pid>/lwp/<tid>/lwpsinfo}, and {@code /proc/<pid>/usage}.
- * <p>
- * The argument/environment reads differ between implementations and live in the JNA
- * ({@code oshi.driver.unix.solaris.PsInfoJNA}, via {@code pread} on {@code /proc/<pid>/as}) and FFM
- * ({@code oshi.driver.unix.solaris.PsInfoFFM}, via {@code pargs}) drivers respectively.
+ * Shared utility to parse Solaris {@code /proc/<pid>/psinfo}, {@code /proc/<pid>/lwp/<tid>/lwpsinfo} and
+ * {@code /proc/<pid>/usage}, and to read a process's arguments and environment from {@code /proc/<pid>/as} through a
+ * {@link ProcAddressSpace} the JNA or FFM backend opens.
  */
 @ThreadSafe
 public final class PsInfo {
 
     private static final Logger LOG = LoggerFactory.getLogger(PsInfo.class);
+
+    /**
+     * The size of a process's exec argument area: the 2 MiB that Solaris allows a 64-bit process for its arguments and
+     * environment together ({@code NCARGS64}).
+     */
+    public static final int MAX_ARG_BYTES = 0x200000;
+
+    private static final Supplier<Long> PAGE_SIZE = Memoizer
+            .memoize(() -> ParseUtil.parseLongOrDefault(ExecutingCommand.getFirstAnswer("pagesize"), 4096L));
 
     private PsInfo() {
     }
@@ -115,6 +132,86 @@ public final class PsInfo {
             LOG.debug("Failed to parse lwp usage for pid {} tid {}", pid, tid, e);
             return null;
         }
+    }
+
+    /**
+     * Gets the memory page size, from the {@code pagesize} command on first use.
+     *
+     * @return the page size in bytes
+     */
+    public static long pageSize() {
+        return PAGE_SIZE.get();
+    }
+
+    /**
+     * Reads a process's arguments and environment from its address space, at the addresses its {@code psinfo} gives.
+     *
+     * @param pid    the process ID
+     * @param psinfo the process's {@code psinfo}, or {@code null} if it could not be read
+     * @param opener opens {@code /proc/<pid>/as} with buffers of the given page size, returning {@code null} if it
+     *               cannot be opened
+     * @return a pair of the argument list and the environment map, both empty if they could not be read
+     */
+    public static Pair<List<String>, Map<String, String>> queryArgsEnv(int pid, @Nullable SolarisPsInfo psinfo,
+            LongFunction<@Nullable ProcAddressSpace> opener) {
+        List<String> args = new ArrayList<>();
+        Map<String, String> env = new LinkedHashMap<>();
+        if (psinfo == null) {
+            LOG.trace("Failed to read psinfo file for pid: {} ", pid);
+            return new Pair<>(args, env);
+        }
+        int argc = psinfo.pr_argc;
+        long argv = psinfo.pr_argv;
+        long envp = psinfo.pr_envp;
+        // Process data model 1 = 32 bit, 2 = 64 bit
+        long increment = psinfo.pr_dmodel * 4L;
+        // The argv table and its null terminator immediately precede envp. A process may have no arguments; each one
+        // takes at least its terminating byte of the exec argument area.
+        if (argc < 0 || argc > MAX_ARG_BYTES || increment == 0 || increment != (envp - argv) / (argc + 1)) {
+            LOG.trace("Failed argument table sanity check: argc={} dm={} diff={}", argc, psinfo.pr_dmodel, envp - argv);
+            return new Pair<>(args, env);
+        }
+        try (ProcAddressSpace reader = opener.apply(pageSize())) {
+            if (reader == null) {
+                return new Pair<>(args, env);
+            }
+            // Read the pointers to the arg strings. We know argc so we can count them.
+            long[] argp = new long[argc];
+            long offset = argv;
+            for (int i = 0; i < argc; i++) {
+                argp[i] = reader.readPointer(offset, increment);
+                offset += increment;
+            }
+            // Also read the pointers to the env strings. We don't know how many, so stop at the null pointer. Each
+            // string takes at least its terminating byte of the exec argument area, which bounds their number if the
+            // null pointer is never found.
+            List<Long> envPtrList = new ArrayList<>();
+            offset = envp;
+            for (int i = 0; i < MAX_ARG_BYTES; i++) {
+                long addr = reader.readPointer(offset, increment);
+                if (addr == 0) {
+                    break;
+                }
+                envPtrList.add(addr);
+                offset += increment;
+            }
+            // Now read the arg strings
+            for (int i = 0; i < argp.length && argp[i] != 0; i++) {
+                String argStr = reader.readString(argp[i]);
+                if (!argStr.isEmpty()) {
+                    args.add(argStr);
+                }
+            }
+            // And now read the env strings
+            for (Long envPtr : envPtrList) {
+                String envStr = reader.readString(envPtr);
+                int idx = envStr.indexOf('=');
+                if (idx > 0) {
+                    env.put(envStr.substring(0, idx), envStr.substring(idx + 1));
+                }
+            }
+        }
+        return new Pair<>(args, env);
     }
 
     /**

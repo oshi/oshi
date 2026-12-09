@@ -4,17 +4,17 @@
  */
 package oshi.software.os.unix.solaris;
 
-import java.util.List;
-import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 import com.sun.jna.platform.unix.Resource;
 
 import oshi.annotation.concurrent.ThreadSafe;
-import oshi.driver.unix.solaris.PsInfoJNA;
+import oshi.driver.common.unix.ProcAddressSpace;
+import oshi.driver.common.unix.solaris.PsInfo;
+import oshi.driver.unix.ProcAddressSpaceReader;
 import oshi.jna.platform.unix.SolarisLibc;
 import oshi.software.common.os.unix.solaris.SolarisOSProcess;
 import oshi.software.os.OSThread;
-import oshi.util.tuples.Pair;
 
 /**
  * JNA-backed Solaris OSProcess.
@@ -31,8 +31,8 @@ public final class SolarisOSProcessJNA extends SolarisOSProcess {
     }
 
     @Override
-    protected Pair<List<String>, Map<String, String>> queryArgsEnv() {
-        return PsInfoJNA.queryArgsEnv(getProcessID(), getPsInfo());
+    protected @Nullable ProcAddressSpace openAddressSpace(long pageSize) {
+        return ProcAddressSpaceReader.open(SolarisLibc.INSTANCE, getProcessID(), pageSize, PsInfo.MAX_ARG_BYTES);
     }
 
     @Override
@@ -49,7 +49,7 @@ public final class SolarisOSProcessJNA extends SolarisOSProcess {
             }
             return -1L;
         } else {
-            return getProcessOpenFileLimit(getProcessID(), 1);
+            return getProcessOpenFileLimit(1);
         }
     }
 
@@ -62,7 +62,7 @@ public final class SolarisOSProcessJNA extends SolarisOSProcess {
             }
             return -1L;
         } else {
-            return getProcessOpenFileLimit(getProcessID(), 2);
+            return getProcessOpenFileLimit(2);
         }
     }
 }

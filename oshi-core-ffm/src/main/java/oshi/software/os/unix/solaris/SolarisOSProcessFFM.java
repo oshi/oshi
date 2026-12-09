@@ -8,19 +8,19 @@ import static oshi.ffm.ForeignFunctions.callInArenaLongOrDefault;
 import static oshi.util.LogLevel.WARN;
 
 import java.lang.foreign.MemorySegment;
-import java.util.List;
-import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
-import oshi.driver.unix.solaris.PsInfoFFM;
+import oshi.driver.common.unix.ProcAddressSpace;
+import oshi.driver.common.unix.solaris.PsInfo;
+import oshi.driver.unix.ProcAddressSpaceFFM;
 import oshi.ffm.platform.unix.PosixLibcFunctions;
 import oshi.ffm.platform.unix.solaris.SolarisLibcFunctions;
 import oshi.software.common.os.unix.solaris.SolarisOSProcess;
 import oshi.software.os.OSThread;
-import oshi.util.tuples.Pair;
 
 /**
  * FFM-backed Solaris OSProcess.
@@ -39,8 +39,8 @@ public final class SolarisOSProcessFFM extends SolarisOSProcess {
     }
 
     @Override
-    protected Pair<List<String>, Map<String, String>> queryArgsEnv() {
-        return PsInfoFFM.queryArgsEnv(getProcessID());
+    protected @Nullable ProcAddressSpace openAddressSpace(long pageSize) {
+        return ProcAddressSpaceFFM.open(getProcessID(), pageSize, PsInfo.MAX_ARG_BYTES);
     }
 
     @Override
@@ -53,7 +53,7 @@ public final class SolarisOSProcessFFM extends SolarisOSProcess {
         if (getProcessID() == this.os.getProcessId()) {
             return rlimitNofile(true);
         } else {
-            return getProcessOpenFileLimit(getProcessID(), 1);
+            return getProcessOpenFileLimit(1);
         }
     }
 
@@ -62,7 +62,7 @@ public final class SolarisOSProcessFFM extends SolarisOSProcess {
         if (getProcessID() == this.os.getProcessId()) {
             return rlimitNofile(false);
         } else {
-            return getProcessOpenFileLimit(getProcessID(), 2);
+            return getProcessOpenFileLimit(2);
         }
     }
 

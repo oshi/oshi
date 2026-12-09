@@ -7,10 +7,14 @@ package oshi.software.common.os.unix.solaris;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+
+import oshi.driver.common.unix.solaris.SolarisPsInfo;
 
 class SolarisOSProcessTest {
 
@@ -79,5 +83,29 @@ class SolarisOSProcessTest {
     @Test
     void testParsePsrinfoEmpty() {
         assertThat(SolarisOSProcess.parsePsrinfo(Collections.emptyList()), is(0L));
+    }
+
+    @Test
+    void testSameImage() {
+        SolarisPsInfo before = psinfo("/bin/sh -c ls", 0x1000L);
+        assertThat(SolarisOSProcess.sameImage(before, psinfo("/bin/sh -c ls", 0x1000L)), is(true));
+        // An exec moves the tables or changes the command
+        assertThat(SolarisOSProcess.sameImage(before, psinfo("/bin/sh -c ls", 0x2000L)), is(false));
+        assertThat(SolarisOSProcess.sameImage(before, psinfo("ls", 0x1000L)), is(false));
+        // A failed later read is no evidence of an exec; a failed earlier read calls for another try with the later one
+        assertThat(SolarisOSProcess.sameImage(before, null), is(true));
+        assertThat(SolarisOSProcess.sameImage(null, null), is(true));
+        assertThat(SolarisOSProcess.sameImage(null, before), is(false));
+    }
+
+    private static SolarisPsInfo psinfo(String psargs, long argv) {
+        SolarisPsInfo info = new SolarisPsInfo(ByteBuffer.allocate(1024));
+        byte[] bytes = psargs.getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(bytes, 0, info.pr_psargs, 0, bytes.length);
+        info.pr_argc = 3;
+        info.pr_argv = argv;
+        info.pr_envp = argv + 32;
+        info.pr_dmodel = 2;
+        return info;
     }
 }

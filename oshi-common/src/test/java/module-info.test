@@ -73,6 +73,10 @@
 --add-opens
   com.github.oshi.common/oshi.util.common.platform.unix.dragonflybsd=org.junit.platform.commons
 --add-opens
+  com.github.oshi.common/oshi.driver.common.unix=org.junit.platform.commons
+--add-opens
+  com.github.oshi.common/oshi.driver.common.unix.solaris=org.junit.platform.commons
+--add-opens
   com.github.oshi.common/oshi.driver.common.unix.solaris.disk=org.junit.platform.commons
 --add-opens
   com.github.oshi.common/oshi.hardware.common.platform.unix.dragonflybsd=org.junit.platform.commons
