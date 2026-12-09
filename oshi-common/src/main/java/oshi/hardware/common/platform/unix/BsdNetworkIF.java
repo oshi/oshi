@@ -7,6 +7,7 @@ package oshi.hardware.common.platform.unix;
 import java.net.NetworkInterface;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -287,27 +288,30 @@ public final class BsdNetworkIF extends AbstractNetworkIF {
     /**
      * Finds an interface's row among those {@link #parseNetstatAll(List)} parsed: the row printed with its full name,
      * or else the only row whose printed name fills the Name column and begins the full name, and so may be it cut
-     * short. Package-private for testing.
+     * short. A cut name stands for this interface only if no other interface's name begins with it too, since
+     * {@code netstat} may not have listed every interface {@code ifconfig} later did. Package-private for testing.
      *
-     * @param rows  the rows, keyed by printed name
-     * @param name  the interface's full name
-     * @param width the width of the Name column, from {@link #nameWidth(List)}
+     * @param rows      the rows, keyed by printed name
+     * @param name      the interface's full name
+     * @param width     the width of the Name column, from {@link #nameWidth(List)}
+     * @param fullNames the full names of every interface
      * @return the row's counters, or an empty map if no row is certainly this interface's
      */
-    static Map<String, Long> findRow(Map<String, Map<String, Long>> rows, String name, int width) {
+    static Map<String, Long> findRow(Map<String, Map<String, Long>> rows, String name, int width,
+            Collection<String> fullNames) {
         Map<String, Long> exact = rows.get(name);
         if (exact != null) {
             return Collections.unmodifiableMap(exact);
         }
-        Map<String, Long> found = Collections.emptyMap();
-        int matches = 0;
-        for (Map.Entry<String, Map<String, Long>> e : rows.entrySet()) {
-            if (e.getKey().length() == width && name.length() > width && name.startsWith(e.getKey())) {
-                found = e.getValue();
-                matches++;
-            }
+        if (width <= 0 || name.length() <= width) {
+            return Collections.emptyMap();
         }
-        return matches == 1 ? Collections.unmodifiableMap(found) : Collections.emptyMap();
+        String cut = name.substring(0, width);
+        Map<String, Long> found = rows.get(cut);
+        if (found == null || fullNames.stream().filter(n -> n.startsWith(cut)).count() != 1) {
+            return Collections.emptyMap();
+        }
+        return Collections.unmodifiableMap(found);
     }
 
     /**
@@ -374,9 +378,9 @@ public final class BsdNetworkIF extends AbstractNetworkIF {
         }
 
         Map<String, Long> getStats(String name) {
-            Map<String, Long> stats = new HashMap<>(findRow(this.bytes, name, this.bytesWidth));
+            Map<String, Long> stats = new HashMap<>(findRow(this.bytes, name, this.bytesWidth, this.ifconfig.keySet()));
             if (!stats.isEmpty() && !stats.containsKey("Ipkts")) {
-                Map<String, Long> pkts = findRow(this.packets, name, this.packetsWidth);
+                Map<String, Long> pkts = findRow(this.packets, name, this.packetsWidth, this.ifconfig.keySet());
                 if (pkts.isEmpty()) {
                     return new HashMap<>();
                 }
