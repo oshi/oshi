@@ -286,10 +286,10 @@ public final class BsdNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Finds an interface's row among those {@link #parseNetstatAll(List)} parsed: the row printed with its full name,
-     * or else the only row whose printed name fills the Name column and begins the full name, and so may be it cut
-     * short. A cut name stands for this interface only if no other interface's name begins with it too, since
-     * {@code netstat} may not have listed every interface {@code ifconfig} later did. Package-private for testing.
+     * Finds an interface's row among those {@link #parseNetstatAll(List)} parsed. A name narrower than the Name column
+     * is printed whole and matched exactly. A name that fills the column may have been cut short, so its row is taken
+     * only if no other interface's name begins the same way, since {@code netstat} may not have listed every interface
+     * {@code ifconfig} later did. Package-private for testing.
      *
      * @param rows      the rows, keyed by printed name
      * @param name      the interface's full name
@@ -299,13 +299,13 @@ public final class BsdNetworkIF extends AbstractNetworkIF {
      */
     static Map<String, Long> findRow(Map<String, Map<String, Long>> rows, String name, int width,
             Collection<String> fullNames) {
-        Map<String, Long> exact = rows.get(name);
-        if (exact != null) {
-            return Collections.unmodifiableMap(exact);
+        if (width <= 0 || name.length() < width) {
+            // Printed whole
+            Map<String, Long> exact = rows.get(name);
+            return exact == null ? Collections.emptyMap() : Collections.unmodifiableMap(exact);
         }
-        if (width <= 0 || name.length() <= width) {
-            return Collections.emptyMap();
-        }
+        // A name filling the column may have been cut, so the row is this interface's only if no other name could
+        // have printed the same way
         String cut = name.substring(0, width);
         Map<String, Long> found = rows.get(cut);
         if (found == null || fullNames.stream().filter(n -> n.startsWith(cut)).count() != 1) {

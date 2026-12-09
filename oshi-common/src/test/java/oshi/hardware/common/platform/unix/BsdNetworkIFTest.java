@@ -383,6 +383,9 @@ class BsdNetworkIFTest {
         assertThat(BsdNetworkIF.findRow(rows, "vlan10", 5, List.of("vlan10")), hasEntry("Ibytes", 100L));
         assertThat(BsdNetworkIF.findRow(rows, "vlan10", 5, List.of("vlan10", "vlan11")), is(anEmptyMap()));
         assertThat(BsdNetworkIF.findRow(rows, "vlan11", 5, List.of("vlan10", "vlan11")), is(anEmptyMap()));
+        // A name exactly as wide as the column may be complete or cut, so it needs the same check
+        assertThat(BsdNetworkIF.findRow(rows, "vlan1", 5, List.of("vlan1")), hasEntry("Ibytes", 100L));
+        assertThat(BsdNetworkIF.findRow(rows, "vlan1", 5, List.of("vlan1", "vlan10")), is(anEmptyMap()));
     }
 
     @Test
