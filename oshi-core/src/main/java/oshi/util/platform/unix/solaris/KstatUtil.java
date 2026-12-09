@@ -8,6 +8,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -17,6 +19,7 @@ import org.slf4j.LoggerFactory;
 
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
+import com.sun.jna.Structure;
 import com.sun.jna.platform.unix.solaris.Kstat2;
 import com.sun.jna.platform.unix.solaris.Kstat2.Kstat2Handle;
 import com.sun.jna.platform.unix.solaris.Kstat2.Kstat2Map;
@@ -48,7 +51,25 @@ public final class KstatUtil {
     @GuardedBy("CHAIN")
     private static @Nullable Pointer kstatCtl = null;
 
+    private static final String US_ASCII = StandardCharsets.US_ASCII.name();
+
+    // The instances queryKstat2List found for each pattern. Finding them means probing for instances until 256 in a row
+    // are missing, each miss a thrown exception, and processor IDs need not start at 0. The processor count is fixed
+    // when OSHI first reads it, so later queries look up only the instances found the first time.
+    private static final Map<String, int[]> INSTANCES = new ConcurrentHashMap<>();
+
     private KstatUtil() {
+    }
+
+    /**
+     * The offsets in {@code kstat_t} of the fields a chain walk compares, from JNA's own layout of the structure.
+     */
+    private static final class KstatFields extends Kstat {
+        private static final KstatFields LAYOUT = new KstatFields();
+        static final long NEXT = LAYOUT.fieldOffset("ks_next");
+        static final long MODULE = LAYOUT.fieldOffset("ks_module");
+        static final long INSTANCE = LAYOUT.fieldOffset("ks_instance");
+        static final long NAME = LAYOUT.fieldOffset("ks_name");
     }
 
     /**
@@ -126,11 +147,19 @@ public final class KstatUtil {
         @GuardedBy("CHAIN")
         public List<Kstat> lookupAll(@Nullable String module, int instance, @Nullable String name) {
             List<Kstat> kstats = new ArrayList<>();
-            for (Kstat ksp = SolarisLibKstat.INSTANCE.kstat_lookup(localCtlRef, module, instance,
-                    name); ksp != null; ksp = ksp.next()) {
-                if ((module == null || module.equals(Native.toString(ksp.ks_module, StandardCharsets.US_ASCII)))
-                        && (instance < 0 || instance == ksp.ks_instance)
-                        && (name == null || name.equals(Native.toString(ksp.ks_name, StandardCharsets.US_ASCII)))) {
+            Kstat first = SolarisLibKstat.INSTANCE.kstat_lookup(localCtlRef, module, instance, name);
+            if (first == null) {
+                return kstats;
+            }
+            kstats.add(first);
+            // The chain runs on past the first match to its end, thousands of entries. Read only the fields compared,
+            // and build a structure only for a match: Kstat.next() reads every field of every entry.
+            for (Pointer p = first.ks_next; p != null; p = p.getPointer(KstatFields.NEXT)) {
+                if ((module == null || module.equals(p.getString(KstatFields.MODULE, US_ASCII)))
+                        && (instance < 0 || instance == p.getInt(KstatFields.INSTANCE))
+                        && (name == null || name.equals(p.getString(KstatFields.NAME, US_ASCII)))) {
+                    Kstat ksp = Structure.newInstance(Kstat.class, p);
+                    ksp.read();
                     kstats.add(ksp);
                 }
             }
@@ -276,7 +305,8 @@ public final class KstatUtil {
         KstatUtil.CHAIN.lock();
         try {
             matchers.addMatcher(Kstat2.KSTAT2_M_STRING, mapStr);
-            Kstat2Handle handle = new Kstat2Handle();
+            // The matcher limits the handle's snapshot to this map, which is most of the cost of opening one
+            Kstat2Handle handle = new Kstat2Handle(matchers);
             try {
                 Kstat2Map map = handle.lookupMap(mapStr);
                 for (int i = 0; i < names.length; i++) {
@@ -295,7 +325,8 @@ public final class KstatUtil {
     }
 
     /**
-     * Query Kstat2 iterating over maps using a wildcard indicating a 0-indexed list, such as a cpu.
+     * Query Kstat2 iterating over maps using a wildcard for a numbered instance, such as a cpu. The first query of a
+     * pattern probes for its instances; later queries of the pattern look up only the instances that one found.
      *
      * @param beforeStr The part of the string before the wildcard
      * @param afterStr  The part of the string after the wildcard
@@ -308,39 +339,61 @@ public final class KstatUtil {
                     "Kstat2 requires Solaris 11.4+. Use SolarisOperatingSystemJNA#HAS_KSTAT2 to test this.");
         }
         List<Object[]> results = new ArrayList<>();
-        int s = 0;
-        int consecutiveMisses = 0;
+        String glob = beforeStr + "*" + afterStr;
         Kstat2MatcherList matchers = new Kstat2MatcherList();
         KstatUtil.CHAIN.lock();
         try {
-            matchers.addMatcher(Kstat2.KSTAT2_M_GLOB, beforeStr + "*" + afterStr);
-            Kstat2Handle handle = new Kstat2Handle();
+            matchers.addMatcher(Kstat2.KSTAT2_M_GLOB, glob);
+            Kstat2Handle handle = new Kstat2Handle(matchers);
             try {
-                for (s = 0; consecutiveMisses < 256; s++) {
-                    boolean hit = false;
-                    try {
-                        Object[] result = new Object[names.length];
-                        Kstat2Map map = handle.lookupMap(beforeStr + s + afterStr);
-                        for (int i = 0; i < names.length; i++) {
-                            result[i] = map.getValue(names[i]);
+                int[] known = INSTANCES.get(glob);
+                if (known == null) {
+                    List<Integer> found = new ArrayList<>();
+                    int consecutiveMisses = 0;
+                    for (int s = 0; consecutiveMisses < 256; s++) {
+                        Object @Nullable [] result = lookupKstat2(handle, beforeStr + s + afterStr, names);
+                        if (result == null) {
+                            consecutiveMisses++;
+                        } else {
+                            results.add(result);
+                            found.add(s);
+                            consecutiveMisses = 0;
                         }
-                        results.add(result);
-                        hit = true;
-                    } catch (Kstat2StatusException e) {
-                        // Instance s is not present
                     }
-                    // Update the miss counter in normal control flow so the loop has a normal termination condition
-                    consecutiveMisses = hit ? 0 : consecutiveMisses + 1;
+                    if (!found.isEmpty()) {
+                        INSTANCES.put(glob, found.stream().mapToInt(Integer::intValue).toArray());
+                    }
+                } else {
+                    for (int s : known) {
+                        Object @Nullable [] result = lookupKstat2(handle, beforeStr + s + afterStr, names);
+                        if (result != null) {
+                            results.add(result);
+                        }
+                    }
                 }
             } finally {
                 handle.close();
             }
         } catch (Kstat2StatusException e) {
-            LOG.debug("Failed to initialize kstat2 handle for {}", beforeStr + "*" + afterStr, e);
+            LOG.debug("Failed to initialize kstat2 handle for {}", glob, e);
         } finally {
             KstatUtil.CHAIN.unlock();
             matchers.free();
         }
         return results;
+    }
+
+    private static Object @Nullable [] lookupKstat2(Kstat2Handle handle, String mapStr, String... names) {
+        try {
+            Kstat2Map map = handle.lookupMap(mapStr);
+            Object[] result = new Object[names.length];
+            for (int i = 0; i < names.length; i++) {
+                result[i] = map.getValue(names[i]);
+            }
+            return result;
+        } catch (Kstat2StatusException e) {
+            // This instance is not present
+            return null;
+        }
     }
 }

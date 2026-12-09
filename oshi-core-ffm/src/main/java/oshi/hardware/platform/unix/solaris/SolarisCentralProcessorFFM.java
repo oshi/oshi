@@ -83,12 +83,15 @@ final class SolarisCentralProcessorFFM extends SolarisCentralProcessor {
     public long[] queryCurrentFreq() {
         long[] freqs = new long[getLogicalProcessorCount()];
         Arrays.fill(freqs, -1);
+        // One walk in chain order, as for the ticks. Instance numbers are processor IDs, which need not start at 0
+        int cpu = -1;
         try (KstatChain kc = KstatUtilFFM.openChain()) {
-            for (int i = 0; i < freqs.length; i++) {
-                for (MemorySegment ksp : kc.lookupAll(CPU_INFO, i, null)) {
-                    if (ksp.address() != 0L && kc.read(ksp)) {
-                        freqs[i] = KstatUtilFFM.dataLookupLong(ksp, "current_clock_Hz");
-                    }
+            for (MemorySegment ksp : kc.lookupAll(CPU_INFO, -1, null)) {
+                if (++cpu >= freqs.length) {
+                    break;
+                }
+                if (kc.read(ksp)) {
+                    freqs[cpu] = KstatUtilFFM.dataLookupLong(ksp, "current_clock_Hz");
                 }
             }
         }
@@ -99,7 +102,7 @@ final class SolarisCentralProcessorFFM extends SolarisCentralProcessor {
     public long queryMaxFreq() {
         long max = -1L;
         try (KstatChain kc = KstatUtilFFM.openChain()) {
-            for (MemorySegment ksp : kc.lookupAll(CPU_INFO, 0, null)) {
+            for (MemorySegment ksp : kc.lookupAll(CPU_INFO, -1, null)) {
                 if (kc.read(ksp)) {
                     String suppFreq = KstatUtilFFM.dataLookupString(ksp, "supported_frequencies_Hz");
                     if (!suppFreq.isEmpty()) {
