@@ -4,9 +4,13 @@
  */
 package oshi.hardware.common.platform.unix.netbsd;
 
+import static oshi.util.Memoizer.memoizeOnceValid;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -39,6 +43,12 @@ public class NetBsdCentralProcessor extends BsdCentralProcessor {
     private static final int CP_SYS = 2;
     private static final int CP_INTR = 3;
     private static final int CP_IDLE = 4;
+
+    private static final String CP_TIME = "kern.cp_time.";
+
+    // Every source is fixed: the TSC rate, the processor name or the SMBIOS frequency. A failed read is retried
+    private final Supplier<Long> currentFreq = memoizeOnceValid(() -> queryFreq(queryCpuName()), freq -> freq > 0L,
+            TimeUnit.MINUTES.toNanos(1));
 
     @Override
     protected int sysctl(String name, int def) {
@@ -108,7 +118,7 @@ public class NetBsdCentralProcessor extends BsdCentralProcessor {
 
     @Override
     protected long[] queryCurrentFreq() {
-        return new long[] { queryFreq(queryCpuName()) };
+        return new long[] { currentFreq.get() };
     }
 
     private static String queryCpuName() {
@@ -191,11 +201,62 @@ public class NetBsdCentralProcessor extends BsdCentralProcessor {
 
     @Override
     protected long[][] queryProcessorCpuLoadTicks() {
-        long[][] ticks = new long[getLogicalProcessorCount()][];
-        for (int cpu = 0; cpu < ticks.length; cpu++) {
-            ticks[cpu] = cpTimeToTicks(queryCpTime(cpu));
+        int count = getLogicalProcessorCount();
+        long[][] ticks = new long[count][];
+        if (hasNativeCpTime()) {
+            for (int cpu = 0; cpu < count; cpu++) {
+                ticks[cpu] = cpTimeToTicks(queryCpTime(cpu));
+            }
+            return ticks;
+        }
+        // One sysctl command names every processor's node, rather than one command for each
+        StringBuilder cmd = new StringBuilder("sysctl");
+        for (int cpu = 0; cpu < count; cpu++) {
+            cmd.append(' ').append(CP_TIME).append(cpu);
+        }
+        long[][] cpTimes = parseCpTimes(ExecutingCommand.runNative(cmd.toString()), count);
+        for (int cpu = 0; cpu < count; cpu++) {
+            ticks[cpu] = cpTimeToTicks(cpTimes[cpu]);
         }
         return ticks;
+    }
+
+    /**
+     * Whether {@link #queryCpTime(int)} reads the counters through a native {@code sysctl} call rather than a command,
+     * so that reading each processor separately costs no more than reading them together.
+     *
+     * @return true if the counters are read natively; false here, where every read runs {@code sysctl}
+     */
+    protected boolean hasNativeCpTime() {
+        return false;
+    }
+
+    /**
+     * Parses the output of {@code sysctl kern.cp_time.0 kern.cp_time.1 ...}, one {@code kern.cp_time.N: user = ...}
+     * line per processor, into each processor's counters. Package-private for testing.
+     *
+     * @param lines the lines emitted by {@code sysctl}
+     * @param count the number of processors
+     * @return the counters of each processor, as {@link #parseCpTime(String)} gives them; all zero for a processor with
+     *         no line
+     */
+    static long[][] parseCpTimes(List<String> lines, int count) {
+        long[][] cpTimes = new long[count][];
+        for (String line : lines) {
+            int colon = line.indexOf(':');
+            if (colon > CP_TIME.length() && line.startsWith(CP_TIME)) {
+                int cpu = ParseUtil.parseIntOrDefault(line.substring(CP_TIME.length(), colon), -1);
+                if (cpu >= 0 && cpu < count) {
+                    cpTimes[cpu] = parseCpTime(line);
+                }
+            }
+        }
+        for (int cpu = 0; cpu < count; cpu++) {
+            if (cpTimes[cpu] == null) {
+                cpTimes[cpu] = new long[CPUSTATES];
+            }
+        }
+        return cpTimes;
     }
 
     /**

@@ -15,8 +15,8 @@ import org.slf4j.LoggerFactory;
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.ffm.ForeignFunctions;
 import oshi.ffm.platform.unix.PosixLibcFunctions;
+import oshi.ffm.util.platform.unix.openbsd.OpenBsdSysctlUtilFFM;
 import oshi.software.common.os.unix.openbsd.OpenBsdFileSystem;
-import oshi.util.common.platform.unix.bsd.BsdSysctlUtil;
 
 /**
  * FFM-backed OpenBSD file system. All file-store enumeration (mount/df parsing) lives on {@link OpenBsdFileSystem};
@@ -28,8 +28,8 @@ public final class OpenBsdFileSystemFFM extends OpenBsdFileSystem {
     private static final Logger LOG = LoggerFactory.getLogger(OpenBsdFileSystemFFM.class);
 
     @Override
-    protected long querySysctl(String name) {
-        return BsdSysctlUtil.sysctl(name, 0);
+    protected long querySysctl(int[] mib) {
+        return OpenBsdSysctlUtilFFM.sysctl(mib, 0);
     }
 
     @Override

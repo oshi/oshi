@@ -24,6 +24,11 @@ import oshi.util.platform.unix.netbsd.NetBsdSysctlUtil;
 public class NetBsdCentralProcessorJNA extends NetBsdCentralProcessor {
 
     @Override
+    protected boolean hasNativeCpTime() {
+        return NetBsdSysctlUtil.JNA_AVAILABLE;
+    }
+
+    @Override
     protected long[] queryCpTime(int cpu) {
         if (!NetBsdSysctlUtil.JNA_AVAILABLE) {
             return super.queryCpTime(cpu);
