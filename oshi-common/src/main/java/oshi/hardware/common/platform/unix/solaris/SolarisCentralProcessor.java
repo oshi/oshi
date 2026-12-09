@@ -64,19 +64,6 @@ public abstract class SolarisCentralProcessor extends AbstractCentralProcessor {
         return ticks;
     }
 
-    @Override
-    public long queryContextSwitches() {
-        // Shell-escaped pipe: Java \\\\| -> shell \\| -> kstat regex \| -> matches literal pipe.
-        return sumKstatLong(ExecutingCommand.runNative("kstat -p cpu_stat:::/pswitch\\\\|inv_swtch/"));
-    }
-
-    @Override
-    public long queryInterrupts() {
-        // Bare statistic name, not a /regex/: a kstat regex is unanchored, so /intr/ also matched the intrthread and
-        // intrblk statistics of the same kstat and summed all three. The kstat2 path reads "intr" alone.
-        return sumKstatLong(ExecutingCommand.runNative("kstat -p cpu_stat:::intr"));
-    }
-
     /**
      * Enumerates the logical processors from the subclass's kstat data source.
      *
@@ -238,17 +225,4 @@ public abstract class SolarisCentralProcessor extends AbstractCentralProcessor {
         return ParseUtil.whitespaces.split(flags.toString().toLowerCase(Locale.ROOT));
     }
 
-    /**
-     * Sums the last long value from each line of {@code kstat -p} output.
-     *
-     * @param kstat the lines emitted by a {@code kstat -p} command
-     * @return the sum of the trailing long values across all lines
-     */
-    static long sumKstatLong(List<String> kstat) {
-        long total = 0L;
-        for (String s : kstat) {
-            total += ParseUtil.parseLastLong(s, 0L);
-        }
-        return total;
-    }
 }

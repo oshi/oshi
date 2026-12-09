@@ -158,4 +158,35 @@ final class SolarisCentralProcessorFFM extends SolarisCentralProcessor {
         }
         return ticks;
     }
+
+    @Override
+    public long queryContextSwitches() {
+        long[] swtch = sumCpuSys("pswitch", "inv_swtch");
+        return swtch[0] + swtch[1];
+    }
+
+    @Override
+    public long queryInterrupts() {
+        return sumCpuSys("intr")[0];
+    }
+
+    /**
+     * Sums named statistics over every processor's {@code cpu:N:sys} kstat, the one the processor ticks come from.
+     *
+     * @param names the statistic names
+     * @return the sum of each statistic, in the order named
+     */
+    private static long[] sumCpuSys(String... names) {
+        long[] sums = new long[names.length];
+        try (KstatChain kc = KstatUtilFFM.openChain()) {
+            for (MemorySegment ksp : kc.lookupAll("cpu", -1, "sys")) {
+                if (kc.read(ksp)) {
+                    for (int i = 0; i < names.length; i++) {
+                        sums[i] += KstatUtilFFM.dataLookupLong(ksp, names[i]);
+                    }
+                }
+            }
+        }
+        return sums;
+    }
 }

@@ -41,4 +41,24 @@ public final class SystemPagesFFM {
         }
         return new Pair<>(memAvailable, memTotal);
     }
+
+    /**
+     * Sums the swap page counters, {@code pgswapin} and {@code pgswapout}, over every processor's {@code cpu:N:vm}
+     * kstat.
+     *
+     * @return a pair (swapped in, swapped out) in pages
+     */
+    public static Pair<Long, Long> querySwapPagesInOut() {
+        long in = 0L;
+        long out = 0L;
+        try (KstatChain kc = KstatUtilFFM.openChain()) {
+            for (MemorySegment ksp : kc.lookupAll("cpu", -1, "vm")) {
+                if (kc.read(ksp)) {
+                    in += KstatUtilFFM.dataLookupLong(ksp, "pgswapin");
+                    out += KstatUtilFFM.dataLookupLong(ksp, "pgswapout");
+                }
+            }
+        }
+        return new Pair<>(in, out);
+    }
 }

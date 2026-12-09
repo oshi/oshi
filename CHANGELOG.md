@@ -22,6 +22,7 @@
 * [#3973](https://github.com/oshi/oshi/pull/3973): On the BSDs, `getNetworkIFs()` shares its `netstat` and `ifconfig` runs among all interfaces instead of running them for each one, and on FreeBSD the disks' `updateAttributes()` share one `iostat` run - [@dbwiddis](https://github.com/dbwiddis).
 * [#3974](https://github.com/oshi/oshi/pull/3974): On OpenBSD and NetBSD, memory, swap and processor counters share one `vmstat -s` run, and TCP and UDP statistics share one `netstat -s` run; on all three of OpenBSD, NetBSD and DragonFly BSD, TCP and UDP statistics are now memoized for the default expiration, like those on other platforms - [@dbwiddis](https://github.com/dbwiddis).
 * [#3975](https://github.com/oshi/oshi/pull/3975): `getSwapUsed()` on FreeBSD and DragonFly BSD, OpenBSD's file descriptor counts, and NetBSD's `getCurrentFreq()` and file descriptor counts no longer run a command on every call; NetBSD without native access reads every processor's ticks with one `sysctl` - [@dbwiddis](https://github.com/dbwiddis).
+* [#3976](https://github.com/oshi/oshi/pull/3976): Solaris and illumos `getContextSwitches()`, `getInterrupts()`, the swap page counters and `getThreadCount()` read kstat and `psinfo` instead of running commands, TCP and UDP statistics share one `netstat -s` run, and `getTCPv4Stats().getInErrors()` now reports the count instead of 0 - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27), 7.8.2 (2026-12-05)
 

@@ -46,6 +46,33 @@ public final class SystemPages {
         return new Pair<>(memAvailable, memTotal);
     }
 
+    /**
+     * Sums the swap page counters, {@code pgswapin} and {@code pgswapout}, over every processor's {@code cpu:N:vm}
+     * kstat.
+     *
+     * @return A pair with the pages swapped in and out
+     */
+    public static Pair<Long, Long> querySwapPagesInOut() {
+        long in = 0L;
+        long out = 0L;
+        if (HAS_KSTAT2) {
+            for (Object[] result : KstatUtil.queryKstat2List("kstat:/system/cpu/", "/vm", "pgswapin", "pgswapout")) {
+                in += result[0] == null ? 0L : (long) result[0];
+                out += result[1] == null ? 0L : (long) result[1];
+            }
+            return new Pair<>(in, out);
+        }
+        try (KstatChain kc = KstatUtil.openChain()) {
+            for (Kstat ksp : kc.lookupAll("cpu", -1, "vm")) {
+                if (kc.read(ksp)) {
+                    in += KstatUtil.dataLookupLong(ksp, "pgswapin");
+                    out += KstatUtil.dataLookupLong(ksp, "pgswapout");
+                }
+            }
+        }
+        return new Pair<>(in, out);
+    }
+
     private static Pair<Long, Long> queryAvailableTotal2() {
         Object[] results = KstatUtil.queryKstat2("kstat:/pages/unix/system_pages", "availrmem", "physmem");
         long avail = results[0] == null ? 0L : (long) results[0];

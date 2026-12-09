@@ -32,4 +32,9 @@ final class SolarisGlobalMemoryJNA extends SolarisGlobalMemory {
     protected long queryTotal() {
         return availTotal.get().getB() * getPageSize();
     }
+
+    @Override
+    protected Pair<Long, Long> querySwapPagesInOut() {
+        return SystemPages.querySwapPagesInOut();
+    }
 }
