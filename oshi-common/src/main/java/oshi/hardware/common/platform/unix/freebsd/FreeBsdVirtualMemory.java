@@ -119,11 +119,7 @@ public abstract class FreeBsdVirtualMemory extends AbstractVirtualMemory {
         // DragonFly BSD counts the free swap pages; FreeBSD keeps each swap device's use in the vm.swap_info table
         long pages = -1L;
         if (DRAGONFLY) {
-            long free = querySwapFreePages();
-            long size = querySwapSizePages();
-            if (free >= 0L && size >= free) {
-                pages = size - free;
-            }
+            pages = dragonFlySwapUsedPages();
         } else {
             pages = querySwapInfoUsedPages();
         }
@@ -132,6 +128,19 @@ public abstract class FreeBsdVirtualMemory extends AbstractVirtualMemory {
         }
         // swapinfo -k prints the used KB in column 2
         return sumSwapUsed(ExecutingCommand.runNative("swapinfo -k"));
+    }
+
+    private long dragonFlySwapUsedPages() {
+        // swapon raises both counters, so a free count read across a change in size would count the added swap as
+        // used. Read the size on both sides of the free count, and use the pair only if the size held
+        for (int attempt = 0; attempt < 3; attempt++) {
+            long size = querySwapSizePages();
+            long free = querySwapFreePages();
+            if (free >= 0L && size >= free && size == querySwapSizePages()) {
+                return size - free;
+            }
+        }
+        return -1L;
     }
 
     /**
