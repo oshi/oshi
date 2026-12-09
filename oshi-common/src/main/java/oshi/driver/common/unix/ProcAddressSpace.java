@@ -27,30 +27,25 @@ public abstract class ProcAddressSpace implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(ProcAddressSpace.class);
 
-    /**
-     * The size of a process's exec argument area: the 2 MiB that Solaris allows a 64-bit process for its arguments and
-     * environment together ({@code NCARGS64}). No string in it can be longer, so it bounds a read whose terminator is
-     * never found.
-     */
-    public static final int MAX_ARG_BYTES = 0x200000;
-
     private final ByteBuffer buffer;
     private final long pageSize;
     private long bufStart;
     // The bytes of the buffer the last read filled; zero when it holds nothing valid
     private int validBytes;
     // The string bytes this reader may still decode, shared by every string it reads
-    private int stringBudget = MAX_ARG_BYTES;
+    private int stringBudget;
 
     /**
      * Constructs a reader over a buffer of at least two pages.
      *
      * @param buffer   a view of the native buffer {@link #readPages(long)} fills; its byte order is set to native
      * @param pageSize the memory page size in bytes
+     * @param argBytes the size of the platform's exec argument area, which bounds the string bytes this reader decodes
      */
-    protected ProcAddressSpace(ByteBuffer buffer, long pageSize) {
+    protected ProcAddressSpace(ByteBuffer buffer, long pageSize, int argBytes) {
         this.buffer = buffer.order(ByteOrder.nativeOrder());
         this.pageSize = pageSize;
+        this.stringBudget = argBytes;
     }
 
     /**
@@ -85,9 +80,9 @@ public abstract class ProcAddressSpace implements AutoCloseable {
      * Reads a NUL-terminated string at {@code addr}, reading further pages until the terminator. A string that cannot
      * be read to its terminator ends where the read failed.
      * <p>
-     * The strings one reader decodes total at most {@link #MAX_ARG_BYTES}, the size of the area a process's arguments
-     * and environment all come from, terminators included. That bounds the work when pointers overlap or repeat: a
-     * process can rewrite its own tables. Past the budget, strings are truncated and then empty.
+     * The strings one reader decodes total at most the size of the exec argument area given to the constructor, where a
+     * process's arguments and environment all come from, terminators included. That bounds the work when pointers
+     * overlap or repeat: a process can rewrite its own tables. Past the budget, strings are truncated and then empty.
      *
      * @param addr the address to read
      * @return the string, or an empty string if the page could not be read

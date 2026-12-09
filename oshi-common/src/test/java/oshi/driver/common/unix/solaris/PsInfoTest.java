@@ -38,7 +38,7 @@ class PsInfoTest {
         }
 
         private ArraySpace(byte[] memory, ByteBuffer buffer) {
-            super(buffer, PAGE);
+            super(buffer, PAGE, PsInfo.MAX_ARG_BYTES);
             this.memory = memory;
             this.buffer = buffer;
         }

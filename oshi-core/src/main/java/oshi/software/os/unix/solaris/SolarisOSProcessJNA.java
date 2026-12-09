@@ -10,6 +10,7 @@ import com.sun.jna.platform.unix.Resource;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.unix.ProcAddressSpace;
+import oshi.driver.common.unix.solaris.PsInfo;
 import oshi.driver.unix.ProcAddressSpaceReader;
 import oshi.jna.platform.unix.SolarisLibc;
 import oshi.software.common.os.unix.solaris.SolarisOSProcess;
@@ -31,7 +32,7 @@ public final class SolarisOSProcessJNA extends SolarisOSProcess {
 
     @Override
     protected @Nullable ProcAddressSpace openAddressSpace(long pageSize) {
-        return ProcAddressSpaceReader.open(SolarisLibc.INSTANCE, getProcessID(), pageSize);
+        return ProcAddressSpaceReader.open(SolarisLibc.INSTANCE, getProcessID(), pageSize, PsInfo.MAX_ARG_BYTES);
     }
 
     @Override

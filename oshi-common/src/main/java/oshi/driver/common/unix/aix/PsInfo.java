@@ -27,6 +27,12 @@ public final class PsInfo {
 
     private static final Logger LOG = LoggerFactory.getLogger(PsInfo.class);
 
+    /**
+     * The largest exec argument area AIX allows for a process's arguments and environment together: 16 MiB, at the
+     * maximum {@code ncargs} of 4096 blocks of 4 KiB.
+     */
+    public static final int MAX_ARG_BYTES = 4096 * 4096;
+
     private PsInfo() {
     }
 

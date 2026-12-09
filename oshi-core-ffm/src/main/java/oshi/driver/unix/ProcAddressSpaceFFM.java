@@ -28,8 +28,8 @@ public final class ProcAddressSpaceFFM extends ProcAddressSpace {
     private final int fd;
     private final MemorySegment buffer;
 
-    private ProcAddressSpaceFFM(Arena arena, int fd, MemorySegment buffer, long pageSize) {
-        super(buffer.asByteBuffer(), pageSize);
+    private ProcAddressSpaceFFM(Arena arena, int fd, MemorySegment buffer, long pageSize, int argBytes) {
+        super(buffer.asByteBuffer(), pageSize, argBytes);
         this.arena = arena;
         this.fd = fd;
         this.buffer = buffer;
@@ -40,18 +40,19 @@ public final class ProcAddressSpaceFFM extends ProcAddressSpace {
      *
      * @param pid      the process ID
      * @param pageSize the memory page size in bytes
+     * @param argBytes the size of the platform's exec argument area, which bounds the string bytes decoded
      * @return a reader, or {@code null} if the address space could not be opened (e.g. insufficient permission)
      */
     // The arena passes to the returned reader, which closes it; it is closed here only when no reader is returned
     @SuppressWarnings("MustBeClosedChecker")
-    public static @Nullable ProcAddressSpaceFFM open(int pid, long pageSize) {
+    public static @Nullable ProcAddressSpaceFFM open(int pid, long pageSize, int argBytes) {
         String procas = "/proc/" + pid + "/as";
         Arena arena = Arena.ofConfined();
         try {
             MemorySegment buffer = arena.allocate(pageSize * 2);
             int fd = PosixLibcFunctions.open(arena.allocateFrom(procas), 0);
             if (fd >= 0) {
-                return new ProcAddressSpaceFFM(arena, fd, buffer, pageSize);
+                return new ProcAddressSpaceFFM(arena, fd, buffer, pageSize, argBytes);
             }
             LOG.trace("No permission to read file: {} ", procas);
         } catch (Throwable e) {

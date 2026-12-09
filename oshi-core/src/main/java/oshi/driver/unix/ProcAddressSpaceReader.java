@@ -30,8 +30,8 @@ public final class ProcAddressSpaceReader extends ProcAddressSpace {
     private final Memory buffer;
     private final size_t bufSize;
 
-    private ProcAddressSpaceReader(CLibrary libc, int fd, Memory buffer) {
-        super(buffer.getByteBuffer(0, buffer.size()), buffer.size() / 2);
+    private ProcAddressSpaceReader(CLibrary libc, int fd, Memory buffer, int argBytes) {
+        super(buffer.getByteBuffer(0, buffer.size()), buffer.size() / 2, argBytes);
         this.libc = libc;
         this.fd = fd;
         this.buffer = buffer;
@@ -44,16 +44,17 @@ public final class ProcAddressSpaceReader extends ProcAddressSpace {
      * @param libc     the platform C library providing {@code open}/{@code pread}/{@code close}
      * @param pid      the process ID
      * @param pageSize the memory page size in bytes
+     * @param argBytes the size of the platform's exec argument area, which bounds the string bytes decoded
      * @return a reader, or {@code null} if the address space could not be opened (e.g. insufficient permission)
      */
-    public static @Nullable ProcAddressSpaceReader open(CLibrary libc, int pid, long pageSize) {
+    public static @Nullable ProcAddressSpaceReader open(CLibrary libc, int pid, long pageSize, int argBytes) {
         String procas = "/proc/" + pid + "/as";
         int fd = libc.open(procas, 0);
         if (fd < 0) {
             LOG.trace("No permission to read file: {} ", procas);
             return null;
         }
-        return new ProcAddressSpaceReader(libc, fd, new Memory(pageSize * 2));
+        return new ProcAddressSpaceReader(libc, fd, new Memory(pageSize * 2), argBytes);
     }
 
     @Override

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 class ProcAddressSpaceTest {
 
     private static final int PAGE = 16;
+    private static final int ARG_BYTES = 100_000;
 
     /** An address space backed by a byte array, counting the reads it serves. */
     private static final class ArraySpace extends ProcAddressSpace {
@@ -29,7 +30,7 @@ class ProcAddressSpaceTest {
         }
 
         private ArraySpace(byte[] memory, ByteBuffer buffer) {
-            super(buffer, PAGE);
+            super(buffer, PAGE, ARG_BYTES);
             this.memory = memory;
             this.buffer = buffer;
         }
@@ -107,11 +108,11 @@ class ProcAddressSpaceTest {
         Arrays.fill(memory, 0, 999, (byte) 'x');
         try (ArraySpace space = new ArraySpace(memory)) {
             long total = 0;
-            int reads = ProcAddressSpace.MAX_ARG_BYTES / 1000 + 10;
+            int reads = ARG_BYTES / 1000 + 10;
             for (int i = 0; i < reads; i++) {
                 total += space.readString(0).length() + 1L;
             }
-            assertThat(total - reads <= ProcAddressSpace.MAX_ARG_BYTES, is(true));
+            assertThat(total - reads <= ARG_BYTES, is(true));
             assertThat(space.readString(0), is(""));
         }
     }

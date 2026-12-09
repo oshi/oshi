@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.unix.ProcAddressSpace;
+import oshi.driver.common.unix.solaris.PsInfo;
 import oshi.driver.unix.ProcAddressSpaceFFM;
 import oshi.ffm.platform.unix.PosixLibcFunctions;
 import oshi.ffm.platform.unix.solaris.SolarisLibcFunctions;
@@ -39,7 +40,7 @@ public final class SolarisOSProcessFFM extends SolarisOSProcess {
 
     @Override
     protected @Nullable ProcAddressSpace openAddressSpace(long pageSize) {
-        return ProcAddressSpaceFFM.open(getProcessID(), pageSize);
+        return ProcAddressSpaceFFM.open(getProcessID(), pageSize, PsInfo.MAX_ARG_BYTES);
     }
 
     @Override

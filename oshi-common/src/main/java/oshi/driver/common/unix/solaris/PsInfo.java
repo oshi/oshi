@@ -37,6 +37,12 @@ public final class PsInfo {
 
     private static final Logger LOG = LoggerFactory.getLogger(PsInfo.class);
 
+    /**
+     * The size of a process's exec argument area: the 2 MiB that Solaris allows a 64-bit process for its arguments and
+     * environment together ({@code NCARGS64}).
+     */
+    public static final int MAX_ARG_BYTES = 0x200000;
+
     private static final Supplier<Long> PAGE_SIZE = Memoizer
             .memoize(() -> ParseUtil.parseLongOrDefault(ExecutingCommand.getFirstAnswer("pagesize"), 4096L));
 
@@ -161,8 +167,7 @@ public final class PsInfo {
         long increment = psinfo.pr_dmodel * 4L;
         // The argv table and its null terminator immediately precede envp. A process may have no arguments; each one
         // takes at least its terminating byte of the exec argument area.
-        if (argc < 0 || argc > ProcAddressSpace.MAX_ARG_BYTES || increment == 0
-                || increment != (envp - argv) / (argc + 1)) {
+        if (argc < 0 || argc > MAX_ARG_BYTES || increment == 0 || increment != (envp - argv) / (argc + 1)) {
             LOG.trace("Failed argument table sanity check: argc={} dm={} diff={}", argc, psinfo.pr_dmodel, envp - argv);
             return new Pair<>(args, env);
         }
@@ -182,7 +187,7 @@ public final class PsInfo {
             // null pointer is never found.
             List<Long> envPtrList = new ArrayList<>();
             offset = envp;
-            for (int i = 0; i < ProcAddressSpace.MAX_ARG_BYTES; i++) {
+            for (int i = 0; i < MAX_ARG_BYTES; i++) {
                 long addr = reader.readPointer(offset, increment);
                 if (addr == 0) {
                     break;
