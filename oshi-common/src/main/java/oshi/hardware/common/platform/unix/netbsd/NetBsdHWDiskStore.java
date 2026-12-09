@@ -46,10 +46,12 @@ public final class NetBsdHWDiskStore extends AbstractHWDiskStore {
     // ld4: 65536 MB, 16383 cyl, 16 head, 63 sec, 512 bytes/sect x 134217728 sectors
     private static final Pattern DMESG_GEOMETRY = Pattern.compile("\\b(\\w+): .* (\\d+) bytes/sect x \\d+ sectors");
 
-    private final Supplier<List<String>> iostat;
+    // The time the output was read, with the output: a memoized read must not be stamped with the time of the update
+    private final Supplier<Pair<Long, List<String>>> iostat;
 
     // Package-private for the fixture test, which supplies its own iostat output
-    NetBsdHWDiskStore(String name, String model, String serial, long size, Supplier<List<String>> iostatSupplier) {
+    NetBsdHWDiskStore(String name, String model, String serial, long size,
+            Supplier<Pair<Long, List<String>>> iostatSupplier) {
         super(name, model, serial, size);
         this.iostat = iostatSupplier;
     }
@@ -74,7 +76,7 @@ public final class NetBsdHWDiskStore extends AbstractHWDiskStore {
                 wedgeNames.add(part.getIdentification());
             }
         }
-        Supplier<List<String>> iostatSupplier = memoize(NetBsdHWDiskStore::queryIostat, defaultExpiration());
+        Supplier<Pair<Long, List<String>>> iostatSupplier = memoize(() -> timed(queryIostat()), defaultExpiration());
 
         NetBsdHWDiskStore store;
         for (String diskName : devices) {
@@ -234,9 +236,10 @@ public final class NetBsdHWDiskStore extends AbstractHWDiskStore {
 
     @Override
     public synchronized boolean updateAttributes() {
-        long now = System.currentTimeMillis();
+        Pair<Long, List<String>> output = iostat.get();
+        long now = output.getA();
         boolean diskFound = false;
-        for (String line : iostat.get()) {
+        for (String line : output.getB()) {
             String[] split = ParseUtil.whitespaces.split(line.trim(), -1);
             // iostat -x -I output (cumulative totals, 9 fields):
             // device read KB/t xfr time MB write KB/t xfr time MB

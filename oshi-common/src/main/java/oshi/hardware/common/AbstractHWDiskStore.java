@@ -12,6 +12,7 @@ import oshi.annotation.concurrent.ThreadSafe;
 import oshi.hardware.HWDiskStore;
 import oshi.hardware.HWPartition;
 import oshi.util.FormatUtil;
+import oshi.util.tuples.Pair;
 
 /**
  * Common methods for platform HWDiskStore classes
@@ -64,6 +65,17 @@ public abstract class AbstractHWDiskStore implements HWDiskStore {
         this.serial = serial;
         this.size = size;
         this.diskType = diskType;
+    }
+
+    /**
+     * Pairs command output with the time it was read, so that output memoized and shared among disks keeps the time of
+     * its reading rather than taking the time of each disk's update.
+     *
+     * @param output the command output, just read
+     * @return the current time in milliseconds and the output
+     */
+    protected static Pair<Long, List<String>> timed(List<String> output) {
+        return new Pair<>(System.currentTimeMillis(), output);
     }
 
     @Override

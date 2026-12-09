@@ -42,7 +42,7 @@ class NetBsdHWDiskStoreTest {
             """.lines().toList();
 
     private static NetBsdHWDiskStore store(String name, List<String> iostat) {
-        return new NetBsdHWDiskStore(name, "model", "serial", 1024L, () -> iostat);
+        return new NetBsdHWDiskStore(name, "model", "serial", 1024L, () -> new Pair<>(1L, iostat));
     }
 
     @Test
