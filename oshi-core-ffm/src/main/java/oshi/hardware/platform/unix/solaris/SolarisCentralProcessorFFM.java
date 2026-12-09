@@ -186,6 +186,8 @@ final class SolarisCentralProcessorFFM extends SolarisCentralProcessor {
                     }
                 }
             }
+        } catch (IllegalStateException e) {
+            LOG.debug("Failed to open the kstat chain for {}", Arrays.toString(names), e);
         }
         return sums;
     }

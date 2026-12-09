@@ -6,6 +6,9 @@ package oshi.driver.unix.solaris.kstat;
 
 import java.lang.foreign.MemorySegment;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.ffm.util.platform.unix.solaris.KstatUtilFFM;
 import oshi.ffm.util.platform.unix.solaris.KstatUtilFFM.KstatChain;
@@ -17,6 +20,8 @@ import oshi.util.tuples.Pair;
  */
 @ThreadSafe
 public final class SystemPagesFFM {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SystemPagesFFM.class);
 
     private SystemPagesFFM() {
     }
@@ -58,6 +63,8 @@ public final class SystemPagesFFM {
                     out += KstatUtilFFM.dataLookupLong(ksp, "pgswapout");
                 }
             }
+        } catch (IllegalStateException e) {
+            LOG.debug("Failed to open the kstat chain for the swap page counters", e);
         }
         return new Pair<>(in, out);
     }

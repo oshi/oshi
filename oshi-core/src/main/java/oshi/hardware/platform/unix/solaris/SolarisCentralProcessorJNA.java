@@ -11,6 +11,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.sun.jna.platform.unix.solaris.LibKstat.Kstat;
 
 import oshi.annotation.concurrent.ThreadSafe;
@@ -26,6 +29,8 @@ import oshi.util.platform.unix.solaris.KstatUtil.KstatChain;
  */
 @ThreadSafe
 final class SolarisCentralProcessorJNA extends SolarisCentralProcessor {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SolarisCentralProcessorJNA.class);
 
     private static final String KSTAT_SYSTEM_CPU = "kstat:/system/cpu/";
     private static final String INFO = "/info";
@@ -298,6 +303,8 @@ final class SolarisCentralProcessorJNA extends SolarisCentralProcessor {
                     }
                 }
             }
+        } catch (IllegalStateException e) {
+            LOG.debug("Failed to open the kstat chain for {}", Arrays.toString(names), e);
         }
         return sums;
     }

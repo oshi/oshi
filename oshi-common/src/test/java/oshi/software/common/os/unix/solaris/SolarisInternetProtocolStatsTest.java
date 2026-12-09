@@ -128,6 +128,13 @@ class SolarisInternetProtocolStatsTest {
     }
 
     @Test
+    void testFirstLong() {
+        assertThat(SolarisInternetProtocolStats.firstLong(" 4294967296\tudpNoPorts          =  8869"), is(4294967296L));
+        assertThat(SolarisInternetProtocolStats.firstLong("=  8869"), is(0L));
+        assertThat(SolarisInternetProtocolStats.firstLong("   "), is(0L));
+    }
+
+    @Test
     void testSplitOnPrefix() {
         String[] result = SolarisInternetProtocolStats.splitOnPrefix("tcpFoo = 1   tcpBar = 2", "tcp");
         assertThat(result[0], is("tcpFoo = 1"));

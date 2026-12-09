@@ -79,35 +79,34 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
                     if (split.length == 2) {
                         switch (split[0].trim()) {
                             case "tcpCurrEstab":
-                                connectionsEstablished = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsEstablished = firstLong(split[1]);
                                 break;
                             case "tcpActiveOpens":
-                                connectionsActive = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsActive = firstLong(split[1]);
                                 break;
                             case "tcpPassiveOpens":
-                                connectionsPassive = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsPassive = firstLong(split[1]);
                                 break;
                             case "tcpAttemptFails":
-                                connectionFailures = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionFailures = firstLong(split[1]);
                                 break;
                             case "tcpEstabResets":
-                                connectionsReset = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsReset = firstLong(split[1]);
                                 break;
                             case "tcpOutSegs":
-                                segmentsSent = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                segmentsSent = firstLong(split[1]);
                                 break;
                             case "tcpInSegs":
-                                segmentsReceived = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                segmentsReceived = firstLong(split[1]);
                                 break;
                             case "tcpRetransSegs":
-                                segmentsRetransmitted = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                segmentsRetransmitted = firstLong(split[1]);
                                 break;
                             case "tcpInErrs":
-                                // In the IP section, paired with udpNoPorts, which has no tcp prefix to split on
-                                inErrors = ParseUtil.getFirstIntValue(split[1].trim());
+                                inErrors = firstLong(split[1]);
                                 break;
                             case "tcpOutRsts":
-                                outResets = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                outResets = firstLong(split[1]);
                                 break;
                             default:
                                 break;
@@ -142,16 +141,16 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
                     if (split.length == 2) {
                         switch (split[0].trim()) {
                             case "udpOutDatagrams":
-                                datagramsSent = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsSent = firstLong(split[1]);
                                 break;
                             case "udpInDatagrams":
-                                datagramsReceived = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsReceived = firstLong(split[1]);
                                 break;
                             case "udpNoPorts":
-                                datagramsNoPort = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsNoPort = firstLong(split[1]);
                                 break;
                             case "udpInErrors":
-                                datagramsReceivedErrors = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsReceivedErrors = firstLong(split[1]);
                                 break;
                             default:
                                 break;
@@ -161,6 +160,17 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
             }
         }
         return new UdpStats(datagramsSent, datagramsReceived, datagramsNoPort, datagramsReceivedErrors);
+    }
+
+    /**
+     * Parses the first token of a value as a long. A stat paired with one lacking the protocol prefix, such as
+     * {@code tcpInErrs} beside {@code udpNoPorts} in the IP section, keeps that neighbour in its value.
+     *
+     * @param value the text after the {@code =}
+     * @return the first token as a long, or 0 if it is not a number
+     */
+    static long firstLong(String value) {
+        return ParseUtil.parseLongOrDefault(ParseUtil.whitespaces.split(value.trim(), 2)[0], 0L);
     }
 
     /**
