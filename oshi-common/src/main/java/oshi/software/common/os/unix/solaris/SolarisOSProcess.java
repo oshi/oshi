@@ -17,29 +17,42 @@ import static oshi.util.Memoizer.memoize;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import oshi.driver.common.unix.ProcAddressSpace;
 import oshi.driver.common.unix.solaris.PsInfo;
 import oshi.driver.common.unix.solaris.SolarisPrUsage;
 import oshi.driver.common.unix.solaris.SolarisPsInfo;
 import oshi.software.common.os.unix.AbstractProcOSProcess;
 import oshi.software.os.OSThread;
 import oshi.util.ExecutingCommand;
+import oshi.util.Memoizer;
 import oshi.util.ParseUtil;
 import oshi.util.UserGroupInfo;
 import oshi.util.tuples.Pair;
 
 /**
  * Abstract base for Solaris OSProcess. The {@code /proc} parsing, command-line/env memoization, thread enumeration, and
- * field assignment are shared (via {@link AbstractProcOSProcess}); concrete subclasses (JNA/FFM) provide the
- * {@code queryArgsEnv} read, the self-process {@code rlimit} read, and the {@link OSThread} factory.
+ * field assignment are shared (via {@link AbstractProcOSProcess}); concrete subclasses (JNA/FFM) open the
+ * {@code /proc/<pid>/as} address space, and provide the self-process {@code rlimit} read and the {@link OSThread}
+ * factory.
  */
 public abstract class SolarisOSProcess extends AbstractProcOSProcess {
 
+    /** The processors in the system change rarely, so their mask is shared by every process for a minute. */
+    private static final Supplier<Long> ALL_PROCESSORS_MASK = Memoizer
+            .memoize(() -> parsePsrinfo(ExecutingCommand.runNative("psrinfo")), TimeUnit.MINUTES.toNanos(1));
+
+    /** Data models in {@code psinfo}'s {@code pr_dmodel}, from {@code <sys/procfs.h>}. */
+    private static final byte PR_MODEL_ILP32 = 1;
+    private static final byte PR_MODEL_LP64 = 2;
+
     private final Supplier<@Nullable SolarisPsInfo> psinfo = memoize(this::queryPsInfo, defaultExpiration());
     private final Supplier<@Nullable SolarisPrUsage> prusage = memoize(this::queryPrUsage, defaultExpiration());
+    private final Supplier<List<String>> plimit = memoize(this::queryPlimit, defaultExpiration());
 
     private volatile long minorFaults;
     private volatile long majorFaults;
@@ -63,18 +76,26 @@ public abstract class SolarisOSProcess extends AbstractProcOSProcess {
         return PsInfo.queryPrUsage(this.getProcessID());
     }
 
-    /**
-     * Returns the memoized {@code psinfo} for this process, for subclasses that need its arg/env offset pointers.
-     *
-     * @return the parsed {@link SolarisPsInfo}, or {@code null} if it could not be read
-     */
-    protected @Nullable SolarisPsInfo getPsInfo() {
-        return psinfo.get();
+    private List<String> queryPlimit() {
+        return ExecutingCommand.runNative("plimit " + getProcessID());
     }
 
     @Override
     protected Pair<List<String>, Map<String, String>> queryCommandlineEnvironment() {
-        return queryArgsEnv();
+        return PsInfo.queryArgsEnv(getProcessID(), psinfo.get(), this::openAddressSpace);
+    }
+
+    @Override
+    public int getBitness() {
+        SolarisPsInfo info = psinfo.get();
+        if (info != null) {
+            if (info.pr_dmodel == PR_MODEL_LP64) {
+                return 64;
+            } else if (info.pr_dmodel == PR_MODEL_ILP32) {
+                return 32;
+            }
+        }
+        return super.getBitness();
     }
 
     @Override
@@ -105,7 +126,7 @@ public abstract class SolarisOSProcess extends AbstractProcOSProcess {
     @Override
     public long getAffinityMask() {
         long mask = parsePbindOutput(ExecutingCommand.getFirstAnswer("pbind -q " + getProcessID()));
-        return mask == 0L ? parsePsrinfo(ExecutingCommand.runNative("psrinfo")) : mask;
+        return mask == 0L ? ALL_PROCESSORS_MASK.get() : mask;
     }
 
     /**
@@ -232,14 +253,13 @@ public abstract class SolarisOSProcess extends AbstractProcOSProcess {
     }
 
     /**
-     * Parses the soft or hard open-file limit for another process from {@code plimit}.
+     * Parses the soft or hard open-file limit for another process from {@code plimit}, run once for both.
      *
-     * @param processId the process ID
-     * @param index     {@code 1} for the soft limit, {@code 2} for the hard limit
+     * @param index {@code 1} for the soft limit, {@code 2} for the hard limit
      * @return the limit, or {@code -1} if unavailable
      */
-    protected static long getProcessOpenFileLimit(long processId, int index) {
-        return parseOpenFileLimit(ExecutingCommand.runNative("plimit " + processId), index);
+    protected long getProcessOpenFileLimit(int index) {
+        return parseOpenFileLimit(this.plimit.get(), index);
     }
 
     /**
@@ -270,9 +290,10 @@ public abstract class SolarisOSProcess extends AbstractProcOSProcess {
     }
 
     /**
-     * Reads this process's argument list and environment.
+     * Opens this process's {@code /proc/<pid>/as} address space for reading.
      *
-     * @return a pair of (arg list, env map); either may be empty if it cannot be read
+     * @param pageSize the memory page size in bytes
+     * @return the open address space, or {@code null} if it could not be opened (e.g. insufficient permission)
      */
-    protected abstract Pair<List<String>, Map<String, String>> queryArgsEnv();
+    protected abstract @Nullable ProcAddressSpace openAddressSpace(long pageSize);
 }

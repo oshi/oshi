@@ -23,6 +23,7 @@ import org.jspecify.annotations.NullMarked;
     exports oshi.annotation;
     exports oshi.annotation.concurrent;
     exports oshi.driver.common.mac;
+    exports oshi.driver.common.unix;
     exports oshi.driver.common.unix.aix;
     exports oshi.driver.common.unix.bsd;
     exports oshi.driver.common.unix.bsd.disk;
