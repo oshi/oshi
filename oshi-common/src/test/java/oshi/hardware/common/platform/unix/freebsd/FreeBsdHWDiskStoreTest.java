@@ -14,6 +14,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 import oshi.util.Memoizer;
+import oshi.util.tuples.Pair;
 
 class FreeBsdHWDiskStoreTest {
 
@@ -35,9 +36,10 @@ class FreeBsdHWDiskStoreTest {
     @Test
     void testDisksShareOneIostatRun() {
         AtomicInteger runs = new AtomicInteger();
-        Supplier<List<String>> iostat = Memoizer.memoize(() -> {
+        // Read at time 1000, then updated later within the memoizer's lifetime
+        Supplier<Pair<Long, List<String>>> iostat = Memoizer.memoize(() -> {
             runs.incrementAndGet();
-            return IOSTAT.lines().toList();
+            return new Pair<>(1000L, IOSTAT.lines().toList());
         }, -1L);
         Disk da0 = new Disk("da0");
         Disk da1 = new Disk("da1");
@@ -56,5 +58,8 @@ class FreeBsdHWDiskStoreTest {
         assertThat(da0.getCurrentQueueLength(), is(2L));
         assertThat(da0.getTransferTime(), is(261_500L));
         assertThat(da1.getWriteBytes(), is(1_948_268_180L * 1024));
+        // Both carry the time of the shared reading, not of their own updates
+        assertThat(da0.getTimeStamp(), is(1000L));
+        assertThat(da1.getTimeStamp(), is(1000L));
     }
 }

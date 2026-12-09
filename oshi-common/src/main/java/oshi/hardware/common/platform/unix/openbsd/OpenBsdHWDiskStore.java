@@ -21,6 +21,7 @@ import oshi.hardware.HWPartition;
 import oshi.hardware.common.AbstractHWDiskStore;
 import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
+import oshi.util.tuples.Pair;
 import oshi.util.tuples.Quartet;
 
 /**
@@ -29,7 +30,8 @@ import oshi.util.tuples.Quartet;
 @ThreadSafe
 public abstract class OpenBsdHWDiskStore extends AbstractHWDiskStore {
 
-    private final Supplier<List<String>> iostat;
+    // The time the output was read, with the output: a memoized read must not be stamped with the time of the update
+    private final Supplier<Pair<Long, List<String>>> iostat;
 
     /**
      * Constructs a new {@code OpenBsdHWDiskStore}.
@@ -41,7 +43,7 @@ public abstract class OpenBsdHWDiskStore extends AbstractHWDiskStore {
      * @param iostatSupplier a supplier of {@code iostat} output
      */
     protected OpenBsdHWDiskStore(String name, String model, String serial, long size,
-            Supplier<List<String>> iostatSupplier) {
+            Supplier<Pair<Long, List<String>>> iostatSupplier) {
         super(name, model, serial, size);
         this.iostat = iostatSupplier;
     }
@@ -58,7 +60,8 @@ public abstract class OpenBsdHWDiskStore extends AbstractHWDiskStore {
             DiskStoreFactory<T> factory) {
         List<HWDiskStore> diskList = new ArrayList<>();
         List<String> dmesg = null;
-        Supplier<List<String>> iostatSupplier = memoize(OpenBsdHWDiskStore::querySystatIostat, defaultExpiration());
+        Supplier<Pair<Long, List<String>>> iostatSupplier = memoize(() -> timed(querySystatIostat()),
+                defaultExpiration());
 
         String disknames = sysctlStr.apply("hw.disknames", "");
         if (disknames.isEmpty()) {
@@ -112,9 +115,10 @@ public abstract class OpenBsdHWDiskStore extends AbstractHWDiskStore {
 
     @Override
     public synchronized boolean updateAttributes() {
-        long now = System.currentTimeMillis();
+        Pair<Long, List<String>> output = iostat.get();
+        long now = output.getA();
         boolean diskFound = false;
-        for (String line : iostat.get()) {
+        for (String line : output.getB()) {
             String[] split = ParseUtil.whitespaces.split(line, -1);
             if (split.length >= 6 && split[0].equals(getName())) {
                 diskFound = true;
@@ -150,6 +154,7 @@ public abstract class OpenBsdHWDiskStore extends AbstractHWDiskStore {
          * @param iostatSupplier a supplier of {@code iostat} output
          * @return the new instance
          */
-        T create(String name, String model, String serial, long size, Supplier<List<String>> iostatSupplier);
+        T create(String name, String model, String serial, long size,
+                Supplier<Pair<Long, List<String>>> iostatSupplier);
     }
 }

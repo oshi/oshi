@@ -25,6 +25,7 @@ import oshi.hardware.common.AbstractHWDiskStore;
 import oshi.util.Constants;
 import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
+import oshi.util.tuples.Pair;
 import oshi.util.tuples.Quartet;
 
 /**
@@ -33,8 +34,10 @@ import oshi.util.tuples.Quartet;
 @ThreadSafe
 public abstract class FreeBsdHWDiskStore extends AbstractHWDiskStore {
 
-    // This disk's own iostat until a listing shares one memoized run among its disks
-    private volatile Supplier<List<String>> iostat = () -> ExecutingCommand.runNative("iostat -Ix " + getName());
+    // This disk's own iostat until a listing shares one memoized run among its disks, with the time it was read: a
+    // memoized read must not be stamped with the time of the update
+    private volatile Supplier<Pair<Long, List<String>>> iostat = () -> timed(
+            ExecutingCommand.runNative("iostat -Ix " + getName()));
 
     /**
      * Constructs a new {@code FreeBsdHWDiskStore}.
@@ -51,10 +54,10 @@ public abstract class FreeBsdHWDiskStore extends AbstractHWDiskStore {
 
     @Override
     public synchronized boolean updateAttributes() {
-        List<String> output = this.iostat.get();
-        long now = System.currentTimeMillis();
+        Pair<Long, List<String>> output = this.iostat.get();
+        long now = output.getA();
         boolean diskFound = false;
-        for (String line : output) {
+        for (String line : output.getB()) {
             String[] split = ParseUtil.whitespaces.split(line, -1);
             if (split.length < 7 || !split[0].equals(getName())) {
                 continue;
@@ -68,9 +71,9 @@ public abstract class FreeBsdHWDiskStore extends AbstractHWDiskStore {
     /**
      * Sets the {@code iostat -Ix} output this disk's updates read. Package-private for testing.
      *
-     * @param iostat a supplier of the output, which may list other disks too
+     * @param iostat a supplier of the output, which may list other disks too, and the time it was read
      */
-    void setIostat(Supplier<List<String>> iostat) {
+    void setIostat(Supplier<Pair<Long, List<String>>> iostat) {
         this.iostat = iostat;
     }
 
@@ -106,9 +109,11 @@ public abstract class FreeBsdHWDiskStore extends AbstractHWDiskStore {
         List<String> devices = Arrays.asList(ParseUtil.whitespaces.split(kernDisks, -1));
 
         // One iostat run serves every disk of this listing, and their updates within the memoizer's lifetime
-        Supplier<List<String>> iostat = memoize(() -> ExecutingCommand.runNative("iostat -Ix"), defaultExpiration());
-        long now = System.currentTimeMillis();
-        for (String line : iostat.get()) {
+        Supplier<Pair<Long, List<String>>> iostat = memoize(() -> timed(ExecutingCommand.runNative("iostat -Ix")),
+                defaultExpiration());
+        Pair<Long, List<String>> output = iostat.get();
+        long now = output.getA();
+        for (String line : output.getB()) {
             String[] split = ParseUtil.whitespaces.split(line, -1);
             if (split.length > 6 && devices.contains(split[0])) {
                 Quartet<String, String, Long, String> storeInfo = diskInfoMap.get(split[0]);

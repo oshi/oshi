@@ -239,8 +239,8 @@ public final class BsdNetworkIF extends AbstractNetworkIF {
      * {@code netstat} printed. Package-private for testing.
      * <p>
      * That name may be truncated: NetBSD prints five characters and OpenBSD seven, so {@code vioif0} appears as
-     * {@code vioif}. A name printed on more than one link-level row cannot tell its interfaces apart and is left out.
-     * OpenBSD marks a down interface's name with {@code *}, which is dropped.
+     * {@code vioif}; see {@link #nameWidth(List)}. A name printed on more than one link-level row cannot tell its
+     * interfaces apart and is left out. OpenBSD marks a down interface's name with {@code *}, which is dropped.
      *
      * @param netstat the lines emitted by {@code netstat -i}, with or without {@code -b}
      * @return a map of printed names to maps of column headings to counter values
@@ -270,14 +270,31 @@ public final class BsdNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Finds an interface's row among those {@link #parseNetstatAll(List)} parsed: the row printed with its full name,
-     * or else the only row whose printed name is a truncation of it. Package-private for testing.
+     * Finds the width {@code netstat -i} cuts interface names to: the Name column's, which ends one space before the
+     * Mtu heading. NetBSD prints five characters and OpenBSD seven. FreeBSD widens the column to fit the longest name,
+     * so nothing is cut. Package-private for testing.
      *
-     * @param rows the rows, keyed by printed name
-     * @param name the interface's full name
+     * @param netstat the lines emitted by {@code netstat -i}
+     * @return the width, or -1 if the heading does not show it
+     */
+    static int nameWidth(List<String> netstat) {
+        if (netstat.isEmpty() || !netstat.get(0).startsWith("Name")) {
+            return -1;
+        }
+        return netstat.get(0).indexOf(" Mtu");
+    }
+
+    /**
+     * Finds an interface's row among those {@link #parseNetstatAll(List)} parsed: the row printed with its full name,
+     * or else the only row whose printed name fills the Name column and begins the full name, and so may be it cut
+     * short. Package-private for testing.
+     *
+     * @param rows  the rows, keyed by printed name
+     * @param name  the interface's full name
+     * @param width the width of the Name column, from {@link #nameWidth(List)}
      * @return the row's counters, or an empty map if no row is certainly this interface's
      */
-    static Map<String, Long> findRow(Map<String, Map<String, Long>> rows, String name) {
+    static Map<String, Long> findRow(Map<String, Map<String, Long>> rows, String name, int width) {
         Map<String, Long> exact = rows.get(name);
         if (exact != null) {
             return Collections.unmodifiableMap(exact);
@@ -285,7 +302,7 @@ public final class BsdNetworkIF extends AbstractNetworkIF {
         Map<String, Long> found = Collections.emptyMap();
         int matches = 0;
         for (Map.Entry<String, Map<String, Long>> e : rows.entrySet()) {
-            if (!e.getKey().isEmpty() && name.startsWith(e.getKey())) {
+            if (e.getKey().length() == width && name.length() > width && name.startsWith(e.getKey())) {
                 found = e.getValue();
                 matches++;
             }
@@ -326,13 +343,17 @@ public final class BsdNetworkIF extends AbstractNetworkIF {
     @Immutable
     static final class Snapshot {
         private final Map<String, Map<String, Long>> bytes;
+        private final int bytesWidth;
         private final Map<String, Map<String, Long>> packets;
+        private final int packetsWidth;
         private final Map<String, List<String>> ifconfig;
         private final long timeStamp;
 
         Snapshot(List<String> netstatBytes, List<String> netstatPackets, List<String> ifconfigAll, long timeStamp) {
             this.bytes = parseNetstatAll(netstatBytes);
+            this.bytesWidth = nameWidth(netstatBytes);
             this.packets = parseNetstatAll(netstatPackets);
+            this.packetsWidth = nameWidth(netstatPackets);
             this.ifconfig = parseIfconfigAll(ifconfigAll);
             this.timeStamp = timeStamp;
         }
@@ -353,9 +374,9 @@ public final class BsdNetworkIF extends AbstractNetworkIF {
         }
 
         Map<String, Long> getStats(String name) {
-            Map<String, Long> stats = new HashMap<>(findRow(this.bytes, name));
+            Map<String, Long> stats = new HashMap<>(findRow(this.bytes, name, this.bytesWidth));
             if (!stats.isEmpty() && !stats.containsKey("Ipkts")) {
-                Map<String, Long> pkts = findRow(this.packets, name);
+                Map<String, Long> pkts = findRow(this.packets, name, this.packetsWidth);
                 if (pkts.isEmpty()) {
                     return new HashMap<>();
                 }

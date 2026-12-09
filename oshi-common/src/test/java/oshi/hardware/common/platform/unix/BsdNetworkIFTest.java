@@ -292,10 +292,10 @@ class BsdNetworkIFTest {
                         """
                         .lines().toList());
         assertThat(rows, is(aMapWithSize(2)));
-        Map<String, Long> vtnet0 = BsdNetworkIF.findRow(rows, "vtnet0");
+        Map<String, Long> vtnet0 = BsdNetworkIF.findRow(rows, "vtnet0", -1);
         assertThat(vtnet0, hasEntry("Ibytes", 1_254_774_648L));
         assertThat(vtnet0, hasEntry("Opkts", 697_090L));
-        assertThat(BsdNetworkIF.findRow(rows, "lo0"), hasEntry("Ipkts", 431_995L));
+        assertThat(BsdNetworkIF.findRow(rows, "lo0", -1), hasEntry("Ipkts", 431_995L));
     }
 
     @Test
@@ -307,8 +307,8 @@ class BsdNetworkIFTest {
                 lo0     16384 <Link#2>                       1357552     0  203930364  1357552     0  203930364     0
                 lo0     16384 127           127.0.0.1        1357282     -  203909814  1357282     -  203909814     -
                 """.lines().toList());
-        assertThat(BsdNetworkIF.findRow(rows, "vtnet0"), hasEntry("Ibytes", 16_530_635_886L));
-        assertThat(BsdNetworkIF.findRow(rows, "lo0"), hasEntry("Obytes", 203_930_364L));
+        assertThat(BsdNetworkIF.findRow(rows, "vtnet0", -1), hasEntry("Ibytes", 16_530_635_886L));
+        assertThat(BsdNetworkIF.findRow(rows, "lo0", 7), hasEntry("Obytes", 203_930_364L));
     }
 
     @Test
@@ -322,27 +322,51 @@ class BsdNetworkIFTest {
                 bge2    1500  46.23.83.68 46.23.83.68       14270656     0  9502687     1     0
                 """.lines().toList());
         assertThat(rows, is(aMapWithSize(3)));
-        assertThat(BsdNetworkIF.findRow(rows, "bge0"), hasEntry("Ipkts", 0L));
-        assertThat(BsdNetworkIF.findRow(rows, "bge2"), hasEntry("Ofail", 1L));
+        assertThat(BsdNetworkIF.findRow(rows, "bge0", 7), hasEntry("Ipkts", 0L));
+        assertThat(BsdNetworkIF.findRow(rows, "bge2", 7), hasEntry("Ofail", 1L));
         // An interface netstat did not list
-        assertThat(BsdNetworkIF.findRow(rows, "bge1"), is(anEmptyMap()));
+        assertThat(BsdNetworkIF.findRow(rows, "bge1", 7), is(anEmptyMap()));
     }
 
     @Test
     void testFindRowTruncatedName() {
-        Map<String, Map<String, Long>> rows = BsdNetworkIF.parseNetstatAll(NETBSD_BYTES.lines().toList());
+        List<String> netstat = NETBSD_BYTES.lines().toList();
+        Map<String, Map<String, Long>> rows = BsdNetworkIF.parseNetstatAll(netstat);
         // NetBSD prints five characters of the name
-        assertThat(BsdNetworkIF.findRow(rows, "vioif0"), hasEntry("Ibytes", 41_805_596_427L));
-        assertThat(BsdNetworkIF.findRow(rows, "npflog0"), hasEntry("Obytes", 748_050_244L));
-        assertThat(BsdNetworkIF.findRow(rows, "lo0"), hasEntry("Ibytes", 592_851_452L));
+        int width = BsdNetworkIF.nameWidth(netstat);
+        assertThat(width, is(5));
+        assertThat(BsdNetworkIF.findRow(rows, "vioif0", width), hasEntry("Ibytes", 41_805_596_427L));
+        assertThat(BsdNetworkIF.findRow(rows, "npflog0", width), hasEntry("Obytes", 748_050_244L));
+        assertThat(BsdNetworkIF.findRow(rows, "lo0", width), hasEntry("Ibytes", 592_851_452L));
         // Two interfaces truncated to the same name cannot be told apart
         Map<String, Map<String, Long>> two = BsdNetworkIF.parseNetstatAll("""
                 Name  Mtu   Network       Address               Ibytes     Obytes
                 vioif 1500  <Link>        00:15:5d:c4:00:28 41805596427 2776794699
                 vioif 1500  <Link>        00:15:5d:c4:00:29        100        200
                 """.lines().toList());
-        assertThat(BsdNetworkIF.findRow(two, "vioif0"), is(anEmptyMap()));
-        assertThat(BsdNetworkIF.findRow(two, "vioif1"), is(anEmptyMap()));
+        assertThat(BsdNetworkIF.findRow(two, "vioif0", 5), is(anEmptyMap()));
+        assertThat(BsdNetworkIF.findRow(two, "vioif1", 5), is(anEmptyMap()));
+    }
+
+    @Test
+    void testFindRowRejectsShortPrefix() {
+        // FreeBSD does not cut names, so vlan1's row is not vlan10's, even if vlan10 was created after netstat ran
+        List<String> freeBsd = """
+                Name    Mtu Network        Address               Ipkts Ierrs Idrop     Ibytes    Opkts Oerrs     Obytes  Coll
+                vlan1  1500 <Link#3>       00:15:5d:c4:00:31        10     0     0       1000       20     0       2000     0
+                """
+                .lines().toList();
+        Map<String, Map<String, Long>> rows = BsdNetworkIF.parseNetstatAll(freeBsd);
+        int width = BsdNetworkIF.nameWidth(freeBsd);
+        assertThat(BsdNetworkIF.findRow(rows, "vlan1", width), hasEntry("Ibytes", 1000L));
+        assertThat(BsdNetworkIF.findRow(rows, "vlan10", width), is(anEmptyMap()));
+        // On NetBSD a name shorter than five characters is printed whole, so it is not a cut name either
+        Map<String, Map<String, Long>> netBsd = BsdNetworkIF.parseNetstatAll(NETBSD_BYTES.lines().toList());
+        assertThat(BsdNetworkIF.findRow(netBsd, "lo01", 5), is(anEmptyMap()));
+        assertThat(BsdNetworkIF.nameWidth(List.of("garbage")), is(-1));
+        assertThat(BsdNetworkIF.nameWidth(List.of()), is(-1));
+        assertThat(BsdNetworkIF.nameWidth(List.of("Name    Mtu   Network     Address              Ipkts Ifail")),
+                is(7));
     }
 
     @Test

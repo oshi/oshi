@@ -11,6 +11,7 @@ import oshi.annotation.concurrent.ThreadSafe;
 import oshi.hardware.HWDiskStore;
 import oshi.hardware.common.platform.unix.openbsd.OpenBsdHWDiskStore;
 import oshi.util.common.platform.unix.bsd.BsdSysctlUtil;
+import oshi.util.tuples.Pair;
 
 /**
  * OpenBSD hard disk implementation.
@@ -19,7 +20,7 @@ import oshi.util.common.platform.unix.bsd.BsdSysctlUtil;
 public final class OpenBsdHWDiskStoreJNA extends OpenBsdHWDiskStore {
 
     private OpenBsdHWDiskStoreJNA(String name, String model, String serial, long size,
-            Supplier<List<String>> iostatSupplier) {
+            Supplier<Pair<Long, List<String>>> iostatSupplier) {
         super(name, model, serial, size, iostatSupplier);
     }
 
