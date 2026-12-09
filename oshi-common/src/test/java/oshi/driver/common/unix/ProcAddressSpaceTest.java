@@ -101,6 +101,22 @@ class ProcAddressSpaceTest {
     }
 
     @Test
+    void testRepeatedStringsShareOneBudget() {
+        // A process can point every table entry at the same string; the reader decodes at most the argument area
+        byte[] memory = new byte[1024];
+        Arrays.fill(memory, 0, 999, (byte) 'x');
+        try (ArraySpace space = new ArraySpace(memory)) {
+            long total = 0;
+            int reads = ProcAddressSpace.MAX_ARG_BYTES / 1000 + 10;
+            for (int i = 0; i < reads; i++) {
+                total += space.readString(0).length() + 1L;
+            }
+            assertThat(total - reads <= ProcAddressSpace.MAX_ARG_BYTES, is(true));
+            assertThat(space.readString(0), is(""));
+        }
+    }
+
+    @Test
     void testUnterminatedStringStopsWhereReadFails() {
         byte[] memory = new byte[2 * PAGE];
         Arrays.fill(memory, (byte) 'x');

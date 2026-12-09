@@ -39,6 +39,8 @@ public abstract class ProcAddressSpace implements AutoCloseable {
     private long bufStart;
     // The bytes of the buffer the last read filled; zero when it holds nothing valid
     private int validBytes;
+    // The string bytes this reader may still decode, shared by every string it reads
+    private int stringBudget = MAX_ARG_BYTES;
 
     /**
      * Constructs a reader over a buffer of at least two pages.
@@ -81,7 +83,11 @@ public abstract class ProcAddressSpace implements AutoCloseable {
 
     /**
      * Reads a NUL-terminated string at {@code addr}, reading further pages until the terminator. A string that cannot
-     * be read to its terminator ends where the read failed, or at {@link #MAX_ARG_BYTES}.
+     * be read to its terminator ends where the read failed.
+     * <p>
+     * The strings one reader decodes total at most {@link #MAX_ARG_BYTES}, the size of the area a process's arguments
+     * and environment all come from, terminators included. That bounds the work when pointers overlap or repeat: a
+     * process can rewrite its own tables. Past the budget, strings are truncated and then empty.
      *
      * @param addr the address to read
      * @return the string, or an empty string if the page could not be read
@@ -89,15 +95,17 @@ public abstract class ProcAddressSpace implements AutoCloseable {
     public String readString(long addr) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         long next = addr;
-        while (bytes.size() < MAX_ARG_BYTES && ensureBuffered(next, 1)) {
+        while (this.stringBudget > 0 && ensureBuffered(next, 1)) {
             int start = (int) (next - this.bufStart);
-            int end = Math.min(this.validBytes, start + MAX_ARG_BYTES - bytes.size());
+            int end = Math.min(this.validBytes, start + this.stringBudget);
             int i = start;
             while (i < end && this.buffer.get(i) != 0) {
                 bytes.write(this.buffer.get(i++));
             }
+            this.stringBudget -= i - start;
             if (i < end) {
                 // Found the terminator
+                this.stringBudget--;
                 break;
             }
             next = this.bufStart + i;
