@@ -136,12 +136,15 @@ final class SolarisCentralProcessorJNA extends SolarisCentralProcessor {
         }
         long[] freqs = new long[getLogicalProcessorCount()];
         Arrays.fill(freqs, -1);
+        // One walk in chain order, as for the ticks. Instance numbers are processor IDs, which need not start at 0
+        int cpu = -1;
         try (KstatChain kc = KstatUtil.openChain()) {
-            for (int i = 0; i < freqs.length; i++) {
-                for (Kstat ksp : kc.lookupAll(CPU_INFO, i, null)) {
-                    if (ksp != null && kc.read(ksp)) {
-                        freqs[i] = KstatUtil.dataLookupLong(ksp, "current_clock_Hz");
-                    }
+            for (Kstat ksp : kc.lookupAll(CPU_INFO, -1, null)) {
+                if (++cpu >= freqs.length) {
+                    break;
+                }
+                if (kc.read(ksp)) {
+                    freqs[cpu] = KstatUtil.dataLookupLong(ksp, "current_clock_Hz");
                 }
             }
         }
@@ -171,7 +174,7 @@ final class SolarisCentralProcessorJNA extends SolarisCentralProcessor {
         }
         long max = -1L;
         try (KstatChain kc = KstatUtil.openChain()) {
-            for (Kstat ksp : kc.lookupAll(CPU_INFO, 0, null)) {
+            for (Kstat ksp : kc.lookupAll(CPU_INFO, -1, null)) {
                 if (kc.read(ksp)) {
                     String suppFreq = KstatUtil.dataLookupString(ksp, "supported_frequencies_Hz");
                     if (!suppFreq.isEmpty()) {
