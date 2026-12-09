@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
+import oshi.driver.common.unix.bsd.Vmstat;
 import oshi.hardware.common.platform.unix.BsdCentralProcessor;
 import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
@@ -97,7 +98,7 @@ public abstract class OpenBsdCentralProcessor extends BsdCentralProcessor {
 
     @Override
     protected Pair<Long, Long> queryVmStats() {
-        return parseVmStats(ExecutingCommand.runNative("vmstat -s"));
+        return parseVmStats(Vmstat.querySummary());
     }
 
     /**

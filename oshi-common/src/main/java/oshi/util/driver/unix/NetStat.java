@@ -4,10 +4,14 @@
  */
 package oshi.util.driver.unix;
 
+import static oshi.util.Memoizer.defaultExpiration;
+import static oshi.util.Memoizer.memoize;
+
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -25,6 +29,17 @@ import oshi.util.tuples.Pair;
  */
 @ThreadSafe
 public final class NetStat {
+
+    // The BSDs' protocol statistics. Each InternetProtocolStats call builds a new object, so these are static to be
+    // shared among them; each runs its command only when first asked for.
+    private static final Supplier<Long> BSD_ESTABLISHED = memoize(
+            () -> queryTcpnetstat(ExecutingCommand.runNative("netstat -n -f inet")).getA(), defaultExpiration());
+    private static final Supplier<List<String>> BSD_NETSTAT_ALL = memoize(
+            () -> ExecutingCommand.runNative("netstat -s"), defaultExpiration());
+    private static final Supplier<List<String>> BSD_NETSTAT_TCP = memoize(
+            () -> ExecutingCommand.runNative("netstat -s -p tcp"), defaultExpiration());
+    private static final Supplier<List<String>> BSD_NETSTAT_UDP = memoize(
+            () -> ExecutingCommand.runNative("netstat -s -p udp"), defaultExpiration());
 
     private NetStat() {
     }
@@ -351,14 +366,56 @@ public final class NetStat {
     }
 
     /**
-     * Gets IPv4 TCP stats on OpenBSD, NetBSD and DragonFly BSD, from {@code netstat -s -p tcp} and the IPv4 connections
-     * that {@code netstat -n -f inet} lists as established.
+     * Gets IPv4 TCP stats on OpenBSD, NetBSD and DragonFly BSD, from {@code netstat -s} and the IPv4 connections that
+     * {@code netstat -n -f inet} lists as established. Both outputs are memoized and shared with
+     * {@link #queryBsdUdpStats(boolean)}.
      *
+     * @param oneRun whether to take the {@code tcp:} section of one {@code netstat -s} run shared with the UDP
+     *               statistics, rather than running {@code netstat -s -p tcp}. DragonFly BSD 6.4's {@code netstat -s}
+     *               dies of a bus error without printing anything, so it cannot.
      * @return The statistics
      */
-    public static TcpStats queryBsdTcpStats() {
-        return queryTcpStats("netstat -s -p tcp",
-                queryTcpnetstat(ExecutingCommand.runNative("netstat -n -f inet")).getA());
+    public static TcpStats queryBsdTcpStats(boolean oneRun) {
+        List<String> tcp = oneRun ? netstatSection(BSD_NETSTAT_ALL.get(), "tcp") : BSD_NETSTAT_TCP.get();
+        return withEstablished(queryTcpStats(tcp), BSD_ESTABLISHED.get());
+    }
+
+    /**
+     * Gets UDP stats on OpenBSD, NetBSD and DragonFly BSD, from {@code netstat -s}. The output is memoized and shared
+     * with {@link #queryBsdTcpStats(boolean)}.
+     *
+     * @param oneRun whether to take the {@code udp:} section of one {@code netstat -s} run shared with the TCP
+     *               statistics, rather than running {@code netstat -s -p udp}
+     * @return The statistics
+     */
+    public static UdpStats queryBsdUdpStats(boolean oneRun) {
+        return queryUdpStats(oneRun ? netstatSection(BSD_NETSTAT_ALL.get(), "udp") : BSD_NETSTAT_UDP.get());
+    }
+
+    /**
+     * Takes one protocol's section from the output of {@code netstat -s}: the heading, such as {@code tcp:}, and the
+     * indented lines below it, which are what {@code netstat -s -p <protocol>} prints. Package-private for testing.
+     *
+     * @param netstat  the lines emitted by {@code netstat -s}
+     * @param protocol the protocol, such as {@code tcp}; {@code tcp6} is a different section
+     * @return the section's lines, or an empty list if there is none
+     */
+    static List<String> netstatSection(List<String> netstat, String protocol) {
+        String heading = protocol + ":";
+        List<String> section = new ArrayList<>();
+        boolean in = false;
+        for (String line : netstat) {
+            if (!line.isEmpty() && !Character.isWhitespace(line.charAt(0))) {
+                if (in) {
+                    break;
+                }
+                in = line.equals(heading);
+            }
+            if (in) {
+                section.add(line);
+            }
+        }
+        return section;
     }
 
     private static TcpStats withEstablished(TcpStats stats, long established) {

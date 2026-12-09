@@ -597,6 +597,57 @@ class NetStatTest {
         assertThat(listen6.getState(), is(TcpState.LISTEN));
     }
 
+    // Captured from netstat -s on NetBSD 10.1, cut to the sections around tcp and udp; tcp6 comes later in the output
+    private static final String NETSTAT_ALL_NETBSD = """
+            igmp:
+            \t0 membership reports sent
+            tcp:
+            \t12767096 packets sent
+            \t\t10655 data packets (9160289 bytes) retransmitted
+            \t17478689 packets received
+            \t\t1 discarded for bad checksum
+            \t1905 connection requests
+            \t49289 connection accepts
+            \t50958 connections established (including accepts)
+            \t2265983 connections closed (including 169 drops)
+            \t190 embryonic connections dropped
+            udp:
+            \t586416 datagrams received
+            \t0 with bad checksum
+            \t577 dropped due to no socket
+            \t594726 datagrams output
+            ip:
+            \t16131351 total packets received
+            tcp6:
+            \t1 packets sent
+            """;
+
+    @Test
+    void testNetstatSection() {
+        List<String> all = NETSTAT_ALL_NETBSD.lines().toList();
+        List<String> tcp = NetStat.netstatSection(all, "tcp");
+        assertThat(tcp, hasSize(10));
+        assertThat(tcp.get(0), is("tcp:"));
+        TcpStats tcpStats = NetStat.queryTcpStats(tcp);
+        assertThat(tcpStats.getSegmentsSent(), is(12_767_096L));
+        assertThat(tcpStats.getSegmentsReceived(), is(17_478_689L));
+        assertThat(tcpStats.getSegmentsRetransmitted(), is(10_655L));
+        assertThat(tcpStats.getConnectionsActive(), is(1905L));
+        assertThat(tcpStats.getConnectionsPassive(), is(49_289L));
+        assertThat(tcpStats.getConnectionFailures(), is(190L));
+
+        List<String> udp = NetStat.netstatSection(all, "udp");
+        assertThat(udp, hasSize(5));
+        UdpStats udpStats = NetStat.queryUdpStats(udp);
+        assertThat(udpStats.getDatagramsReceived(), is(586_416L));
+        assertThat(udpStats.getDatagramsSent(), is(594_726L));
+        assertThat(udpStats.getDatagramsNoPort(), is(577L));
+
+        // tcp6 is its own section, and a protocol netstat did not print has none
+        assertThat(NetStat.netstatSection(all, "tcp6"), hasSize(2));
+        assertThat(NetStat.netstatSection(all, "sctp"), is(empty()));
+    }
+
     @Nested
     @DisabledOnOs(OS.WINDOWS)
     class LiveTests {
@@ -631,10 +682,10 @@ class NetStatTest {
         @EnabledOnOs(OS.OPENBSD)
         @Test
         void testQueryStatsOpenBSD() {
-            TcpStats tcpStats = NetStat.queryBsdTcpStats();
+            TcpStats tcpStats = NetStat.queryBsdTcpStats(true);
             assertThat("tcp connections must be nonnegative", tcpStats.getConnectionsEstablished(),
                     greaterThanOrEqualTo(0L));
-            UdpStats udpStats = NetStat.queryUdpStats("netstat -s -p udp");
+            UdpStats udpStats = NetStat.queryBsdUdpStats(true);
             assertThat("udp datagrams sent must be nonnegative", udpStats.getDatagramsSent(), greaterThanOrEqualTo(0L));
         }
     }

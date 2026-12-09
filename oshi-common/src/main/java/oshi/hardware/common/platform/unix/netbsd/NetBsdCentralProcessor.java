@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.bsd.Vmstat;
 import oshi.hardware.common.platform.unix.BsdCentralProcessor;
 import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
@@ -142,7 +143,7 @@ public class NetBsdCentralProcessor extends BsdCentralProcessor {
 
     @Override
     protected Pair<Long, Long> queryVmStats() {
-        return parseVmStats(ExecutingCommand.runNative("vmstat -s"));
+        return parseVmStats(Vmstat.querySummary());
     }
 
     /**

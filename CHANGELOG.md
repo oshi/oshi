@@ -20,6 +20,7 @@
 * [#3971](https://github.com/oshi/oshi/pull/3971): Solaris and illumos processes run fewer commands: the FFM backend reads arguments and environment from the process's address space instead of running `pargs`, `getBitness()` reads `psinfo` instead of running `pflags`, the two open-file limits share one `plimit`, and `getAffinityMask()` no longer runs `psrinfo` for every process - [@dbwiddis](https://github.com/dbwiddis).
 * [#3972](https://github.com/oshi/oshi/pull/3972): AIX `getProcess(pid)` and a single process's `updateAttributes()` query only that process instead of the whole process table, and `getProcessCount()` no longer reads every process's statistics - [@dbwiddis](https://github.com/dbwiddis).
 * [#3973](https://github.com/oshi/oshi/pull/3973): On the BSDs, `getNetworkIFs()` shares its `netstat` and `ifconfig` runs among all interfaces instead of running them for each one, and on FreeBSD the disks' `updateAttributes()` share one `iostat` run - [@dbwiddis](https://github.com/dbwiddis).
+* [#3974](https://github.com/oshi/oshi/pull/3974): On OpenBSD and NetBSD, memory, swap and processor counters share one `vmstat -s` run, and TCP and UDP statistics share one `netstat -s` run; on DragonFly BSD the TCP and UDP `netstat` runs are memoized - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27), 7.8.2 (2026-12-05)
 

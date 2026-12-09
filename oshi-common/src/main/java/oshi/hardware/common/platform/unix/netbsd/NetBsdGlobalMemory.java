@@ -10,9 +10,9 @@ import static oshi.util.Memoizer.memoize;
 import java.util.function.Supplier;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.bsd.Vmstat;
 import oshi.hardware.VirtualMemory;
 import oshi.hardware.common.AbstractGlobalMemory;
-import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
 import oshi.util.common.platform.unix.bsd.BsdSysctlUtil;
 
@@ -53,7 +53,7 @@ final class NetBsdGlobalMemory extends AbstractGlobalMemory {
     private static long queryAvailable() {
         long free = 0L;
         long inactive = 0L;
-        for (String line : ExecutingCommand.runNative("vmstat -s")) {
+        for (String line : Vmstat.querySummary()) {
             if (line.endsWith("pages free")) {
                 free = ParseUtil.getFirstIntValue(line);
             } else if (line.endsWith("pages inactive")) {

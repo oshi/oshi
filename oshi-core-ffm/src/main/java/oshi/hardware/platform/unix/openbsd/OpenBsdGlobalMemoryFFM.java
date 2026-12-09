@@ -12,11 +12,11 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.bsd.Vmstat;
 import oshi.ffm.platform.unix.openbsd.OpenBsdLibcFunctions;
 import oshi.ffm.util.platform.unix.openbsd.OpenBsdSysctlUtilFFM;
 import oshi.hardware.VirtualMemory;
 import oshi.hardware.common.platform.unix.openbsd.OpenBsdVirtualMemory;
-import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
 import oshi.util.common.platform.unix.bsd.BsdSysctlUtil;
 
@@ -27,7 +27,7 @@ final class OpenBsdGlobalMemoryFFM extends oshi.hardware.common.platform.unix.op
     protected long queryAvailable() {
         long free = 0L;
         long inactive = 0L;
-        for (String line : ExecutingCommand.runNative("vmstat -s")) {
+        for (String line : Vmstat.querySummary()) {
             if (line.endsWith("pages free")) {
                 free = ParseUtil.getFirstIntValue(line);
             } else if (line.endsWith("pages inactive")) {
