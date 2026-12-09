@@ -19,6 +19,7 @@ import oshi.hardware.common.AbstractGlobalMemory;
 import oshi.util.Constants;
 import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
+import oshi.util.tuples.Pair;
 
 /**
  * Memory obtained by kstat.
@@ -63,6 +64,14 @@ public abstract class SolarisGlobalMemory extends AbstractGlobalMemory {
      * @return total physical memory in bytes
      */
     protected abstract long queryTotal();
+
+    /**
+     * Sums the swap page counters of every processor, {@code pgswapin} and {@code pgswapout} of the {@code cpu:N:vm}
+     * kstats, through the subclass's kstat mechanism.
+     *
+     * @return the pages swapped in and out, or zeros if unavailable
+     */
+    protected abstract Pair<Long, Long> querySwapPagesInOut();
 
     /**
      * Queries the system page size in bytes via the {@code pagesize} command.

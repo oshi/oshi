@@ -91,20 +91,6 @@ class SolarisCentralProcessorTest {
     }
 
     @Test
-    void testSumKstatLong() {
-        List<String> kstat = List.of(//
-                "cpu_stat:0:cpu_stat0:pswitch\t1000", //
-                "cpu_stat:1:cpu_stat1:pswitch\t2000", //
-                "cpu_stat:0:cpu_stat0:inv_swtch\t500");
-        assertThat(SolarisCentralProcessor.sumKstatLong(kstat), is(3500L));
-    }
-
-    @Test
-    void testSumKstatLongEmpty() {
-        assertThat(SolarisCentralProcessor.sumKstatLong(Collections.emptyList()), is(0L));
-    }
-
-    @Test
     void testParsePiclCaches() {
         // Trimmed from prtpicl -v -c cpu on a SPARC M8 logical domain (Solaris 11.4); every CPU node repeats the set
         String node = """

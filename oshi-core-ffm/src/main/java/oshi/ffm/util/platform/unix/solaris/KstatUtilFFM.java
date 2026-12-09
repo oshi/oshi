@@ -179,17 +179,19 @@ public final class KstatUtilFFM {
     public static synchronized KstatChain openChain() {
         CHAIN.lock();
         if (kstatCtl.address() == 0L) {
+            MemorySegment ctl;
             try {
-                MemorySegment ctl = LibKstatFunctions.kstat_open();
-                if (ctl.address() == 0L) {
-                    CHAIN.unlock();
-                    throw new IllegalStateException("kstat_open returned NULL");
-                }
-                kstatCtl = ctl;
+                ctl = LibKstatFunctions.kstat_open();
             } catch (Throwable t) {
                 CHAIN.unlock();
                 throw new IllegalStateException("kstat_open failed", t);
             }
+            // Checked outside the try, whose catch would otherwise unlock a second time
+            if (ctl.address() == 0L) {
+                CHAIN.unlock();
+                throw new IllegalStateException("kstat_open returned NULL");
+            }
+            kstatCtl = ctl;
         }
         return new KstatChain(kstatCtl);
     }

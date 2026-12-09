@@ -11,6 +11,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.sun.jna.platform.unix.solaris.LibKstat.Kstat;
 
 import oshi.annotation.concurrent.ThreadSafe;
@@ -26,6 +29,8 @@ import oshi.util.platform.unix.solaris.KstatUtil.KstatChain;
  */
 @ThreadSafe
 final class SolarisCentralProcessorJNA extends SolarisCentralProcessor {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SolarisCentralProcessorJNA.class);
 
     private static final String KSTAT_SYSTEM_CPU = "kstat:/system/cpu/";
     private static final String INFO = "/info";
@@ -259,7 +264,8 @@ final class SolarisCentralProcessorJNA extends SolarisCentralProcessor {
             // Use Kstat2 implementation
             return queryContextSwitches2();
         }
-        return super.queryContextSwitches();
+        long[] swtch = sumCpuSys("pswitch", "inv_swtch");
+        return swtch[0] + swtch[1];
     }
 
     private static long queryContextSwitches2() {
@@ -278,7 +284,29 @@ final class SolarisCentralProcessorJNA extends SolarisCentralProcessor {
             // Use Kstat2 implementation
             return queryInterrupts2();
         }
-        return super.queryInterrupts();
+        return sumCpuSys("intr")[0];
+    }
+
+    /**
+     * Sums named statistics over every processor's {@code cpu:N:sys} kstat, the one the processor ticks come from.
+     *
+     * @param names the statistic names
+     * @return the sum of each statistic, in the order named
+     */
+    private static long[] sumCpuSys(String... names) {
+        long[] sums = new long[names.length];
+        try (KstatChain kc = KstatUtil.openChain()) {
+            for (Kstat ksp : kc.lookupAll("cpu", -1, "sys")) {
+                if (kc.read(ksp)) {
+                    for (int i = 0; i < names.length; i++) {
+                        sums[i] += KstatUtil.dataLookupLong(ksp, names[i]);
+                    }
+                }
+            }
+        } catch (IllegalStateException e) {
+            LOG.debug("Failed to open the kstat chain for {}", Arrays.toString(names), e);
+        }
+        return sums;
     }
 
     private static long queryInterrupts2() {

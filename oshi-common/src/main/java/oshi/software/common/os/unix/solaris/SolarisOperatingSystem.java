@@ -15,6 +15,8 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.solaris.PsInfo;
+import oshi.driver.common.unix.solaris.SolarisPsInfo;
 import oshi.software.common.AbstractOperatingSystem;
 import oshi.software.os.ApplicationInfo;
 import oshi.software.os.AvailableUpdates;
@@ -127,6 +129,17 @@ public abstract class SolarisOperatingSystem extends AbstractOperatingSystem {
 
     @Override
     public int getThreadCount() {
+        // Each process's psinfo carries its thread (LWP) count; a zombie has none
+        int threads = 0;
+        for (File pidFile : ProcessStat.getPidFiles()) {
+            SolarisPsInfo psinfo = PsInfo.queryPsInfo(ParseUtil.parseIntOrDefault(pidFile.getName(), -1));
+            if (psinfo != null) {
+                threads += psinfo.pr_nlwp;
+            }
+        }
+        if (threads > 0) {
+            return threads;
+        }
         List<String> threadList = ExecutingCommand.runNative("ps -eLo pid");
         if (!threadList.isEmpty()) {
             // Subtract 1 for header

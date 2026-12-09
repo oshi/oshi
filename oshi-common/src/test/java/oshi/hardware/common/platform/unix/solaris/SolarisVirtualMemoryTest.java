@@ -17,19 +17,6 @@ import oshi.util.tuples.Pair;
 class SolarisVirtualMemoryTest {
 
     @Test
-    void testSumKstatLong() {
-        List<String> kstat = List.of(//
-                "cpu_stat:0:cpu_stat0:pgswapin\t42", //
-                "cpu_stat:1:cpu_stat1:pgswapin\t18");
-        assertThat(SolarisVirtualMemory.sumKstatLong(kstat), is(60L));
-    }
-
-    @Test
-    void testSumKstatLongEmpty() {
-        assertThat(SolarisVirtualMemory.sumKstatLong(Collections.emptyList()), is(0L));
-    }
-
-    @Test
     void testParseSwapInfo() {
         // swap -lk columns: swapfile dev swaplo blocks free
         List<String> swap = List.of(//

@@ -29,4 +29,9 @@ final class SolarisGlobalMemoryFFM extends SolarisGlobalMemory {
     protected long queryTotal() {
         return availTotal.get().getB() * getPageSize();
     }
+
+    @Override
+    protected Pair<Long, Long> querySwapPagesInOut() {
+        return SystemPagesFFM.querySwapPagesInOut();
+    }
 }

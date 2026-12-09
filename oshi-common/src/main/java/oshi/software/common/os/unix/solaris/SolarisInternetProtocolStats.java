@@ -4,8 +4,11 @@
  */
 package oshi.software.common.os.unix.solaris;
 
-import java.util.ArrayList;
+import static oshi.util.Memoizer.defaultExpiration;
+import static oshi.util.Memoizer.memoize;
+
 import java.util.List;
+import java.util.function.Supplier;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.common.AbstractInternetProtocolStats;
@@ -18,6 +21,12 @@ import oshi.util.driver.unix.NetStat;
  */
 @ThreadSafe
 public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats {
+
+    // netstat -s prints every protocol. Solaris puts some TCP and UDP counters in the IP section, which is why each
+    // protocol's statistics also need it; one run carries all of them, with each name once. getInternetProtocolStats()
+    // returns a new instance each call, so this is static
+    private static final Supplier<List<String>> NETSTAT_S = memoize(() -> ExecutingCommand.runNative("netstat -s"),
+            defaultExpiration());
 
     @Override
     public TcpStats getTCPv4Stats() {
@@ -35,23 +44,18 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
     }
 
     private static TcpStats getTcpStats() {
-        List<String> netstat = new ArrayList<>(ExecutingCommand.runNative("netstat -s -P tcp"));
-        // append IP
-        netstat.addAll(ExecutingCommand.runNative("netstat -s -P ip"));
-        return parseTcpStats(netstat);
+        return parseTcpStats(NETSTAT_S.get());
     }
 
     private static UdpStats getUdpStats() {
-        List<String> netstat = new ArrayList<>(ExecutingCommand.runNative("netstat -s -P udp"));
-        // append IP
-        netstat.addAll(ExecutingCommand.runNative("netstat -s -P ip"));
-        return parseUdpStats(netstat);
+        return parseUdpStats(NETSTAT_S.get());
     }
 
     /**
-     * Parses combined {@code netstat -s -P tcp} and {@code netstat -s -P ip} output into TCP statistics.
+     * Parses {@code netstat -s} output into TCP statistics. Most are in the TCP section; {@code tcpInErrs} is in the IP
+     * section.
      *
-     * @param netstat the combined lines from both netstat commands
+     * @param netstat the lines of {@code netstat -s}
      * @return a {@link TcpStats} object with the parsed values
      */
     static TcpStats parseTcpStats(List<String> netstat) {
@@ -75,35 +79,34 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
                     if (split.length == 2) {
                         switch (split[0].trim()) {
                             case "tcpCurrEstab":
-                                connectionsEstablished = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsEstablished = firstLong(split[1]);
                                 break;
                             case "tcpActiveOpens":
-                                connectionsActive = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsActive = firstLong(split[1]);
                                 break;
                             case "tcpPassiveOpens":
-                                connectionsPassive = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsPassive = firstLong(split[1]);
                                 break;
                             case "tcpAttemptFails":
-                                connectionFailures = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionFailures = firstLong(split[1]);
                                 break;
                             case "tcpEstabResets":
-                                connectionsReset = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                connectionsReset = firstLong(split[1]);
                                 break;
                             case "tcpOutSegs":
-                                segmentsSent = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                segmentsSent = firstLong(split[1]);
                                 break;
                             case "tcpInSegs":
-                                segmentsReceived = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                segmentsReceived = firstLong(split[1]);
                                 break;
                             case "tcpRetransSegs":
-                                segmentsRetransmitted = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                segmentsRetransmitted = firstLong(split[1]);
                                 break;
-                            case "tcpInErr":
-                                // doesn't have tcp in second column
-                                inErrors = ParseUtil.getFirstIntValue(split[1].trim());
+                            case "tcpInErrs":
+                                inErrors = firstLong(split[1]);
                                 break;
                             case "tcpOutRsts":
-                                outResets = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                outResets = firstLong(split[1]);
                                 break;
                             default:
                                 break;
@@ -117,9 +120,10 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
     }
 
     /**
-     * Parses combined {@code netstat -s -P udp} and {@code netstat -s -P ip} output into UDP statistics.
+     * Parses {@code netstat -s} output into UDP statistics. Most are in the UDP section; {@code udpNoPorts} is in the
+     * IP section.
      *
-     * @param netstat the combined lines from both netstat commands
+     * @param netstat the lines of {@code netstat -s}
      * @return a {@link UdpStats} object with the parsed values
      */
     static UdpStats parseUdpStats(List<String> netstat) {
@@ -137,16 +141,16 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
                     if (split.length == 2) {
                         switch (split[0].trim()) {
                             case "udpOutDatagrams":
-                                datagramsSent = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsSent = firstLong(split[1]);
                                 break;
                             case "udpInDatagrams":
-                                datagramsReceived = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsReceived = firstLong(split[1]);
                                 break;
                             case "udpNoPorts":
-                                datagramsNoPort = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsNoPort = firstLong(split[1]);
                                 break;
                             case "udpInErrors":
-                                datagramsReceivedErrors = ParseUtil.parseLongOrDefault(split[1].trim(), 0L);
+                                datagramsReceivedErrors = firstLong(split[1]);
                                 break;
                             default:
                                 break;
@@ -156,6 +160,17 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
             }
         }
         return new UdpStats(datagramsSent, datagramsReceived, datagramsNoPort, datagramsReceivedErrors);
+    }
+
+    /**
+     * Parses the first token of a value as a long. A stat paired with one lacking the protocol prefix, such as
+     * {@code tcpInErrs} beside {@code udpNoPorts} in the IP section, keeps that neighbour in its value.
+     *
+     * @param value the text after the {@code =}
+     * @return the first token as a long, or 0 if it is not a number
+     */
+    static long firstLong(String value) {
+        return ParseUtil.parseLongOrDefault(ParseUtil.whitespaces.split(value.trim(), 2)[0], 0L);
     }
 
     /**

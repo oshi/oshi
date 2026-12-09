@@ -32,9 +32,7 @@ public class SolarisVirtualMemory extends AbstractVirtualMemory {
     private final Supplier<Pair<Long, Long>> usedTotal = memoize(SolarisVirtualMemory::querySwapInfo,
             defaultExpiration());
 
-    private final Supplier<Long> pagesIn = memoize(SolarisVirtualMemory::queryPagesIn, defaultExpiration());
-
-    private final Supplier<Long> pagesOut = memoize(SolarisVirtualMemory::queryPagesOut, defaultExpiration());
+    private final Supplier<Pair<Long, Long>> pagesInOut;
 
     /**
      * Constructor for SolarisVirtualMemory.
@@ -43,6 +41,7 @@ public class SolarisVirtualMemory extends AbstractVirtualMemory {
      */
     public SolarisVirtualMemory(SolarisGlobalMemory solarisGlobalMemory) {
         this.global = solarisGlobalMemory;
+        this.pagesInOut = memoize(solarisGlobalMemory::querySwapPagesInOut, defaultExpiration());
     }
 
     @Override
@@ -67,38 +66,16 @@ public class SolarisVirtualMemory extends AbstractVirtualMemory {
 
     @Override
     public long getSwapPagesIn() {
-        return pagesIn.get();
+        return pagesInOut.get().getA();
     }
 
     @Override
     public long getSwapPagesOut() {
-        return pagesOut.get();
-    }
-
-    private static long queryPagesIn() {
-        return sumKstatLong(ExecutingCommand.runNative("kstat -p cpu_stat:::pgswapin"));
-    }
-
-    private static long queryPagesOut() {
-        return sumKstatLong(ExecutingCommand.runNative("kstat -p cpu_stat:::pgswapout"));
+        return pagesInOut.get().getB();
     }
 
     private static Pair<Long, Long> querySwapInfo() {
         return parseSwapInfo(ExecutingCommand.runNative("swap -lk"));
-    }
-
-    /**
-     * Sums the last long value from each line of {@code kstat -p} output.
-     *
-     * @param kstat the lines emitted by a {@code kstat -p} command
-     * @return the sum of the trailing long values across all lines
-     */
-    static long sumKstatLong(List<String> kstat) {
-        long total = 0L;
-        for (String s : kstat) {
-            total += ParseUtil.parseLastLong(s, 0L);
-        }
-        return total;
     }
 
     /**
