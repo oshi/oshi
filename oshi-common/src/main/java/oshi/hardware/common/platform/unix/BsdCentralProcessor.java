@@ -37,7 +37,7 @@ import oshi.util.tuples.Triplet;
 public abstract class BsdCentralProcessor extends AbstractCentralProcessor {
     private static final Pattern COLON_SPACE = Pattern.compile(": ");
 
-    private final Supplier<Pair<Long, Long>> vmStats = memoize(this::queryVmStats, defaultExpiration());
+    private final Supplier<Pair<Long, Long>> vmStats = memoize(() -> queryVmStats(false), defaultExpiration());
 
     /** OpenBSD's topology line, {@code "cpu0: smt 0, core 0, package 0"}. */
     private static final Pattern DMESG_CPU = Pattern.compile("cpu(\\d+): smt (\\d+), core (\\d+), package (\\d+)");
@@ -74,9 +74,11 @@ public abstract class BsdCentralProcessor extends AbstractCentralProcessor {
      * Reads the number of context switches and interrupts from {@code vmstat}. The label text and parsing differ
      * between OpenBSD and NetBSD, so each subclass supplies its own implementation.
      *
+     * @param fresh whether to run {@code vmstat} now, rather than read the output memoized and shared with the memory
+     *              and swap readers
      * @return a {@link Pair} of (context switches, interrupts)
      */
-    protected abstract Pair<Long, Long> queryVmStats();
+    protected abstract Pair<Long, Long> queryVmStats(boolean fresh);
 
     @Override
     protected Quartet<List<LogicalProcessor>, @Nullable List<PhysicalProcessor>, @Nullable List<ProcessorCache>, List<String>> initProcessorCounts() {
@@ -296,12 +298,12 @@ public abstract class BsdCentralProcessor extends AbstractCentralProcessor {
         return new QueryingCpuStats() {
             @Override
             protected long queryContextSwitches() {
-                return queryVmStats().getA();
+                return queryVmStats(true).getA();
             }
 
             @Override
             protected long queryInterrupts() {
-                return queryVmStats().getB();
+                return queryVmStats(true).getB();
             }
         };
     }

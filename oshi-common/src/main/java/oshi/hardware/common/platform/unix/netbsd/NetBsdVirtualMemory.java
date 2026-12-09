@@ -10,8 +10,8 @@ import static oshi.util.Memoizer.memoize;
 import java.util.function.Supplier;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.bsd.Vmstat;
 import oshi.hardware.common.AbstractVirtualMemory;
-import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
 import oshi.util.tuples.Quartet;
 
@@ -65,7 +65,7 @@ final class NetBsdVirtualMemory extends AbstractVirtualMemory {
         int total = 0;
         int swapIn = 0;
         int swapOut = 0;
-        for (String line : ExecutingCommand.runNative("vmstat -s")) {
+        for (String line : Vmstat.querySummary()) {
             if (line.contains("swap pages in use")) {
                 used = ParseUtil.getFirstIntValue(line);
             } else if (line.contains("swap pages")) {

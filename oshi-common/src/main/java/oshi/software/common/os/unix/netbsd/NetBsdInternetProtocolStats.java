@@ -16,11 +16,11 @@ public class NetBsdInternetProtocolStats extends AbstractInternetProtocolStats {
 
     @Override
     public TcpStats getTCPv4Stats() {
-        return NetStat.queryBsdTcpStats();
+        return NetStat.queryBsdTcpStats(true);
     }
 
     @Override
     public UdpStats getUDPv4Stats() {
-        return NetStat.queryUdpStats("netstat -s -p udp");
+        return NetStat.queryBsdUdpStats(true);
     }
 }

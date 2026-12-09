@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.bsd.Vmstat;
 import oshi.hardware.common.AbstractVirtualMemory;
 import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
@@ -68,7 +69,7 @@ public class OpenBsdVirtualMemory extends AbstractVirtualMemory {
     }
 
     private static Triplet<Long, Long, Long> queryVmstat() {
-        return parseVmstat(ExecutingCommand.runNative("vmstat -s"));
+        return parseVmstat(Vmstat.querySummary());
     }
 
     /**

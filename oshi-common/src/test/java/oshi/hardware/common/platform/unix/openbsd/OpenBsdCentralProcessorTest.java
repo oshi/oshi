@@ -14,6 +14,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import oshi.hardware.CentralProcessor.TickType;
+import oshi.hardware.CpuStats;
 import oshi.util.tuples.Pair;
 
 /**
@@ -92,6 +93,20 @@ class OpenBsdCentralProcessorTest {
     }
 
     @Test
+    void testSessionReadsVmStatsFresh() throws Exception {
+        StubOpenBsdCentralProcessor cpu = new StubOpenBsdCentralProcessor(new long[5], new double[0], 0);
+        // The getters read the output shared with the memory readers
+        assertThat(cpu.getContextSwitches(), is(0L));
+        try (CpuStats session = cpu.createStatsSession()) {
+            // A session reads afresh on every call
+            assertThat(session.getContextSwitches(), is(1L));
+            assertThat(session.getContextSwitches(), is(2L));
+            assertThat(session.getInterrupts(), is(30L));
+        }
+        assertThat(cpu.getContextSwitches(), is(0L));
+    }
+
+    @Test
     void testParseVmStats() {
         // Real OpenBSD vmstat -s: "software interrupts" appears before bare "interrupts"
         List<String> vmstat = """
@@ -147,8 +162,15 @@ class OpenBsdCentralProcessorTest {
             return def;
         }
 
+        // Each fresh read counts up; the shared read stays at zero
+        private long freshReads;
+
         @Override
-        protected Pair<Long, Long> queryVmStats() {
+        protected Pair<Long, Long> queryVmStats(boolean fresh) {
+            if (fresh) {
+                freshReads++;
+                return new Pair<>(freshReads, freshReads * 10);
+            }
             return new Pair<>(0L, 0L);
         }
 
