@@ -92,9 +92,10 @@ class SolarisOSProcessTest {
         // An exec moves the tables or changes the command
         assertThat(SolarisOSProcess.sameImage(before, psinfo("/bin/sh -c ls", 0x2000L)), is(false));
         assertThat(SolarisOSProcess.sameImage(before, psinfo("ls", 0x1000L)), is(false));
-        // A failed read is no evidence of an exec
+        // A failed later read is no evidence of an exec; a failed earlier read calls for another try with the later one
         assertThat(SolarisOSProcess.sameImage(before, null), is(true));
-        assertThat(SolarisOSProcess.sameImage(null, before), is(true));
+        assertThat(SolarisOSProcess.sameImage(null, null), is(true));
+        assertThat(SolarisOSProcess.sameImage(null, before), is(false));
     }
 
     private static SolarisPsInfo psinfo(String psargs, long argv) {
