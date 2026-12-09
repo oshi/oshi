@@ -27,7 +27,9 @@ final class OpenBsdGlobalMemoryFFM extends oshi.hardware.common.platform.unix.op
     protected long queryAvailable() {
         long free = 0L;
         long inactive = 0L;
-        for (String line : Vmstat.querySummary()) {
+        // Read now rather than from the shared output, as the free pages must be counted at the same moment as the
+        // buffer cache pages read below, which the kernel takes from them
+        for (String line : Vmstat.queryFreshSummary()) {
             if (line.endsWith("pages free")) {
                 free = ParseUtil.getFirstIntValue(line);
             } else if (line.endsWith("pages inactive")) {

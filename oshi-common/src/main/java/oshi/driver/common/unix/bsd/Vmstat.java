@@ -20,8 +20,7 @@ import oshi.util.ExecutingCommand;
 public final class Vmstat {
 
     // One run serves the memory, swap and processor readers polled together
-    private static final Supplier<List<String>> SUMMARY = memoize(() -> ExecutingCommand.runNative("vmstat -s"),
-            defaultExpiration());
+    private static final Supplier<List<String>> SUMMARY = memoize(Vmstat::queryFreshSummary, defaultExpiration());
 
     private Vmstat() {
     }
@@ -34,5 +33,15 @@ public final class Vmstat {
      */
     public static List<String> querySummary() {
         return SUMMARY.get();
+    }
+
+    /**
+     * Runs {@code vmstat -s} now, bypassing the memoized output, for a caller that needs the counters as of this call
+     * or must combine them with another reading taken at the same moment.
+     *
+     * @return the lines emitted by {@code vmstat -s}
+     */
+    public static List<String> queryFreshSummary() {
+        return ExecutingCommand.runNative("vmstat -s");
     }
 }

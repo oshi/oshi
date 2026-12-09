@@ -142,8 +142,8 @@ public class NetBsdCentralProcessor extends BsdCentralProcessor {
     }
 
     @Override
-    protected Pair<Long, Long> queryVmStats() {
-        return parseVmStats(Vmstat.querySummary());
+    protected Pair<Long, Long> queryVmStats(boolean fresh) {
+        return parseVmStats(fresh ? Vmstat.queryFreshSummary() : Vmstat.querySummary());
     }
 
     /**
