@@ -19,6 +19,7 @@
 * [#3970](https://github.com/oshi/oshi/pull/3970): Fixed `OSProcess.getKernelTime()` plus `getUserTime()` decreasing on NetBSD, OpenBSD and DragonFly BSD when an update first splits `ps`'s total. OpenBSD process listings run one fewer `ps` command, and DragonFly BSD reads each process's `/proc` files once per update - [@dbwiddis](https://github.com/dbwiddis).
 * [#3971](https://github.com/oshi/oshi/pull/3971): Solaris and illumos processes run fewer commands: the FFM backend reads arguments and environment from the process's address space instead of running `pargs`, `getBitness()` reads `psinfo` instead of running `pflags`, the two open-file limits share one `plimit`, and `getAffinityMask()` no longer runs `psrinfo` for every process - [@dbwiddis](https://github.com/dbwiddis).
 * [#3972](https://github.com/oshi/oshi/pull/3972): AIX `getProcess(pid)` and a single process's `updateAttributes()` query only that process instead of the whole process table, and `getProcessCount()` no longer reads every process's statistics - [@dbwiddis](https://github.com/dbwiddis).
+* [#3973](https://github.com/oshi/oshi/pull/3973): On the BSDs, `getNetworkIFs()` runs `netstat` and `ifconfig` once for all interfaces instead of once per interface, and on FreeBSD each disk's `updateAttributes()` shares one `iostat` run - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27), 7.8.2 (2026-12-05)
 
