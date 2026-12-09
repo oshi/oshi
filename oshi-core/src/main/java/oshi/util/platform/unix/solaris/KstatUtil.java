@@ -35,6 +35,7 @@ import oshi.jna.platform.unix.SolarisLibKstat;
 import oshi.software.os.unix.solaris.SolarisOperatingSystemJNA;
 import oshi.util.FormatUtil;
 import oshi.util.Util;
+import oshi.util.tuples.Pair;
 
 /**
  * Provides access to kstat information on Solaris
@@ -53,10 +54,10 @@ public final class KstatUtil {
 
     private static final String US_ASCII = StandardCharsets.US_ASCII.name();
 
-    // The instances queryKstat2List found for each pattern. Finding them means probing for instances until 256 in a row
-    // are missing, each miss a thrown exception, and processor IDs need not start at 0. The processor count is fixed
-    // when OSHI first reads it, so later queries look up only the instances found the first time.
-    private static final Map<String, int[]> INSTANCES = new ConcurrentHashMap<>();
+    // The instances queryKstat2List found for each pattern, with the kstat chain ID they were found under. Finding them
+    // means probing for instances until 256 in a row are missing, each miss a thrown exception, and processor IDs need
+    // not start at 0. While the chain ID is unchanged no kstat has come or gone, so later queries look up only these.
+    private static final Map<String, Pair<Integer, int[]>> INSTANCES = new ConcurrentHashMap<>();
 
     private KstatUtil() {
     }
@@ -88,6 +89,17 @@ public final class KstatUtil {
         private KstatChain(Pointer ctl) {
             this.localCtlRef = ctl;
             update();
+        }
+
+        /**
+         * Reads the chain ID, {@code kc_chain_id}, the first field of {@code kstat_ctl_t}. The kernel changes it
+         * whenever a kstat is added or removed, and opening this object brought it up to date.
+         *
+         * @return the kstat chain ID
+         */
+        @GuardedBy("CHAIN")
+        public int chainId() {
+            return localCtlRef.getInt(0);
         }
 
         /**
@@ -326,7 +338,8 @@ public final class KstatUtil {
 
     /**
      * Query Kstat2 iterating over maps using a wildcard for a numbered instance, such as a cpu. The first query of a
-     * pattern probes for its instances; later queries of the pattern look up only the instances that one found.
+     * pattern probes for its instances; later queries of the pattern look up only the instances that one found, until
+     * the kstat chain changes.
      *
      * @param beforeStr The part of the string before the wildcard
      * @param afterStr  The part of the string after the wildcard
@@ -340,14 +353,17 @@ public final class KstatUtil {
         }
         List<Object[]> results = new ArrayList<>();
         String glob = beforeStr + "*" + afterStr;
+        // Before taking the lock: openChain synchronizes on this class and then locks the chain, so calling it with the
+        // chain already locked could deadlock against a thread waiting inside it
+        int chainId = currentChainId();
         Kstat2MatcherList matchers = new Kstat2MatcherList();
         KstatUtil.CHAIN.lock();
         try {
             matchers.addMatcher(Kstat2.KSTAT2_M_GLOB, glob);
             Kstat2Handle handle = new Kstat2Handle(matchers);
             try {
-                int[] known = INSTANCES.get(glob);
-                if (known == null) {
+                Pair<Integer, int[]> cached = INSTANCES.get(glob);
+                if (cached == null || chainId < 0 || cached.getA() != chainId) {
                     List<Integer> found = new ArrayList<>();
                     int consecutiveMisses = 0;
                     for (int s = 0; consecutiveMisses < 256; s++) {
@@ -360,11 +376,11 @@ public final class KstatUtil {
                             consecutiveMisses = 0;
                         }
                     }
-                    if (!found.isEmpty()) {
-                        INSTANCES.put(glob, found.stream().mapToInt(Integer::intValue).toArray());
+                    if (!found.isEmpty() && chainId >= 0) {
+                        INSTANCES.put(glob, new Pair<>(chainId, found.stream().mapToInt(Integer::intValue).toArray()));
                     }
                 } else {
-                    for (int s : known) {
+                    for (int s : cached.getB()) {
                         Object @Nullable [] result = lookupKstat2(handle, beforeStr + s + afterStr, names);
                         if (result != null) {
                             results.add(result);
@@ -381,6 +397,15 @@ public final class KstatUtil {
             matchers.free();
         }
         return results;
+    }
+
+    private static int currentChainId() {
+        try (KstatChain kc = openChain()) {
+            return kc.chainId();
+        } catch (IllegalStateException e) {
+            LOG.debug("Failed to open the kstat chain", e);
+            return -1;
+        }
     }
 
     private static Object @Nullable [] lookupKstat2(Kstat2Handle handle, String mapStr, String... names) {
