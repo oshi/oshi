@@ -81,24 +81,23 @@ final class AixProcessTable {
      * @param pid the process ID
      * @return the process, or {@code null} if there is none
      */
-    @Nullable
-    AixPerfstatProcess get(int pid) {
-        synchronized (this) {
-            long now = this.clock.getAsLong();
-            AixPerfstatProcess[] current = this.table;
-            if (current != null && isFresh(now)) {
-                return find(current, pid);
-            }
-            if (!this.windowStarted || (this.ttlNanos >= 0 && now - this.windowNanos >= this.ttlNanos)) {
-                this.windowStarted = true;
-                this.windowNanos = now;
-                this.singleQueries = 0;
-            }
-            if (this.singleQueries >= MAX_SINGLE_QUERIES) {
-                return find(readAll(now), pid);
-            }
-            this.singleQueries++;
+    // The single query runs under the lock too, so a table read on another thread cannot be published between it and
+    // its return: a caller would otherwise see that newer sample, then the older table's.
+    synchronized @Nullable AixPerfstatProcess get(int pid) {
+        long now = this.clock.getAsLong();
+        AixPerfstatProcess[] current = this.table;
+        if (current != null && isFresh(now)) {
+            return find(current, pid);
         }
+        if (!this.windowStarted || (this.ttlNanos >= 0 && now - this.windowNanos >= this.ttlNanos)) {
+            this.windowStarted = true;
+            this.windowNanos = now;
+            this.singleQueries = 0;
+        }
+        if (this.singleQueries >= MAX_SINGLE_QUERIES) {
+            return find(readAll(now), pid);
+        }
+        this.singleQueries++;
         return this.queryOne.apply(pid);
     }
 
