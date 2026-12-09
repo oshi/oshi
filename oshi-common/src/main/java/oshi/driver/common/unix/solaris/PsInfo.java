@@ -37,9 +37,6 @@ public final class PsInfo {
 
     private static final Logger LOG = LoggerFactory.getLogger(PsInfo.class);
 
-    /** The most environment entries read, a guard against a table whose terminator was not found. */
-    private static final int MAX_ENV = 500;
-
     private static final Supplier<Long> PAGE_SIZE = Memoizer
             .memoize(() -> ParseUtil.parseLongOrDefault(ExecutingCommand.getFirstAnswer("pagesize"), 4096L));
 
@@ -162,8 +159,10 @@ public final class PsInfo {
         long envp = psinfo.pr_envp;
         // Process data model 1 = 32 bit, 2 = 64 bit
         long increment = psinfo.pr_dmodel * 4L;
-        // Must have at least one argument (the command itself); the argv table and its null terminator precede envp
-        if (argc <= 0 || increment == 0 || increment != (envp - argv) / (argc + 1)) {
+        // The argv table and its null terminator immediately precede envp. A process may have no arguments; each one
+        // takes at least its terminating byte of the exec argument area.
+        if (argc < 0 || argc > ProcAddressSpace.MAX_ARG_BYTES || increment == 0
+                || increment != (envp - argv) / (argc + 1)) {
             LOG.trace("Failed argument table sanity check: argc={} dm={} diff={}", argc, psinfo.pr_dmodel, envp - argv);
             return new Pair<>(args, env);
         }
@@ -178,10 +177,12 @@ public final class PsInfo {
                 argp[i] = reader.readPointer(offset, increment);
                 offset += increment;
             }
-            // Also read the pointers to the env strings. We don't know how many, so stop at the null pointer.
+            // Also read the pointers to the env strings. We don't know how many, so stop at the null pointer. Each
+            // string takes at least its terminating byte of the exec argument area, which bounds their number if the
+            // null pointer is never found.
             List<Long> envPtrList = new ArrayList<>();
             offset = envp;
-            for (int i = 0; i < MAX_ENV; i++) {
+            for (int i = 0; i < ProcAddressSpace.MAX_ARG_BYTES; i++) {
                 long addr = reader.readPointer(offset, increment);
                 if (addr == 0) {
                     break;

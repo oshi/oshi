@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
@@ -64,10 +65,10 @@ class PsInfoTest {
      * Lays out a process's argument and environment tables and strings as a process of the given pointer size would.
      */
     private static byte[] addressSpace(int ptrSize, List<String> args, List<String> env) {
-        byte[] memory = new byte[16 * PAGE];
+        byte[] memory = new byte[256 * PAGE];
         ByteBuffer bb = ByteBuffer.wrap(memory).order(ByteOrder.nativeOrder());
         long table = ARGV;
-        long strings = 8L * PAGE;
+        long strings = 128L * PAGE;
         for (List<String> list : List.of(args, env)) {
             for (String s : list) {
                 putPointer(bb, table, strings, ptrSize);
@@ -115,13 +116,34 @@ class PsInfoTest {
     }
 
     @Test
+    void testQueryEnvWithoutArgs() {
+        byte[] memory = addressSpace(8, List.of(), List.of("A=1"));
+        Pair<List<String>, Map<String, String>> result = PsInfo.queryArgsEnv(1, psinfo(0, 8),
+                pageSize -> new ArraySpace(memory));
+        assertThat(result.getA(), is(empty()));
+        assertThat(result.getB().get("A"), is("1"));
+    }
+
+    @Test
+    void testQueryManyEnv() {
+        List<String> env = IntStream.range(0, 600).mapToObj(i -> "V" + i + "=" + i).toList();
+        byte[] memory = addressSpace(8, List.of("a"), env);
+        Pair<List<String>, Map<String, String>> result = PsInfo.queryArgsEnv(1, psinfo(1, 8),
+                pageSize -> new ArraySpace(memory));
+        assertThat(result.getB().size(), is(600));
+        assertThat(result.getB().get("V599"), is("599"));
+    }
+
+    @Test
     void testQueryArgsEnvRejectsBadTables() {
         AtomicInteger opened = new AtomicInteger();
         byte[] memory = addressSpace(8, List.of("a"), List.of());
-        // A data model that does not match the table spacing, and no arguments at all, are not read
+        // A data model that does not match the table spacing, and a negative argument count, are not read
         SolarisPsInfo wrongModel = psinfo(1, 8);
         wrongModel.pr_dmodel = 1;
-        for (SolarisPsInfo info : List.of(wrongModel, psinfo(0, 8))) {
+        SolarisPsInfo negative = psinfo(1, 8);
+        negative.pr_argc = -1;
+        for (SolarisPsInfo info : List.of(wrongModel, negative)) {
             Pair<List<String>, Map<String, String>> result = PsInfo.queryArgsEnv(1, info, pageSize -> {
                 opened.incrementAndGet();
                 return new ArraySpace(memory);

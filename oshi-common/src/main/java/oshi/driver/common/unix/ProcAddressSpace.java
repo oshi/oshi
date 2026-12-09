@@ -4,6 +4,7 @@
  */
 package oshi.driver.common.unix;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -26,10 +27,18 @@ public abstract class ProcAddressSpace implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(ProcAddressSpace.class);
 
+    /**
+     * The size of a process's exec argument area: the 2 MiB that Solaris allows a 64-bit process for its arguments and
+     * environment together ({@code NCARGS64}). No string in it can be longer, so it bounds a read whose terminator is
+     * never found.
+     */
+    public static final int MAX_ARG_BYTES = 0x200000;
+
     private final ByteBuffer buffer;
     private final long pageSize;
     private long bufStart;
-    private boolean bufValid;
+    // The bytes of the buffer the last read filled; zero when it holds nothing valid
+    private int validBytes;
 
     /**
      * Constructs a reader over a buffer of at least two pages.
@@ -64,57 +73,62 @@ public abstract class ProcAddressSpace implements AutoCloseable {
      * @return the pointer value, or {@code 0} if the page could not be read
      */
     public long readPointer(long addr, long increment) {
-        if (!ensurePage(addr)) {
+        if (!ensureBuffered(addr, increment == 8 ? 8 : 4)) {
             return 0L;
         }
         return decodePointer(this.buffer, (int) (addr - this.bufStart), increment);
     }
 
     /**
-     * Reads a NUL-terminated string at {@code addr}. A string that runs past the end of the buffer is truncated there.
+     * Reads a NUL-terminated string at {@code addr}, reading further pages until the terminator. A string that cannot
+     * be read to its terminator ends where the read failed, or at {@link #MAX_ARG_BYTES}.
      *
      * @param addr the address to read
      * @return the string, or an empty string if the page could not be read
      */
     public String readString(long addr) {
-        if (!ensurePage(addr)) {
-            return "";
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        long next = addr;
+        while (bytes.size() < MAX_ARG_BYTES && ensureBuffered(next, 1)) {
+            int start = (int) (next - this.bufStart);
+            int end = Math.min(this.validBytes, start + MAX_ARG_BYTES - bytes.size());
+            int i = start;
+            while (i < end && this.buffer.get(i) != 0) {
+                bytes.write(this.buffer.get(i++));
+            }
+            if (i < end) {
+                // Found the terminator
+                break;
+            }
+            next = this.bufStart + i;
         }
-        int start = (int) (addr - this.bufStart);
-        int end = start;
-        while (end < this.buffer.capacity() && this.buffer.get(end) != 0) {
-            end++;
-        }
-        byte[] bytes = new byte[end - start];
-        for (int i = 0; i < bytes.length; i++) {
-            bytes[i] = this.buffer.get(start + i);
-        }
-        return new String(bytes, StandardCharsets.UTF_8);
+        // Decode once, so a multi-byte character split across reads stays whole
+        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
     }
 
     /**
-     * Ensures the page containing {@code addr} is at the start of the buffer, reading it if it is not already present.
+     * Ensures the buffer holds {@code needed} bytes from {@code addr}, reading from the start of {@code addr}'s page if
+     * it does not.
      *
-     * @param addr the address whose page must be buffered
-     * @return {@code true} if the page is available, {@code false} on read failure
+     * @param addr   the first address needed
+     * @param needed the number of bytes needed from {@code addr}
+     * @return {@code true} if the bytes are buffered, {@code false} on read failure
      */
-    private boolean ensurePage(long addr) {
-        // Reuse the buffer only if it holds a valid page covering addr
-        if (this.bufValid && addr >= this.bufStart && addr - this.bufStart <= this.pageSize) {
+    private boolean ensureBuffered(long addr, int needed) {
+        if (addr >= this.bufStart && addr - this.bufStart + needed <= this.validBytes) {
             return true;
         }
-        // The read overwrites the buffer, so invalidate the cached page first: a short read would otherwise leave
-        // bufStart pointing at a page the buffer no longer fully holds.
-        this.bufValid = false;
+        // The read overwrites the buffer, so invalidate it first: a failed or short read must not leave bytes of an
+        // earlier read looking valid.
+        this.validBytes = 0;
         long newStart = Math.floorDiv(addr, this.pageSize) * this.pageSize;
         long result = readPages(newStart);
-        // May return less than asked but should be at least a full page
-        if (result < this.pageSize) {
-            LOG.debug("Failed to read page from address space: {} bytes read", result);
+        if (result < addr - newStart + needed) {
+            LOG.debug("Failed to read address space at {}: {} bytes read", addr, result);
             return false;
         }
         this.bufStart = newStart;
-        this.bufValid = true;
+        this.validBytes = (int) Math.min(result, this.buffer.capacity());
         return true;
     }
 

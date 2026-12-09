@@ -87,11 +87,39 @@ class ProcAddressSpaceTest {
     }
 
     @Test
-    void testUnterminatedStringStopsAtBufferEnd() {
+    void testStringLongerThanBuffer() {
+        // A string spanning several buffer fills, with a two-byte character split across the first boundary
+        byte[] memory = new byte[8 * PAGE];
+        Arrays.fill(memory, 0, 5 * PAGE, (byte) 'x');
+        memory[2 * PAGE - 1] = (byte) 0xC3;
+        memory[2 * PAGE] = (byte) 0xA9;
+        try (ArraySpace space = new ArraySpace(memory)) {
+            String s = space.readString(4);
+            assertThat(s.length(), is(5 * PAGE - 4 - 1));
+            assertThat(s.charAt(2 * PAGE - 1 - 4), is((char) 0xE9));
+        }
+    }
+
+    @Test
+    void testUnterminatedStringStopsWhereReadFails() {
         byte[] memory = new byte[2 * PAGE];
         Arrays.fill(memory, (byte) 'x');
         try (ArraySpace space = new ArraySpace(memory)) {
             assertThat(space.readString(PAGE - 2).length(), is(PAGE + 2));
+        }
+    }
+
+    @Test
+    void testShortReadDoesNotExposeEarlierBytes() {
+        // The first read fills the whole buffer with 'x'; a later read at the end of memory fills only 4 bytes
+        byte[] memory = new byte[2 * PAGE + 4];
+        Arrays.fill(memory, (byte) 'x');
+        try (ArraySpace space = new ArraySpace(memory)) {
+            assertThat(space.readString(0).length(), is(2 * PAGE + 4));
+            // Only the 4 bytes read are returned, not the stale bytes after them
+            assertThat(space.readString(2 * PAGE).length(), is(4));
+            // A pointer that would run past the bytes read fails rather than reading stale bytes
+            assertThat(space.readPointer(2 * PAGE + 2, 4), is(0L));
         }
     }
 
@@ -102,8 +130,8 @@ class ProcAddressSpaceTest {
         try (ArraySpace space = new ArraySpace(memory)) {
             assertThat(space.readPointer(8 * PAGE, 8), is(0L));
             assertThat(space.readString(8 * PAGE), is(""));
-            // A short read (less than one page) fails too
-            assertThat(space.readPointer(2 * PAGE, 4), is(0L));
+            // A read too short to hold the pointer fails too
+            assertThat(space.readPointer(2 * PAGE + 2, 4), is(0L));
             // After a failure the page is read again
             assertThat(space.readPointer(0, 8), is(42L));
             assertThat(space.reads, is(4));
