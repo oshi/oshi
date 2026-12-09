@@ -11,20 +11,17 @@ import static oshi.util.Memoizer.memoize;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
-import java.util.List;
-import java.util.Map;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
-import oshi.driver.common.unix.aix.AixPerfstatProcess;
-import oshi.driver.common.unix.aix.AixPsInfo;
-import oshi.driver.unix.aix.PsInfoFFM;
+import oshi.driver.common.unix.ProcAddressSpace;
+import oshi.driver.common.unix.aix.PsInfo;
+import oshi.driver.unix.ProcAddressSpaceFFM;
 import oshi.driver.unix.aix.perfstat.PerfstatCpuFFM;
 import oshi.ffm.platform.unix.PosixLibcFunctions;
 import oshi.software.common.os.unix.aix.AixOSProcess;
-import oshi.util.tuples.Pair;
 import oshi.util.tuples.Quartet;
 
 /**
@@ -35,14 +32,13 @@ public final class AixOSProcessFFM extends AixOSProcess {
 
     private final Supplier<Long> affinityMask = memoize(PerfstatCpuFFM::queryCpuAffinityMask, defaultExpiration());
 
-    public AixOSProcessFFM(int pid, Quartet<Long, Long, Long, Long> cpuMem, Supplier<AixPerfstatProcess[]> procCpu,
-            AixOperatingSystemFFM os) {
-        super(pid, cpuMem, procCpu, os);
+    public AixOSProcessFFM(int pid, Quartet<Long, Long, Long, Long> cpuMem, AixOperatingSystemFFM os) {
+        super(pid, cpuMem, os);
     }
 
     @Override
-    protected Pair<List<String>, Map<String, String>> queryArgsEnv(int pid, @Nullable AixPsInfo psinfo) {
-        return PsInfoFFM.queryArgsEnv(pid, psinfo);
+    protected @Nullable ProcAddressSpace openAddressSpace(long pageSize) {
+        return ProcAddressSpaceFFM.open(getProcessID(), pageSize, PsInfo.MAX_ARG_BYTES);
     }
 
     @Override

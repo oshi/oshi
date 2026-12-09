@@ -8,6 +8,8 @@ import static oshi.util.Memoizer.memoize;
 
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
+
 import com.sun.jna.Native;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_partition_config_t;
 
@@ -36,6 +38,16 @@ public final class AixOperatingSystemJNA extends AixOperatingSystem {
     }
 
     @Override
+    protected @Nullable AixPerfstatProcess queryPerfstatProcess(int pid) {
+        return PerfstatProcessJNA.queryProcess(pid);
+    }
+
+    @Override
+    protected int queryPerfstatProcessCount() {
+        return PerfstatProcessJNA.queryProcessCount();
+    }
+
+    @Override
     protected String queryOsBuildRaw() {
         return Native.toString(config.get().OSBuild);
     }
@@ -47,9 +59,8 @@ public final class AixOperatingSystemJNA extends AixOperatingSystem {
     }
 
     @Override
-    protected OSProcess createProcess(int pid, Quartet<Long, Long, Long, Long> cpuMem,
-            Supplier<AixPerfstatProcess[]> procCpu) {
-        return new AixOSProcessJNA(pid, cpuMem, procCpu, this);
+    protected OSProcess createProcess(int pid, Quartet<Long, Long, Long, Long> cpuMem) {
+        return new AixOSProcessJNA(pid, cpuMem, this);
     }
 
     @Override

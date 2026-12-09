@@ -4,6 +4,10 @@
  */
 package oshi.driver.unix.aix.perfstat;
 
+import java.nio.charset.StandardCharsets;
+
+import org.jspecify.annotations.Nullable;
+
 import com.sun.jna.platform.unix.aix.Perfstat;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_id_t;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_process_t;
@@ -90,19 +94,50 @@ public final class PerfstatProcessJNA {
             }
             AixPerfstatProcess[] result = new AixPerfstatProcess[ret];
             for (int i = 0; i < ret; i++) {
-                perfstat_process_t stat = proct[i];
-                AixPerfstatProcess p = new AixPerfstatProcess();
-                p.pid = stat.pid;
-                p.num_threads = stat.num_threads;
-                p.proc_real_mem_data = stat.proc_real_mem_data;
-                p.proc_real_mem_text = stat.proc_real_mem_text;
-                p.real_inuse = stat.real_inuse;
-                p.ucpu_time = stat.ucpu_time;
-                p.scpu_time = stat.scpu_time;
-                result[i] = p;
+                result[i] = toCarrier(proct[i]);
             }
             return result;
         }
         return new AixPerfstatProcess[0];
+    }
+
+    /**
+     * Queries perfstat_process for one process, named by its ID.
+     *
+     * @param pid the process ID
+     * @return its usage statistics, or {@code null} if there is no such process
+     */
+    public static @Nullable AixPerfstatProcess queryProcess(int pid) {
+        perfstat_process_t process = new perfstat_process_t();
+        perfstat_process_t[] one = (perfstat_process_t[]) process.toArray(1);
+        perfstat_id_t id = new perfstat_id_t();
+        byte[] name = Integer.toString(pid).getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(name, 0, id.name, 0, name.length);
+        // Starting at the named process, perfstat returns it, or nothing if there is no such process
+        if (PERF.perfstat_process(id, one, process.size(), 1) == 1 && (int) one[0].pid == pid) {
+            return toCarrier(one[0]);
+        }
+        return null;
+    }
+
+    /**
+     * Queries the number of processes perfstat_process reports, without reading their statistics.
+     *
+     * @return the number of processes, or 0 on error
+     */
+    public static int queryProcessCount() {
+        return Math.max(0, PERF.perfstat_process(null, null, new perfstat_process_t().size(), 0));
+    }
+
+    private static AixPerfstatProcess toCarrier(perfstat_process_t stat) {
+        AixPerfstatProcess p = new AixPerfstatProcess();
+        p.pid = stat.pid;
+        p.num_threads = stat.num_threads;
+        p.proc_real_mem_data = stat.proc_real_mem_data;
+        p.proc_real_mem_text = stat.proc_real_mem_text;
+        p.real_inuse = stat.real_inuse;
+        p.ucpu_time = stat.ucpu_time;
+        p.scpu_time = stat.scpu_time;
+        return p;
     }
 }

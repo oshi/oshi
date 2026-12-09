@@ -8,8 +8,6 @@ import static com.sun.jna.platform.unix.Resource.RLIMIT_NOFILE;
 import static oshi.util.Memoizer.defaultExpiration;
 import static oshi.util.Memoizer.memoize;
 
-import java.util.List;
-import java.util.Map;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
@@ -17,13 +15,12 @@ import org.jspecify.annotations.Nullable;
 import com.sun.jna.platform.unix.Resource;
 
 import oshi.annotation.concurrent.ThreadSafe;
-import oshi.driver.common.unix.aix.AixPerfstatProcess;
-import oshi.driver.common.unix.aix.AixPsInfo;
-import oshi.driver.unix.aix.PsInfoJNA;
+import oshi.driver.common.unix.ProcAddressSpace;
+import oshi.driver.common.unix.aix.PsInfo;
+import oshi.driver.unix.ProcAddressSpaceReader;
 import oshi.driver.unix.aix.perfstat.PerfstatCpuJNA;
 import oshi.jna.platform.unix.AixLibc;
 import oshi.software.common.os.unix.aix.AixOSProcess;
-import oshi.util.tuples.Pair;
 import oshi.util.tuples.Quartet;
 
 /**
@@ -34,14 +31,13 @@ public final class AixOSProcessJNA extends AixOSProcess {
 
     private final Supplier<Long> affinityMask = memoize(PerfstatCpuJNA::queryCpuAffinityMask, defaultExpiration());
 
-    public AixOSProcessJNA(int pid, Quartet<Long, Long, Long, Long> cpuMem, Supplier<AixPerfstatProcess[]> procCpu,
-            AixOperatingSystemJNA os) {
-        super(pid, cpuMem, procCpu, os);
+    public AixOSProcessJNA(int pid, Quartet<Long, Long, Long, Long> cpuMem, AixOperatingSystemJNA os) {
+        super(pid, cpuMem, os);
     }
 
     @Override
-    protected Pair<List<String>, Map<String, String>> queryArgsEnv(int pid, @Nullable AixPsInfo psinfo) {
-        return PsInfoJNA.queryArgsEnv(pid, psinfo);
+    protected @Nullable ProcAddressSpace openAddressSpace(long pageSize) {
+        return ProcAddressSpaceReader.open(AixLibc.INSTANCE, getProcessID(), pageSize, PsInfo.MAX_ARG_BYTES);
     }
 
     @Override

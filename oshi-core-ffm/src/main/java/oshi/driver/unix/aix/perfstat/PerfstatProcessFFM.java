@@ -16,7 +16,9 @@ import static oshi.ffm.platform.unix.aix.PerfstatFunctions.procScpuTime;
 import static oshi.ffm.platform.unix.aix.PerfstatFunctions.procUcpuTime;
 
 import java.lang.foreign.MemorySegment;
+import java.nio.charset.StandardCharsets;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -101,20 +103,54 @@ public final class PerfstatProcessFFM {
                 }
                 AixPerfstatProcess[] result = new AixPerfstatProcess[ret];
                 for (int i = 0; i < ret; i++) {
-                    long off = (long) i * PERFSTAT_PROCESS_T_SIZE;
-                    AixPerfstatProcess p = new AixPerfstatProcess();
-                    p.pid = procPid(buf, off);
-                    p.num_threads = procNumThreads(buf, off);
-                    p.proc_real_mem_data = procRealMemData(buf, off);
-                    p.proc_real_mem_text = procRealMemText(buf, off);
-                    p.real_inuse = procRealInuse(buf, off);
-                    p.ucpu_time = procUcpuTime(buf, off);
-                    p.scpu_time = procScpuTime(buf, off);
-                    result[i] = p;
+                    result[i] = toCarrier(buf, (long) i * PERFSTAT_PROCESS_T_SIZE);
                 }
                 return result;
             }
             return new AixPerfstatProcess[0];
         }, LOG, LogLevel.TRACE, "Failed to query process statistics", new AixPerfstatProcess[0]);
+    }
+
+    /**
+     * Queries {@code perfstat_process} for one process, named by its ID.
+     *
+     * @param pid the process ID
+     * @return its usage statistics, or {@code null} if there is no such process
+     */
+    public static @Nullable AixPerfstatProcess queryProcess(int pid) {
+        return ForeignFunctions.<@Nullable AixPerfstatProcess>callInArenaOrDefault(arena -> {
+            MemorySegment buf = arena.allocate(PERFSTAT_PROCESS_T_SIZE);
+            MemorySegment name = arena.allocate(PERFSTAT_ID_T_SIZE);
+            name.setString(0, Integer.toString(pid), StandardCharsets.US_ASCII);
+            // Starting at the named process, perfstat returns it, or nothing if there is no such process
+            if (perfstat_process(name, buf, PERFSTAT_PROCESS_T_SIZE, 1) == 1 && (int) procPid(buf, 0) == pid) {
+                return toCarrier(buf, 0);
+            }
+            return null;
+        }, LOG, LogLevel.TRACE, "Failed to query process statistics", null);
+    }
+
+    /**
+     * Queries the number of processes {@code perfstat_process} reports, without reading their statistics.
+     *
+     * @return the number of processes, or 0 on error
+     */
+    public static int queryProcessCount() {
+        return ForeignFunctions.callInArenaIntOrDefault(
+                arena -> Math.max(0,
+                        perfstat_process(MemorySegment.NULL, MemorySegment.NULL, PERFSTAT_PROCESS_T_SIZE, 0)),
+                LOG, LogLevel.TRACE, "Failed to count processes", 0);
+    }
+
+    private static AixPerfstatProcess toCarrier(MemorySegment buf, long off) {
+        AixPerfstatProcess p = new AixPerfstatProcess();
+        p.pid = procPid(buf, off);
+        p.num_threads = procNumThreads(buf, off);
+        p.proc_real_mem_data = procRealMemData(buf, off);
+        p.proc_real_mem_text = procRealMemText(buf, off);
+        p.real_inuse = procRealInuse(buf, off);
+        p.ucpu_time = procUcpuTime(buf, off);
+        p.scpu_time = procScpuTime(buf, off);
+        return p;
     }
 }

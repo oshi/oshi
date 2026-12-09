@@ -8,6 +8,8 @@ import static oshi.util.Memoizer.memoize;
 
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
+
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.unix.aix.AixPerfstatProcess;
 import oshi.driver.unix.aix.perfstat.PerfstatConfigFFM;
@@ -34,6 +36,16 @@ public final class AixOperatingSystemFFM extends AixOperatingSystem {
     }
 
     @Override
+    protected @Nullable AixPerfstatProcess queryPerfstatProcess(int pid) {
+        return PerfstatProcessFFM.queryProcess(pid);
+    }
+
+    @Override
+    protected int queryPerfstatProcessCount() {
+        return PerfstatProcessFFM.queryProcessCount();
+    }
+
+    @Override
     protected String queryOsBuildRaw() {
         return config.get().OSBuild;
     }
@@ -45,9 +57,8 @@ public final class AixOperatingSystemFFM extends AixOperatingSystem {
     }
 
     @Override
-    protected OSProcess createProcess(int pid, Quartet<Long, Long, Long, Long> cpuMem,
-            Supplier<AixPerfstatProcess[]> procCpu) {
-        return new AixOSProcessFFM(pid, cpuMem, procCpu, this);
+    protected OSProcess createProcess(int pid, Quartet<Long, Long, Long, Long> cpuMem) {
+        return new AixOSProcessFFM(pid, cpuMem, this);
     }
 
     @Override
