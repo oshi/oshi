@@ -25,10 +25,10 @@ import oshi.ffm.platform.unix.PosixLibcFunctions;
 /**
  * FFM bindings for FreeBSD libc functions used by OSHI.
  * <p>
- * Covers {@code sysctl} with an int MIB, {@code sysctlbyname}, {@code getloadavg}, {@code thr_self}, the {@code utmpx}
- * family, and the {@code getaddrinfo}/{@code freeaddrinfo}/{@code gai_strerror} surface used by network params. The
- * POSIX bindings ({@code getpid}, {@code getrlimit}, {@code gethostname}) are inherited from
- * {@link PosixLibcFunctions}.
+ * Covers {@code sysctl} with an int MIB, {@code sysctlbyname}, {@code sysctlnametomib}, {@code getloadavg},
+ * {@code thr_self}, the {@code utmpx} family, and the {@code getaddrinfo}/{@code freeaddrinfo}/{@code gai_strerror}
+ * surface used by network params. The POSIX bindings ({@code getpid}, {@code getrlimit}, {@code gethostname}) are
+ * inherited from {@link PosixLibcFunctions}.
  */
 public final class FreeBsdLibcFunctions extends PosixLibcFunctions {
 
@@ -356,6 +356,25 @@ public final class FreeBsdLibcFunctions extends PosixLibcFunctions {
     public static int sysctl(MemorySegment callState, MemorySegment name, int namelen, MemorySegment oldp,
             MemorySegment oldlenp, MemorySegment newp, long newlen) throws Throwable {
         return (int) sysctl.invokeExact(callState, name, namelen, oldp, oldlenp, newp, newlen);
+    }
+
+    // int sysctlnametomib(const char *name, int *mibp, size_t *sizep);
+    private static final MethodHandle sysctlnametomib = LINKER.downcallHandle(LIBC.findOrThrow("sysctlnametomib"),
+            FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+
+    /**
+     * Calls {@code sysctlnametomib(name, mibp, sizep)}, which looks up the MIB of a sysctl name, so that a table such
+     * as {@code vm.swap_info} can be read entry by entry by appending the entry's index.
+     *
+     * @param name  sysctl name segment (null-terminated UTF-8)
+     * @param mibp  output array of ints for the MIB
+     * @param sizep pointer to a {@code size_t}: on input, the capacity of {@code mibp} in ints; on output, the MIB's
+     *              length
+     * @return 0 on success, -1 on error
+     * @throws Throwable on FFM invocation error
+     */
+    public static int sysctlnametomib(MemorySegment name, MemorySegment mibp, MemorySegment sizep) throws Throwable {
+        return (int) sysctlnametomib.invokeExact(name, mibp, sizep);
     }
 
 }

@@ -158,4 +158,23 @@ class NetBsdCentralProcessorTest {
             assertThat(tick, is(0L));
         }
     }
+
+    @Test
+    void testParseCpTimes() {
+        // Captured from one sysctl naming three of sixteen processors on NetBSD 10.1, and one that does not exist,
+        // which sysctl reports on stderr while printing the rest
+        List<String> lines = List.of(
+                "kern.cp_time.0: user = 3937962, nice = 8609381, sys = 13147615, intr = 676756, idle = 659399268",
+                "kern.cp_time.1: user = 3664945, nice = 9109196, sys = 11684066, intr = 50216, idle = 661146908",
+                "kern.cp_time.3: user = 767615, nice = 5774318, sys = 868855, intr = 63138, idle = 678162384",
+                "kern.cp_time: user = 29477046, nice = 107844296, sys = 52411936, intr = 1632555, idle = 10779040156");
+        long[][] cpTimes = NetBsdCentralProcessor.parseCpTimes(lines, 3);
+        assertThat(cpTimes.length, is(3));
+        assertThat(cpTimes[0][0], is(3_937_962L));
+        assertThat(cpTimes[1][4], is(661_146_908L));
+        // Processor 2 has no line; processor 3 is beyond the count asked for; the system total is not a processor
+        assertThat(cpTimes[2].length, is(5));
+        assertThat(cpTimes[2][0], is(0L));
+        assertThat(NetBsdCentralProcessor.parseCpTimes(List.of(), 2)[1][4], is(0L));
+    }
 }

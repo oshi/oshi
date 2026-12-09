@@ -30,6 +30,11 @@ public abstract class OpenBsdFileSystem extends AbstractFileSystem {
     public static final String OSHI_OPENBSD_FS_VOLUME_EXCLUDES = "oshi.os.openbsd.filesystem.volume.excludes";
     public static final String OSHI_OPENBSD_FS_VOLUME_INCLUDES = "oshi.os.openbsd.filesystem.volume.includes";
 
+    // sysctl(2) MIB names from OpenBSD's sys/sysctl.h
+    private static final int CTL_KERN = 1;
+    private static final int KERN_MAXFILES = 7;
+    private static final int KERN_NFILES = 56;
+
     private static final List<PathMatcher> FS_PATH_EXCLUDES = FileSystemUtil
             .loadAndParseFileSystemConfig(OSHI_OPENBSD_FS_PATH_EXCLUDES);
     private static final List<PathMatcher> FS_PATH_INCLUDES = FileSystemUtil
@@ -46,12 +51,12 @@ public abstract class OpenBsdFileSystem extends AbstractFileSystem {
 
     @Override
     public long getOpenFileDescriptors() {
-        return querySysctl("kern.nfiles");
+        return querySysctl(new int[] { CTL_KERN, KERN_NFILES });
     }
 
     @Override
     public long getMaxFileDescriptors() {
-        return querySysctl("kern.maxfiles");
+        return querySysctl(new int[] { CTL_KERN, KERN_MAXFILES });
     }
 
     @Override
@@ -62,11 +67,12 @@ public abstract class OpenBsdFileSystem extends AbstractFileSystem {
 
     /**
      * Reads a system-wide file-descriptor {@code sysctl} value via the subclass's native mechanism (JNA or FFM).
+     * OpenBSD has no {@code sysctlbyname}, so the value is addressed by its MIB.
      *
-     * @param name the sysctl name to query
+     * @param mib the sysctl MIB, such as {@code { CTL_KERN, KERN_MAXFILES }}
      * @return the value, or 0 if unavailable
      */
-    protected abstract long querySysctl(String name);
+    protected abstract long querySysctl(int[] mib);
 
     /**
      * Reads this process's hard {@code RLIMIT_NOFILE} via the subclass's native mechanism (JNA or FFM).

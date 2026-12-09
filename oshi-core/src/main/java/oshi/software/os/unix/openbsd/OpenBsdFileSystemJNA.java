@@ -9,7 +9,7 @@ import com.sun.jna.platform.unix.Resource;
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.jna.platform.unix.OpenBsdLibc;
 import oshi.software.common.os.unix.openbsd.OpenBsdFileSystem;
-import oshi.util.common.platform.unix.bsd.BsdSysctlUtil;
+import oshi.util.platform.unix.openbsd.OpenBsdSysctlUtil;
 
 /**
  * The OpenBSD File System contains {@link oshi.software.os.OSFileStore}s which are a storage pool, device, partition,
@@ -19,8 +19,8 @@ import oshi.util.common.platform.unix.bsd.BsdSysctlUtil;
 public class OpenBsdFileSystemJNA extends OpenBsdFileSystem {
 
     @Override
-    protected long querySysctl(String name) {
-        return BsdSysctlUtil.sysctl(name, 0);
+    protected long querySysctl(int[] mib) {
+        return OpenBsdSysctlUtil.sysctl(mib, 0);
     }
 
     @Override

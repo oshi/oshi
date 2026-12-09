@@ -8,6 +8,8 @@ import static java.util.Collections.emptyList;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -86,5 +88,32 @@ class FreeBsdVirtualMemoryTest {
     @Test
     void sumSwapUsedReturnsZeroForEmptyOutput() {
         assertThat("Empty command output returns 0", FreeBsdVirtualMemory.sumSwapUsed(emptyList()), is(0L));
+    }
+
+    @Test
+    void xswdevUsedPagesReadsBothByteOrders() {
+        // Measured on FreeBSD 16: struct xswdev is 32 bytes, version 2, xsw_used at offset 24. One device had 8659
+        // pages in use, which swapinfo -k reported as 34636 KB with 4 KiB pages
+        for (ByteOrder order : new ByteOrder[] { ByteOrder.LITTLE_ENDIAN, ByteOrder.BIG_ENDIAN }) {
+            ByteBuffer xswdev = xswdev(order, 2, 8659);
+            assertThat(FreeBsdVirtualMemory.xswdevUsedPages(xswdev),
+                    is(order == ByteOrder.nativeOrder() ? 8659L : -1L));
+        }
+    }
+
+    @Test
+    void xswdevUsedPagesRejectsOtherVersionsAndShortBuffers() {
+        ByteOrder order = ByteOrder.nativeOrder();
+        assertThat(FreeBsdVirtualMemory.xswdevUsedPages(xswdev(order, 1, 8659)), is(-1L));
+        assertThat(FreeBsdVirtualMemory.xswdevUsedPages(ByteBuffer.allocate(24).order(order).putInt(0, 2)), is(-1L));
+    }
+
+    private static ByteBuffer xswdev(ByteOrder order, int version, int used) {
+        ByteBuffer buf = ByteBuffer.allocate(FreeBsdVirtualMemory.XSWDEV_SIZE).order(order);
+        buf.putInt(0, version);
+        buf.putLong(8, 0x5aL); // xsw_dev
+        buf.putInt(20, 2_097_142); // xsw_nblks
+        buf.putInt(24, used);
+        return buf;
     }
 }

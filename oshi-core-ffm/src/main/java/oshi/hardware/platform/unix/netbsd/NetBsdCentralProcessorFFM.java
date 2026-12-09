@@ -32,6 +32,11 @@ public class NetBsdCentralProcessorFFM extends NetBsdCentralProcessor {
     private static final Logger LOG = LoggerFactory.getLogger(NetBsdCentralProcessorFFM.class);
 
     @Override
+    protected boolean hasNativeCpTime() {
+        return NetBsdSysctlUtilFFM.FFM_AVAILABLE;
+    }
+
+    @Override
     protected long[] queryCpTime(int cpu) {
         if (!NetBsdSysctlUtilFFM.FFM_AVAILABLE) {
             return super.queryCpTime(cpu);
