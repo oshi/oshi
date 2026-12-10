@@ -59,9 +59,21 @@ fi
 # file first; we deliberately do NOT set jna.nounpack so JNA can still
 # fall back to JAR extraction if the boot-path load ever fails.
 export _JAVA_OPTIONS="-Djna.boot.library.path=$JNA_CACHE"
-# Reap the build's process group on exit (orphaned test JVMs) while
-# shielding this shell so the build's real exit code is preserved.
-trap 'ec=$?; trap "" TERM; kill 0 2>/dev/null; exit $ec' EXIT
+# The exit code the EXIT trap below reports. It defaults to 1 so a run cut short
+# -- by remote.sh's ssh timeout, or by the box dropping the connection -- fails
+# rather than passing untested.
+rc=1
+# Reap the build's process group on exit (orphaned test JVMs) while shielding
+# this shell so the build's real exit code is preserved.
+#
+# The trap exits with the explicit $rc rather than with $?. It used to read
+# `ec=$?`, and every failing AIX build still reported success: the last command
+# before `exit $rc` is dump-crash-reports.sh, which exits 0, so the trap reported
+# 0. That points at AIX's /bin/sh (ksh88) setting $? in an EXIT trap from the
+# last command run rather than from exit's argument -- it could not be reproduced
+# off-box, since bash, dash and ksh93 all propagate exit's argument correctly.
+# Reading $rc does not depend on which of them is right.
+trap 'trap "" TERM; kill 0 2>/dev/null; exit $rc' EXIT
 # Retries once on failure, within one time budget for the whole script; see build.sh
 . .github/cfarm/build.sh
 cfarm_build mvn clean test -Paggregate-coverage -B

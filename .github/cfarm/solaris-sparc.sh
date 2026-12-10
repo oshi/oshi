@@ -17,9 +17,12 @@ git fetch "$REPO_URL" "$BRANCH"
 git reset --hard FETCH_HEAD
 # Force-remove leftover build output (incl. NFS .nfs* sillyrenames).
 git clean -xffd
+# The exit code the EXIT trap below reports; 1 so a run cut short fails rather
+# than passing untested. See aix.sh for why the trap cannot read $?.
+rc=1
 # Reap the build's process group on exit (orphaned test JVMs) while
 # shielding this shell so the build's real exit code is preserved.
-trap 'ec=$?; trap "" TERM; kill 0 2>/dev/null; exit $ec' EXIT
+trap 'trap "" TERM; kill 0 2>/dev/null; exit $rc' EXIT
 set +e
 # jna-aggregate: JDK 17 aggregate report (oshi-common + oshi-core, no FFM) via oshi-demo;
 # the oshi-benchmark aggregator needs JDK 25, unavailable on this SPARC box.
