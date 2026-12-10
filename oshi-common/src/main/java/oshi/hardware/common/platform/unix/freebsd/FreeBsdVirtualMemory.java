@@ -117,12 +117,7 @@ public abstract class FreeBsdVirtualMemory extends AbstractVirtualMemory {
 
     private long querySwapUsed() {
         // DragonFly BSD counts the free swap pages; FreeBSD keeps each swap device's use in the vm.swap_info table
-        long pages = -1L;
-        if (DRAGONFLY) {
-            pages = dragonFlySwapUsedPages();
-        } else {
-            pages = querySwapInfoUsedPages();
-        }
+        long pages = DRAGONFLY ? dragonFlySwapUsedPages() : querySwapInfoUsedPages();
         if (pages >= 0L) {
             return pages * global.getPageSize();
         }

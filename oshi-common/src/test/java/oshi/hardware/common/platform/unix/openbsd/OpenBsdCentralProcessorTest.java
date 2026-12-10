@@ -93,7 +93,7 @@ class OpenBsdCentralProcessorTest {
     }
 
     @Test
-    void testSessionReadsVmStatsFresh() throws Exception {
+    void testSessionReadsVmStatsFresh() {
         StubOpenBsdCentralProcessor cpu = new StubOpenBsdCentralProcessor(new long[5], new double[0], 0);
         // The getters read the output shared with the memory readers
         assertThat(cpu.getContextSwitches(), is(0L));

@@ -273,10 +273,10 @@ public final class ExecutingCommand {
             // Replaces the environment, as Runtime.exec does
             Map<String, String> env = pb.environment();
             env.clear();
-            for (String var : envp) {
-                int eq = var.indexOf('=', 1);
+            for (String entry : envp) {
+                int eq = entry.indexOf('=', 1);
                 if (eq > 0) {
-                    env.put(var.substring(0, eq), var.substring(eq + 1));
+                    env.put(entry.substring(0, eq), entry.substring(eq + 1));
                 }
             }
         }
