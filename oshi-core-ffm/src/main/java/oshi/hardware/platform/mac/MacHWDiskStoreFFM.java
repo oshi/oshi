@@ -193,8 +193,9 @@ public final class MacHWDiskStoreFFM extends MacHWDiskStore {
                     @SuppressWarnings("resource") // CFAllocatorGetDefault returns a borrowed singleton
                     CFAllocatorRef alloc = new CFAllocatorRef(CoreFoundationFunctions.CFAllocatorGetDefault());
                     IOIterator serviceIterator;
-                    // partMatchingDict retains propertyDict, so releasing it on the way out of the block keeps it
-                    // alive through the match and does not leak it if creating the match dictionary throws
+                    // Null value callbacks, so partMatchingDict does not retain propertyDict: this one reference is
+                    // ours to release, and must outlive the match. Releasing on the way out of the block keeps that
+                    // order and does not leak it if creating the match dictionary throws. Do not move it earlier.
                     try (CFMutableDictionaryRef propertyDict = new CFMutableDictionaryRef(CoreFoundationFunctions
                             .CFDictionaryCreateMutable(alloc.segment(), 0, MemorySegment.NULL, MemorySegment.NULL))) {
                         if (!bsdUnitSeg.equals(MemorySegment.NULL)) {
@@ -325,9 +326,11 @@ public final class MacHWDiskStoreFFM extends MacHWDiskStore {
                                     if (serial.isEmpty() && !"Disk Image".equals(model)) {
                                         try (CFStringRef modelNameRef = CFStringRef.createCFString(model)) {
                                             IOIterator serviceIterator;
-                                            // matchingDict retains propertyDict, so releasing it on the way out of
-                                            // the block keeps it alive through the match and does not leak it if
-                                            // creating the match dictionary throws
+                                            // Null value callbacks, so matchingDict does not retain propertyDict:
+                                            // this one reference is ours to release, and must outlive the match.
+                                            // Releasing on the way out of the block keeps that order and does not
+                                            // leak it if creating the match dictionary throws. Do not move it
+                                            // earlier.
                                             try (CFMutableDictionaryRef propertyDict = new CFMutableDictionaryRef(
                                                     CoreFoundationFunctions.CFDictionaryCreateMutable(alloc.segment(),
                                                             0, MemorySegment.NULL, MemorySegment.NULL))) {
