@@ -25,6 +25,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -230,6 +232,29 @@ class ExecutingCommandTest {
         long millis = (System.nanoTime() - start) / 1_000_000L;
         assertThat(output, is(empty()));
         assertThat("The read should not wait for the orphaned child", millis, is(lessThan(10_000L)));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testInterruptedCallerIsGivenNoPartialOutput() throws InterruptedException {
+        // The wait for the output now ends when its caller is interrupted, where the synchronous read it replaced
+        // could not be interrupted and went on to the command's end. What it has read by then is as partial as a
+        // stopped command's, so none of it is reported, and the command is left to the timeout as one.
+        AtomicReference<List<String>> output = new AtomicReference<>();
+        AtomicBoolean interrupted = new AtomicBoolean();
+        Thread caller = new Thread(() -> {
+            output.set(ExecutingCommand.runNative(new String[] { "sh", "-c", "echo partial; exec sleep 30" }, null,
+                    5_000L));
+            interrupted.set(Thread.currentThread().isInterrupted());
+        });
+        caller.start();
+        // Long enough for the first line to have been read, and well short of the timeout the command is given
+        Thread.sleep(300L);
+        caller.interrupt();
+        caller.join(3_000L);
+        assertThat("The interrupt should end the call before the timeout", caller.isAlive(), is(false));
+        assertThat("Output read before an interrupt may be cut short, so none is reported", output.get(), is(empty()));
+        assertThat("The caller's interrupt should be preserved", interrupted.get(), is(true));
     }
 
     @Test

@@ -167,7 +167,7 @@ public final class ExecutingCommand {
                 if (successStatuses == null) {
                     return output;
                 }
-                // Still running only if reading its output was interrupted, which leaves no status to check
+                // Still running only if the read ended before the command did, which leaves no status to check
                 if (!p.isAlive() && hasStatus(p.exitValue(), successStatuses)) {
                     return output;
                 }
@@ -179,12 +179,15 @@ public final class ExecutingCommand {
         } catch (SecurityException | IOException e) {
             LOG.trace("Couldn't run command {}", Arrays.toString(cmdToRunWithArgs), e);
         } finally {
-            if (timer != null) {
-                timer.cancel(false);
-            }
             // Ensure all resources are released
             if (p != null) {
                 destroyProcess(p);
+            }
+            // One still running has not been stopped by the timeout yet, which only an interrupted read gets ahead of.
+            // Its stop is left scheduled, since destroyProcess only asks it to end and a command that ignores that
+            // would otherwise outlive the limit it was given: cancelling here would drop the forced stop behind it
+            if (timer != null && (p == null || !p.isAlive())) {
+                timer.cancel(false);
             }
         }
         return null;
@@ -385,7 +388,7 @@ public final class ExecutingCommand {
      * @param p             the command
      * @param cmd           the command and its arguments, for logging
      * @param timeoutMillis how long the command may run, in milliseconds; zero or negative for no limit
-     * @param stopped       set if the output had to be left unread
+     * @param stopped       set if the output could not be read to its end
      * @return the lines read
      */
     private static List<String> getProcessOutput(Process p, String[] cmd, long timeoutMillis, AtomicBoolean stopped) {
@@ -407,6 +410,9 @@ public final class ExecutingCommand {
         } catch (ExecutionException e) {
             LOG.trace("Problem reading output from {}", Arrays.toString(cmd), e);
         } catch (InterruptedException ie) {
+            // Ends the wait where the old synchronous read ignored it, so the output is as partial as a stopped
+            // command's and counts the same. Only the read's own wait ends here; the command is left to the timeout
+            stopped.set(true);
             LOG.trace("Interrupted while reading output from {}", Arrays.toString(cmd), ie);
             Thread.currentThread().interrupt();
         }
