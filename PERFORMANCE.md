@@ -8,41 +8,41 @@ OSHI provides two native access implementations:
 - **JNA** (`oshi-core`): Supports JDK 8+ and all platforms OSHI targets. JNA uses reflection-based marshalling for native calls, which adds overhead per invocation.
 - **FFM** (`oshi-core-ffm`): Requires JDK 25+ and supports the same platforms as the JNA implementation. FFM (Foreign Function & Memory API) uses compiler-optimized stubs for native calls, reducing per-call overhead.
 
-The tables below show approximate average times from JMH benchmarks captured by the manually-triggered `Benchmarks (manual)` workflow (`.github/workflows/benchmarks.yaml`), which runs the published `oshi-benchmark` jar on GitHub Actions runners (5 warmup iterations, 10 measurement iterations, 3 forks), in nested VMs, and on a shared AIX host (1 warmup iteration, 3 measurement iterations, 1 fork). The workflow is `workflow_dispatch`-only so it doesn't burn CI time on every push/PR; re-run it when adding a platform or making a perf-relevant change. See [Running benchmarks yourself](#running-benchmarks-yourself) to measure your own hardware.
+The tables below show approximate average times from JMH benchmarks captured by the manually-triggered `Benchmarks (manual)` workflow (`.github/workflows/benchmarks.yaml`), which runs the published `oshi-benchmark` jar on GitHub Actions runners and in nested VMs, plus a shared AIX host. The figures below were captured for 7.9.0 with 5 warmup iterations, 10 measurement iterations and 2 forks on every platform; each fork runs one benchmark for 2 seconds per iteration. A same-machine comparison of every benchmark with 7.8.1 is in [#3935](https://github.com/oshi/oshi/issues/3935#issuecomment-7579685332). The workflow is `workflow_dispatch`-only so it doesn't burn CI time on every push/PR; re-run it when adding a platform or making a perf-relevant change. See [Running benchmarks yourself](#running-benchmarks-yourself) to measure your own hardware.
 
 ### macOS
 
-| Benchmark  | FFM     | JNA      |
-|------------|---------|----------|
-| CpuTicks   | ~7 µs   | ~10 µs   |
-| FileStore  | ~54 µs  | ~110 µs  |
-| Memory     | ~3.6 µs | ~8.6 µs  |
-| NetworkIF  | ~38 µs  | ~203 µs  |
-| Processes  | ~3.9 ms | ~16 ms   |
+| Benchmark  | FFM     | JNA     |
+|------------|---------|---------|
+| CpuTicks   | ~5.5 µs | ~8.5 µs |
+| FileStore  | ~49 µs  | ~110 µs |
+| Memory     | ~3.9 µs | ~9.2 µs |
+| NetworkIF  | ~6.1 µs | ~10 µs  |
+| Processes  | ~1.4 ms | ~5.2 ms |
 
-macOS shows the largest FFM advantage because most system information requires native syscalls (`sysctl`, `proc_pidinfo`, etc.) where FFM's lower per-call overhead compounds across many invocations.
+macOS shows a consistent FFM advantage because most system information requires native syscalls (`sysctl`, `proc_pidinfo`, etc.) where FFM's lower per-call overhead compounds across many invocations. `NetworkIF` reads one interface's own MIB row per update, so it costs microseconds on either backend ([#3936](https://github.com/oshi/oshi/pull/3936)).
 
 ### Windows
 
-| Benchmark  | FFM      | JNA      |
-|------------|----------|----------|
-| CpuTicks   | ~0.13 ms | ~0.26 ms |
-| FileStore  | ~17 µs   | ~96 µs   |
-| Memory     | ~44 µs   | ~61 µs   |
-| NetworkIF  | ~447 µs  | ~635 µs  |
-| Processes  | ~4.1 ms  | ~5.3 ms  |
+| Benchmark  | FFM     | JNA     |
+|------------|---------|---------|
+| CpuTicks   | ~98 µs  | ~301 µs |
+| FileStore  | ~22 µs  | ~90 µs  |
+| Memory     | ~40 µs  | ~61 µs  |
+| NetworkIF  | ~206 µs | ~388 µs |
+| Processes  | ~938 µs | ~2.7 ms |
 
-Windows benefits from FFM across every benchmark, by 1.3x to 6x. Earlier captures occasionally showed FFM slower on `NetworkIF`, from WMI query latency spikes on the CI runner.
+Windows benefits from FFM across every benchmark, by 1.5x to 4x. Separate runs of this workflow can land on runners whose speed differs by a third or more, so compare figures captured in the same run.
 
 ### Linux
 
-| Benchmark  | FFM      | JNA      |
-|------------|----------|----------|
-| CpuTicks   | ~23 µs   | ~24 µs   |
-| FileStore  | ~4 µs    | ~30 µs   |
-| Memory     | ~83 µs   | ~82 µs   |
-| NetworkIF  | ~949 µs  | ~951 µs  |
-| Processes  | ~10.6 ms | ~10.9 ms |
+| Benchmark  | FFM     | JNA     |
+|------------|---------|---------|
+| CpuTicks   | ~13 µs  | ~13 µs  |
+| FileStore  | ~1.4 µs | ~24 µs  |
+| Memory     | ~31 µs  | ~31 µs  |
+| NetworkIF  | ~117 µs | ~117 µs |
+| Processes  | ~5.7 ms | ~5.8 ms |
 
 Linux shows minimal difference between FFM and JNA for most benchmarks. This is because Linux exposes most system information through the `/proc` and `/sys` pseudo-filesystems, which OSHI reads as plain files without native calls. The FileStore benchmark is the exception, where FFM's direct `statvfs` call avoids JNA marshalling overhead.
 
@@ -50,61 +50,61 @@ Linux shows minimal difference between FFM and JNA for most benchmarks. This is 
 
 | Benchmark  | FFM     | JNA     |
 |------------|---------|---------|
-| CpuTicks   | ~3 µs   | ~8 µs   |
-| FileStore  | ~11 ms  | ~11 ms  |
-| Memory     | ~1.5 ms | ~1.5 ms |
-| NetworkIF  | ~4.4 ms | ~4.4 ms |
-| Processes  | ~2.8 ms | ~2.9 ms |
+| CpuTicks   | ~3 µs   | ~7 µs   |
+| FileStore  | ~12 ms  | ~12 ms  |
+| Memory     | ~4 µs   | ~17 µs  |
+| NetworkIF  | ~4.6 ms | ~4.7 ms |
+| Processes  | ~3.1 ms | ~3.2 ms |
 
-FreeBSD, NetBSD, OpenBSD and Solaris all run inside a nested QEMU VM on an Ubuntu runner, so absolute numbers are noisier than the native-runner platforms above; only the relative JNA-vs-FFM comparison within a single run is meaningful. FreeBSD shows essentially no FFM/JNA gap outside `CpuTicks` because most data comes from `sysctl` reads and command output that don't bottleneck on per-call overhead; `NetworkIF` runs `ifconfig` for each interface's speed and status. The JNA `CpuTicks` figure has an error bar larger than itself.
+FreeBSD, NetBSD, OpenBSD and Solaris all run inside a nested QEMU VM on an Ubuntu runner, so absolute numbers are noisier than the native-runner platforms above; only the relative JNA-vs-FFM comparison within a single run is meaningful. FreeBSD shows FFM's advantage only where the work is native calls: `CpuTicks`, and `Memory`, which reads swap use from the `vm.swap_info` sysctl rather than running `swapinfo` ([#3975](https://github.com/oshi/oshi/pull/3975)). The other benchmarks spend their time in command output; `NetworkIF` reads interface status from `ifconfig` and `netstat`.
 
 ### NetBSD
 
 | Benchmark  | FFM     | JNA     |
 |------------|---------|---------|
-| CpuTicks   | ~4 µs   | ~11 µs  |
-| FileStore  | ~9.2 ms | ~9.2 ms |
-| Memory     | ~2.8 ms | ~2.7 ms |
-| NetworkIF  | ~9 ms   | ~9 ms   |
-| Processes  | ~30 ms  | ~28 ms  |
+| CpuTicks   | ~3 µs   | ~10 µs  |
+| FileStore  | ~8 ms   | ~7.9 ms |
+| Memory     | ~2.4 ms | ~2.4 ms |
+| NetworkIF  | ~8.8 ms | ~8.7 ms |
+| Processes  | ~6.3 ms | ~6.2 ms |
 
-NetBSD's JNA column requires pkgsrc's `java-jna` for the native `libjnidispatch`; without it, OSHI's JNA implementation falls back to the command-line path the native-free provider uses. Only `CpuTicks`, one `kern.cp_time` sysctl per processor, is dominated by the native calls, and FFM's lower per-call overhead shows there. The other benchmarks spend their time outside the binding, so the two implementations are indistinguishable. One JNA `NetworkIF` iteration hit a ~63 ms outlier in the capture; the steady-state figure is shown. Same nested-VM caveat as FreeBSD.
+NetBSD's JNA column requires pkgsrc's `java-jna` for the native `libjnidispatch`; without it, OSHI's JNA implementation falls back to the command-line path the native-free provider uses. Only `CpuTicks`, one `kern.cp_time` sysctl per processor, is dominated by the native calls, and FFM's lower per-call overhead shows there. The other benchmarks spend their time outside the binding, so the two implementations are indistinguishable. Same nested-VM caveat as FreeBSD.
 
 ### OpenBSD
 
 | Benchmark  | FFM     | JNA     |
 |------------|---------|---------|
-| CpuTicks   | ~11 µs  | ~22 µs  |
-| FileStore  | ~140 ms | ~139 ms |
-| Memory     | ~32 ms  | ~34 ms  |
-| NetworkIF  | ~14 ms  | ~14 ms  |
-| Processes  | ~364 ms | ~363 ms |
+| CpuTicks   | ~9 µs   | ~17 µs  |
+| FileStore  | ~118 ms | ~117 ms |
+| Memory     | ~35 ms  | ~35 ms  |
+| NetworkIF  | ~23 ms  | ~22 ms  |
+| Processes  | ~30 ms  | ~30 ms  |
 
-OpenBSD's `FileStore` and `Processes` numbers carry very wide error bars in the nested VM; treat them as order-of-magnitude only. Same nested-VM caveat as FreeBSD.
+Most OpenBSD figures are dominated by command output (`vmstat`, `df`, `netstat`, `ps`), so the two implementations are indistinguishable outside `CpuTicks`. `Processes` fell from ~320 ms in 7.8.1 to ~30 ms, once a listing stopped running a command for each process ([#3934](https://github.com/oshi/oshi/pull/3934)) and a third `ps` to count threads ([#3970](https://github.com/oshi/oshi/pull/3970)); NetBSD's fell from ~27 ms to ~6 ms with the first of those. Same nested-VM caveat as FreeBSD.
 
 ### Solaris (illumos)
 
-| Benchmark  | FFM      | JNA      |
-|------------|----------|----------|
-| CpuTicks   | ~13 µs   | ~1.7 ms  |
-| FileStore  | ~82 ms   | ~87 ms   |
-| Memory     | ~9.5 ms  | ~9.8 ms  |
-| NetworkIF  | ~316 µs  | ~399 µs  |
-| Processes  | ~1.1 ms  | ~1.1 ms  |
+| Benchmark  | FFM     | JNA     |
+|------------|---------|---------|
+| CpuTicks   | ~12 µs  | ~137 µs |
+| FileStore  | ~61 ms  | ~59 ms  |
+| Memory     | ~7 ms   | ~7 ms   |
+| NetworkIF  | ~298 µs | ~363 µs |
+| Processes  | ~1 ms   | ~1.1 ms |
 
-Solaris (illumos) shows the most dramatic FFM advantage on `CpuTicks` (~100x faster) because every CPU-tick read crosses a `libkstat`/`kstat2` boundary, and JNA's per-call marshalling cost dominates the workload. `Processes` fell from ~200–300 ms to ~1 ms in 7.8.0, when `getProcesses()` stopped launching a `getent` process for every process's user and group name already in `/etc/passwd` and `/etc/group` ([#3890](https://github.com/oshi/oshi/pull/3890)); Linux and AIX shared the fix. Same nested-VM caveat as FreeBSD.
+Solaris (illumos) shows the largest FFM advantage on `CpuTicks` (~10x faster) because every CPU-tick read crosses a `libkstat`/`kstat2` boundary, and JNA's per-call marshalling cost dominates the workload. The gap was ~100x until 7.9.0, when the JNA backend began walking the kstat chain by pointer instead of building a structure for every entry ([#3977](https://github.com/oshi/oshi/pull/3977)). `Processes` fell from ~200–300 ms to ~1 ms in 7.8.0, when `getProcesses()` stopped launching a `getent` process for every process's user and group name already in `/etc/passwd` and `/etc/group` ([#3890](https://github.com/oshi/oshi/pull/3890)); Linux and AIX shared the fix. Same nested-VM caveat as FreeBSD.
 
 ### AIX
 
-| Benchmark  | FFM      | JNA      |
-|------------|----------|----------|
-| CpuTicks   | ~77 µs   | ~8.7 ms  |
-| FileStore  | ~325 ms  | ~319 ms  |
-| Memory     | ~128 µs  | ~280 µs  |
-| NetworkIF  | ~113 µs  | ~505 µs  |
-| Processes  | ~15 ms   | ~19 ms   |
+| Benchmark  | FFM     | JNA     |
+|------------|---------|---------|
+| CpuTicks   | ~63 µs  | ~58 µs  |
+| FileStore  | ~144 ms | ~144 ms |
+| Memory     | ~116 µs | ~185 µs |
+| NetworkIF  | ~68 µs  | ~65 µs  |
+| Processes  | ~10 ms  | ~11 ms  |
 
-AIX shows a Solaris-like FFM advantage of roughly two orders of magnitude on `CpuTicks`: every read traverses a `libperfstat` call, and JNA's per-call marshalling dominates against AIX's tiny native cost. `FileStore` is bottlenecked on filesystem stat() calls and is insensitive to native-binding overhead. `NetworkIF` reads its counters from `libperfstat` and each interface's status from its flags; 7.8.1 ran `ifconfig` for the status instead, which took ~30 ms. Error bars on the AIX `CpuTicks`, `Processes` and JNA `NetworkIF` figures exceed the values themselves. AIX runs on cfarm119 (shared real hardware via SSH, OpenJ9 JDK 25), so numbers are more stable than the nested-VM platforms above but noisier than the dedicated GitHub Actions runners.
+AIX shows no FFM advantage on `CpuTicks` since 7.9.0. Every read is a `libperfstat` call, and the JNA backend had marshalled every field of every processor's structure, which made it about 100 times slower than FFM until it began reading only the fields OSHI uses ([#3979](https://github.com/oshi/oshi/pull/3979)). `FileStore` is bottlenecked on filesystem stat() calls and is insensitive to native-binding overhead. `NetworkIF` reads its counters from `libperfstat` and each interface's status from its flags; 7.8.1 ran `ifconfig` for the status instead, which took ~14 ms ([#3932](https://github.com/oshi/oshi/pull/3932)). AIX runs on cfarm119 (shared real hardware via SSH, OpenJ9 JDK 25), so numbers are more stable than the nested-VM platforms above but noisier than the dedicated GitHub Actions runners.
 
 ### Running benchmarks yourself
 
