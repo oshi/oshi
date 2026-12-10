@@ -113,8 +113,8 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
         return callInArenaOrDefault(arena -> {
             int capacity = proc_listpids(type, typeinfo, MemorySegment.NULL, 0) / INT_SIZE + 10;
             MemorySegment pidSegment = arena.allocate(JAVA_INT, capacity);
-            int count = Math.max(0,
-                    Math.min(proc_listpids(type, typeinfo, pidSegment, capacity * INT_SIZE) / INT_SIZE, capacity));
+            int count = Math.clamp(proc_listpids(type, typeinfo, pidSegment, capacity * INT_SIZE) / INT_SIZE, 0,
+                    capacity);
             return pidSegment.asSlice(0, (long) count * INT_SIZE).toArray(JAVA_INT);
         }, LOG, WARN, "Failed to query processes", new int[0]);
     }

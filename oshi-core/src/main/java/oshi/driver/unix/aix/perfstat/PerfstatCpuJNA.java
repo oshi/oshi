@@ -24,13 +24,13 @@ public final class PerfstatCpuJNA {
     /** The {@code perfstat_cpu_t} layout JNA computes, and the offsets of the fields OSHI reads. */
     private static final class Layout extends perfstat_cpu_t {
         private static final Layout LAYOUT = new Layout();
-        static final int SIZE = LAYOUT.size();
-        static final int USER = LAYOUT.fieldOffset("user");
-        static final int SYS = LAYOUT.fieldOffset("sys");
-        static final int IDLE = LAYOUT.fieldOffset("idle");
-        static final int WAIT = LAYOUT.fieldOffset("wait");
-        static final int IDLE_STOLEN_PURR = LAYOUT.fieldOffset("idle_stolen_purr");
-        static final int BUSY_STOLEN_PURR = LAYOUT.fieldOffset("busy_stolen_purr");
+        static final int STRUCT_SIZE = LAYOUT.size();
+        static final int USER_OFFSET = LAYOUT.fieldOffset("user");
+        static final int SYS_OFFSET = LAYOUT.fieldOffset("sys");
+        static final int IDLE_OFFSET = LAYOUT.fieldOffset("idle");
+        static final int WAIT_OFFSET = LAYOUT.fieldOffset("wait");
+        static final int IDLE_STOLEN_PURR_OFFSET = LAYOUT.fieldOffset("idle_stolen_purr");
+        static final int BUSY_STOLEN_PURR_OFFSET = LAYOUT.fieldOffset("busy_stolen_purr");
     }
 
     private PerfstatCpuJNA() {
@@ -56,20 +56,20 @@ public final class PerfstatCpuJNA {
      * @return one row per logical processor
      */
     public static CpuTickRow[] queryCpu() {
-        Filled filled = PerfstatBuffer.queryAll(AixPerfstat.INSTANCE::perfstat_cpu, Layout.SIZE);
+        Filled filled = PerfstatBuffer.queryAll(AixPerfstat.INSTANCE::perfstat_cpu, Layout.STRUCT_SIZE);
         if (filled == null) {
             return new CpuTickRow[0];
         }
         CpuTickRow[] rows = new CpuTickRow[filled.count()];
         for (int i = 0; i < filled.count(); i++) {
-            long off = (long) i * Layout.SIZE;
+            long off = (long) i * Layout.STRUCT_SIZE;
             CpuTickRow row = new CpuTickRow();
-            row.user = filled.buffer().getLong(off + Layout.USER);
-            row.sys = filled.buffer().getLong(off + Layout.SYS);
-            row.idle = filled.buffer().getLong(off + Layout.IDLE);
-            row.wait = filled.buffer().getLong(off + Layout.WAIT);
-            row.idle_stolen_purr = filled.buffer().getLong(off + Layout.IDLE_STOLEN_PURR);
-            row.busy_stolen_purr = filled.buffer().getLong(off + Layout.BUSY_STOLEN_PURR);
+            row.user = filled.buffer().getLong(off + Layout.USER_OFFSET);
+            row.sys = filled.buffer().getLong(off + Layout.SYS_OFFSET);
+            row.idle = filled.buffer().getLong(off + Layout.IDLE_OFFSET);
+            row.wait = filled.buffer().getLong(off + Layout.WAIT_OFFSET);
+            row.idle_stolen_purr = filled.buffer().getLong(off + Layout.IDLE_STOLEN_PURR_OFFSET);
+            row.busy_stolen_purr = filled.buffer().getLong(off + Layout.BUSY_STOLEN_PURR_OFFSET);
             rows[i] = row;
         }
         return rows;
