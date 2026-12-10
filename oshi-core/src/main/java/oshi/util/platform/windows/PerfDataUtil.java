@@ -49,7 +49,6 @@ public final class PerfDataUtil {
     private static final DWORD_PTR PZERO = new DWORD_PTR(0);
     private static final DWORDByReference PDH_FMT_RAW = new DWORDByReference(new DWORD(Pdh.PDH_FMT_RAW));
     private static final Pdh PDH = Pdh.INSTANCE;
-    private static final int ITEM_SIZE = new PDH_RAW_COUNTER_ITEM().size();
 
     private static final boolean IS_VISTA_OR_GREATER = VersionHelpers.IsWindowsVistaOrGreater();
 
@@ -168,8 +167,11 @@ public final class PerfDataUtil {
 
     private static List<PdhRawCounterItem> readItems(Memory buffer, int count) {
         List<PdhRawCounterItem> items = new ArrayList<>(count);
-        for (int i = 0; i < count; i++) {
-            PDH_RAW_COUNTER_ITEM item = new PDH_RAW_COUNTER_ITEM(buffer.share((long) i * ITEM_SIZE, ITEM_SIZE));
+        if (count == 0) {
+            // Structure.toArray() writes the first element unconditionally, so it cannot build an empty array
+            return items;
+        }
+        for (PDH_RAW_COUNTER_ITEM item : (PDH_RAW_COUNTER_ITEM[]) new PDH_RAW_COUNTER_ITEM(buffer).toArray(count)) {
             String name = item.szName == null ? "" : item.szName.getWideString(0);
             int status = item.RawValue.CStatus;
             items.add(new PdhRawCounterItem(name,

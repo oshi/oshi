@@ -19,7 +19,6 @@ import org.slf4j.LoggerFactory;
 import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
-import com.sun.jna.Structure;
 import com.sun.jna.platform.win32.Kernel32;
 import com.sun.jna.platform.win32.WinError;
 
@@ -133,14 +132,13 @@ final class WindowsNetworkParamsJNA extends WindowsNetworkParams {
             return new ArrayList<>();
         }
         // MIB_IPFORWARD_ROW2 is 8-byte aligned because NET_LUID is a ULONG64, so the row array begins at offset 8
-        // rather than immediately after the 4-byte NumEntries. Let JNA compute the row size rather than hardcoding
-        // it, so this stays correct if the structure is ever remapped.
-        int rowSize = new MIB_IPFORWARD_ROW2().size();
+        // rather than immediately after the 4-byte NumEntries. toArray() lays the rest of the rows out from there,
+        // so JNA computes the row size and this stays correct if the structure is ever remapped.
+        MIB_IPFORWARD_ROW2 firstRow = new MIB_IPFORWARD_ROW2(table.share(8L));
+        // toArray() reads the elements it creates but leaves the first one to the caller
+        firstRow.read();
         List<RouteRow> rows = new ArrayList<>(numEntries);
-        for (int i = 0; i < numEntries; i++) {
-            MIB_IPFORWARD_ROW2 row = Structure.newInstance(MIB_IPFORWARD_ROW2.class,
-                    table.share(8L + (long) i * rowSize));
-            row.read();
+        for (MIB_IPFORWARD_ROW2 row : (MIB_IPFORWARD_ROW2[]) firstRow.toArray(numEntries)) {
             RouteRow out = new RouteRow();
             out.destination = addressBytes(row.DestinationPrefix.Prefix);
             out.prefixLength = row.DestinationPrefix.PrefixLength & 0xff;
