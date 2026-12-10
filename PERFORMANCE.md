@@ -8,7 +8,7 @@ OSHI provides two native access implementations:
 - **JNA** (`oshi-core`): Supports JDK 8+ and all platforms OSHI targets. JNA uses reflection-based marshalling for native calls, which adds overhead per invocation.
 - **FFM** (`oshi-core-ffm`): Requires JDK 25+ and supports the same platforms as the JNA implementation. FFM (Foreign Function & Memory API) uses compiler-optimized stubs for native calls, reducing per-call overhead.
 
-The tables below show approximate average times from JMH benchmarks captured by the manually-triggered `Benchmarks (manual)` workflow (`.github/workflows/benchmarks.yaml`), which runs the published `oshi-benchmark` jar on GitHub Actions runners and in nested VMs, plus a shared AIX host. The figures below were captured for 7.9.0 with 5 warmup iterations, 10 measurement iterations and 2 forks on every platform; each fork runs one benchmark for 2 seconds per iteration. A same-machine comparison of every benchmark with 7.8.1 is in [#3935](https://github.com/oshi/oshi/issues/3935#issuecomment-7579685332). The workflow is `workflow_dispatch`-only so it doesn't burn CI time on every push/PR; re-run it when adding a platform or making a perf-relevant change. See [Running benchmarks yourself](#running-benchmarks-yourself) to measure your own hardware.
+The tables below show approximate average times from JMH benchmarks of the published `oshi-benchmark` jar, run on GitHub Actions runners, in nested VMs, and on a shared AIX host. The 7.9.0 figures use 5 warmup iterations, 10 measurement iterations and 2 forks on every platform, each fork running one benchmark for 2 seconds per iteration. For AIX they come from the manually-triggered `Benchmarks (manual)` workflow (`.github/workflows/benchmarks.yaml`), which measures one version per run. For the other platforms they come from a one-off job that ran 7.8.1 and 7.9.0 on the same machine, alternating between them, because separate workflow runs landed on runners whose speed differed by up to 40%; that comparison is in [#3935](https://github.com/oshi/oshi/issues/3935#issuecomment-7579685332). Re-running the workflow captures one version at a time, so its absolute figures are best compared within a single run. The workflow is `workflow_dispatch`-only so it doesn't burn CI time on every push/PR; re-run it when adding a platform or making a perf-relevant change. See [Running benchmarks yourself](#running-benchmarks-yourself) to measure your own hardware.
 
 ### macOS
 
@@ -32,7 +32,7 @@ macOS shows a consistent FFM advantage because most system information requires 
 | NetworkIF  | ~206 µs | ~388 µs |
 | Processes  | ~938 µs | ~2.7 ms |
 
-Windows benefits from FFM across every benchmark, by 1.5x to 4x. Separate runs of this workflow can land on runners whose speed differs by a third or more, so compare figures captured in the same run.
+Windows benefits from FFM across every benchmark, by 1.5x to 4x.
 
 ### Linux
 
