@@ -4,26 +4,31 @@
     "json": {
       "script-ref": "com.github.oshi:oshi-demo:RELEASE",
       "main": "oshi.demo.Json",
+      "java": "17+",
       "java-agents": []
     },
     "gui": {
       "script-ref": "com.github.oshi:oshi-demo:RELEASE",
       "main": "oshi.demo.OshiGui",
+      "java": "17+",
       "java-agents": []
     },
     "detectvm": {
       "script-ref": "com.github.oshi:oshi-demo:RELEASE",
       "main": "oshi.demo.DetectVM",
+      "java": "17+",
       "java-agents": []
     },
     "id": {
       "script-ref": "com.github.oshi:oshi-demo:RELEASE",
       "main": "oshi.demo.ComputerID",
+      "java": "17+",
       "java-agents": []
     },
     "diskstore": {
       "script-ref": "com.github.oshi:oshi-demo:RELEASE",
       "main": "oshi.demo.DiskStoreForPath",
+      "java": "17+",
       "java-agents": []
     }
   },

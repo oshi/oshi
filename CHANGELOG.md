@@ -11,6 +11,7 @@
 ##### Behavior Changes
 
 * [#3965](https://github.com/oshi/oshi/pull/3965): On Windows 8 and later, `CentralProcessor.getCurrentFreq()` reads the processor performance counters instead of running a WMI query. It reports turbo frequencies above the maximum from the change since the previous call, so the first call, and a call more than 10 seconds after the previous one, report at most the maximum frequency - [@dbwiddis](https://github.com/dbwiddis).
+* [#3983](https://github.com/oshi/oshi/pull/3983): `oshi-demo` uses Jackson 3 (`tools.jackson.core:jackson-databind`) and requires JDK 17+. Its JSON output lists properties alphabetically, and the HTTP server demo can serialize `Display.getCurrentMode()` - [@dbwiddis](https://github.com/dbwiddis).
 
 ##### Bug Fixes and Improvements
 

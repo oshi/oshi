@@ -17,9 +17,6 @@ import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.Timer;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import oshi.SystemInfo;
 import oshi.hardware.CentralProcessor;
 import oshi.hardware.ComputerSystem;
@@ -27,6 +24,9 @@ import oshi.hardware.Display;
 import oshi.software.os.OperatingSystem;
 import oshi.util.EdidUtil;
 import oshi.util.FormatUtil;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Displays text in panes covering mostly-static information. Uptime is refreshed every second.
@@ -125,7 +125,7 @@ public class OsHwTextPanel extends OshiJPanel { // NOSONAR java:S110
         ComputerSystem computerSystem = si.getHardware().getComputerSystem();
         try {
             sb.append(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(computerSystem));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             sb.append(e.getMessage());
         }
         return sb.toString();
