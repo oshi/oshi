@@ -87,7 +87,17 @@ public final class Lscfg {
      * @return A pair containing the model and serial number for the device, or null if not found
      */
     public static Pair<@Nullable String, @Nullable String> queryModelSerial(String device) {
-        return parseModelSerial(ExecutingCommand.runNative("lscfg -vl " + device), device);
+        return parseModelSerial(queryDevice(device), device);
+    }
+
+    /**
+     * Query {@code lscfg -vl device} for a device's details
+     *
+     * @param device The device
+     * @return the lines of output, empty if the command failed
+     */
+    public static List<String> queryDevice(String device) {
+        return ExecutingCommand.runNative("lscfg -vl " + device);
     }
 
     /**

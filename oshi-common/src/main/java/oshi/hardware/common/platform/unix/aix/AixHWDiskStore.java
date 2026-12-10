@@ -36,7 +36,7 @@ import oshi.util.tuples.Pair;
 @ThreadSafe
 public final class AixHWDiskStore extends AbstractHWDiskStore {
 
-    private static final DiskInfoCache<DiskInfo> DISK_INFO = new DiskInfoCache<>();
+    private static final DiskInfoCache<DiskInfo> DISK_INFO = new DiskInfoCache<>(info -> info.complete);
 
     private final Supplier<AixPerfstatDisk[]> diskStats;
 
@@ -82,24 +82,29 @@ public final class AixHWDiskStore extends AbstractHWDiskStore {
         Map<String, Pair<Integer, Integer>> majMinMap = Ls.queryDeviceMajorMinor();
         Map<String, DiskInfo> infos = new HashMap<>();
         for (AixPerfstatDisk disk : disks) {
-            Pair<@Nullable String, @Nullable String> ms = Lscfg.queryModelSerial(disk.name);
+            List<String> lscfg = Lscfg.queryDevice(disk.name);
+            Pair<@Nullable String, @Nullable String> ms = Lscfg.parseModelSerial(lscfg, disk.name);
             String model = ms.getA() == null ? disk.description : ms.getA();
-            infos.put(disk.name, new DiskInfo(model.isEmpty() ? Constants.UNKNOWN : model,
-                    ParseUtil.getStringValueOrUnknown(ms.getB()), Lspv.queryLogicalVolumes(disk.name, majMinMap)));
+            infos.put(disk.name,
+                    new DiskInfo(model.isEmpty() ? Constants.UNKNOWN : model,
+                            ParseUtil.getStringValueOrUnknown(ms.getB()),
+                            Lspv.queryLogicalVolumes(disk.name, majMinMap), !lscfg.isEmpty()));
         }
         return infos;
     }
 
-    /** A disk's model, serial number and partitions. */
+    /** A disk's model, serial number and partitions, and whether {@code lscfg} answered for it. */
     private static final class DiskInfo {
         private final String model;
         private final String serial;
         private final List<HWPartition> partitions;
+        private final boolean complete;
 
-        private DiskInfo(String model, String serial, List<HWPartition> partitions) {
+        private DiskInfo(String model, String serial, List<HWPartition> partitions, boolean complete) {
             this.model = model;
             this.serial = serial;
             this.partitions = partitions;
+            this.complete = complete;
         }
     }
 

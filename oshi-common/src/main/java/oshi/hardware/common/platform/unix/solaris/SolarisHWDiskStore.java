@@ -44,7 +44,7 @@ public abstract class SolarisHWDiskStore extends AbstractHWDiskStore {
         public long timeStamp;
     }
 
-    private static final DiskInfoCache<DiskInfo> DISK_INFO = new DiskInfoCache<>();
+    private static final DiskInfoCache<DiskInfo> DISK_INFO = new DiskInfoCache<>(info -> true);
 
     /** Creates a concrete (JNA or FFM) Solaris disk store. */
     @FunctionalInterface
@@ -95,7 +95,8 @@ public abstract class SolarisHWDiskStore extends AbstractHWDiskStore {
      * <p>
      * Each call lists the disks with {@code iostat -er}. Their models, serial numbers, sizes and partitions take
      * several more commands, {@code prtvtoc} once a disk, so they are read once and read again only when the set of
-     * disks changes.
+     * disks changes. A disk relabeled while the same disks stay attached keeps the partitions read before. A read that
+     * misses a listed disk, as when {@code iostat -Er} fails, is not kept.
      *
      * @param factory creates the platform-specific store instances
      * @return a list of {@link HWDiskStore} objects representing the disks
