@@ -6,8 +6,11 @@ package oshi.hardware.common.platform.unix.aix;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -19,7 +22,9 @@ import oshi.driver.common.unix.aix.Ls;
 import oshi.driver.common.unix.aix.Lscfg;
 import oshi.driver.common.unix.aix.Lspv;
 import oshi.hardware.HWDiskStore;
+import oshi.hardware.HWPartition;
 import oshi.hardware.common.AbstractHWDiskStore;
+import oshi.hardware.common.DiskInfoCache;
 import oshi.util.Constants;
 import oshi.util.ParseUtil;
 import oshi.util.tuples.Pair;
@@ -31,6 +36,8 @@ import oshi.util.tuples.Pair;
 @ThreadSafe
 public final class AixHWDiskStore extends AbstractHWDiskStore {
 
+    private static final DiskInfoCache<DiskInfo> DISK_INFO = new DiskInfoCache<>();
+
     private final Supplier<AixPerfstatDisk[]> diskStats;
 
     private AixHWDiskStore(String name, String model, String serial, long size, Supplier<AixPerfstatDisk[]> diskStats) {
@@ -40,20 +47,28 @@ public final class AixHWDiskStore extends AbstractHWDiskStore {
 
     /**
      * Gets the disks on this machine.
+     * <p>
+     * The model, serial number and partitions come from {@code lscfg}, {@code lspv} and {@code ls}, which take tens of
+     * milliseconds a disk, so they are read once and read again only when the set of disks changes.
      *
      * @param diskStats memoized supplier of the {@code perfstat_disk} rows
      * @return a list of {@link HWDiskStore} objects
      */
     public static List<HWDiskStore> getDisks(Supplier<AixPerfstatDisk[]> diskStats) {
-        Map<String, Pair<Integer, Integer>> majMinMap = Ls.queryDeviceMajorMinor();
+        AixPerfstatDisk[] disks = diskStats.get();
+        Set<String> names = new HashSet<>();
+        for (AixPerfstatDisk disk : disks) {
+            names.add(disk.name);
+        }
+        Map<String, DiskInfo> infos = DISK_INFO.get(names, n -> queryDiskInfo(disks));
         List<AixHWDiskStore> storeList = new ArrayList<>();
-        for (AixPerfstatDisk disk : diskStats.get()) {
-            Pair<@Nullable String, @Nullable String> ms = Lscfg.queryModelSerial(disk.name);
-            String model = ms.getA() == null ? disk.description : ms.getA();
-            String serial = ParseUtil.getStringValueOrUnknown(ms.getB());
-            AixHWDiskStore store = new AixHWDiskStore(disk.name, model.isEmpty() ? Constants.UNKNOWN : model, serial,
-                    disk.size << 20, diskStats);
-            store.setPartitionList(Lspv.queryLogicalVolumes(disk.name, majMinMap));
+        for (AixPerfstatDisk disk : disks) {
+            DiskInfo info = infos.get(disk.name);
+            if (info == null) {
+                continue;
+            }
+            AixHWDiskStore store = new AixHWDiskStore(disk.name, info.model, info.serial, disk.size << 20, diskStats);
+            store.setPartitionList(info.partitions);
             store.updateAttributes();
             storeList.add(store);
         }
@@ -61,6 +76,31 @@ public final class AixHWDiskStore extends AbstractHWDiskStore {
                 .sorted(Comparator.comparingInt(
                         s -> s.getPartitions().isEmpty() ? Integer.MAX_VALUE : s.getPartitions().get(0).getMajor()))
                 .collect(Collectors.toList());
+    }
+
+    private static Map<String, DiskInfo> queryDiskInfo(AixPerfstatDisk[] disks) {
+        Map<String, Pair<Integer, Integer>> majMinMap = Ls.queryDeviceMajorMinor();
+        Map<String, DiskInfo> infos = new HashMap<>();
+        for (AixPerfstatDisk disk : disks) {
+            Pair<@Nullable String, @Nullable String> ms = Lscfg.queryModelSerial(disk.name);
+            String model = ms.getA() == null ? disk.description : ms.getA();
+            infos.put(disk.name, new DiskInfo(model.isEmpty() ? Constants.UNKNOWN : model,
+                    ParseUtil.getStringValueOrUnknown(ms.getB()), Lspv.queryLogicalVolumes(disk.name, majMinMap)));
+        }
+        return infos;
+    }
+
+    /** A disk's model, serial number and partitions. */
+    private static final class DiskInfo {
+        private final String model;
+        private final String serial;
+        private final List<HWPartition> partitions;
+
+        private DiskInfo(String model, String serial, List<HWPartition> partitions) {
+            this.model = model;
+            this.serial = serial;
+            this.partitions = partitions;
+        }
     }
 
     @Override

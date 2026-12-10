@@ -5,6 +5,7 @@
 package oshi.driver.common.unix.solaris.disk;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,14 +46,48 @@ public final class Iostat {
     }
 
     /**
+     * Runs {@code iostat -er}, which lists the disks by name.
+     *
+     * @return the lines of output
+     */
+    public static List<String> queryDiskList() {
+        return ExecutingCommand.runNative(IOSTAT_ER);
+    }
+
+    /**
+     * Parses the disk names from the output of {@code iostat -er}.
+     *
+     * @param mountNames the lines of output from {@code iostat -er} (device name in first column)
+     * @return the disk names
+     */
+    public static Set<String> parseDiskNames(List<String> mountNames) {
+        Set<String> names = new HashSet<>();
+        for (String disk : mountNames) {
+            String[] diskSplit = disk.split(",", -1);
+            if (diskSplit.length >= 5 && !DEVICE_HEADER.equals(diskSplit[0])) {
+                names.add(diskSplit[0]);
+            }
+        }
+        return names;
+    }
+
+    /**
      * Query iostat to map partitions to mount points
      *
      * @return A map with partitions as the key and mount points as the value
      */
     public static Map<String, String> queryPartitionToMountMap() {
-        // First, run iostat -er to enumerate disks by name.
-        List<String> mountNames = ExecutingCommand.runNative(IOSTAT_ER);
-        // Also run iostat -ern to get the same list by mount point.
+        return queryPartitionToMountMap(queryDiskList());
+    }
+
+    /**
+     * Query iostat to map partitions to mount points, given the disks {@code iostat -er} already listed
+     *
+     * @param mountNames the lines of output from {@code iostat -er}
+     * @return A map with partitions as the key and mount points as the value
+     */
+    public static Map<String, String> queryPartitionToMountMap(List<String> mountNames) {
+        // Run iostat -ern to get the same list by mount point.
         List<String> mountPoints = ExecutingCommand.runNative(IOSTAT_ERN);
         return parsePartitionToMountMap(mountNames, mountPoints);
     }
