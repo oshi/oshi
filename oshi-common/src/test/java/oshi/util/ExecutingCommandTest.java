@@ -219,6 +219,21 @@ class ExecutingCommandTest {
 
     @Test
     @DisabledOnOs(OS.WINDOWS)
+    void testChildHoldingTheOutputDoesNotOutlastTheTimeout() {
+        // The shell ignores the stop and backgrounds a child, so the forced stop ends the shell while the child
+        // keeps the output open. AIX reaches the same state unasked, from a shell that forwards the stop only
+        // through a trap it never runs while blocked in wait; there this waited for the child, 30 s for a 200 ms
+        // timeout. Most shells close the output as the shell dies, so elsewhere this only guards the bound.
+        long start = System.nanoTime();
+        List<String> output = ExecutingCommand.runNative(new String[] { "sh", "-c", "trap '' TERM; sleep 30 & wait" },
+                null, 200L);
+        long millis = (System.nanoTime() - start) / 1_000_000L;
+        assertThat(output, is(empty()));
+        assertThat("The read should not wait for the orphaned child", millis, is(lessThan(10_000L)));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
     void testCommandThatIgnoresTheStopIsStoppedForcibly() {
         // A signal ignored before exec stays ignored, so sleep does not end when asked to
         long start = System.nanoTime();

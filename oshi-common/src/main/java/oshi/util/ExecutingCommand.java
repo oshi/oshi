@@ -15,9 +15,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jspecify.annotations.Nullable;
@@ -49,6 +54,9 @@ public final class ExecutingCommand {
 
     // How long a command asked to end may take before it is stopped forcibly
     private static final long STOP_GRACE_MILLIS = 1000L;
+
+    // How long after a command has been stopped forcibly its output may still be arriving
+    private static final long READ_GRACE_MILLIS = 500L;
 
     /**
      * Where a command's error output goes. Only its standard output is read, and error output left in its pipe would
@@ -154,7 +162,7 @@ public final class ExecutingCommand {
         try {
             p = exec(cmdToRunWithArgs, envp, SBIN_DIRS);
             timer = stopAfter(p, timeoutMillis, stopped);
-            List<String> output = getProcessOutput(p, cmdToRunWithArgs);
+            List<String> output = getProcessOutput(p, cmdToRunWithArgs, timeoutMillis, stopped);
             if (!stopped.get()) {
                 if (successStatuses == null) {
                     return output;
@@ -231,6 +239,23 @@ public final class ExecutingCommand {
                 }, STOP_GRACE_MILLIS, TimeUnit.MILLISECONDS);
             }
         }, timeoutMillis, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * Holds the threads that read command output, created on first use. They are pooled because every command uses one,
+     * and a command costs far more than a thread; one is held past its command only when it is left waiting on a child
+     * the command left behind, which is rare.
+     */
+    private static final class Reader {
+        private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool(r -> {
+            // A daemon, so that a read left waiting on a command's child cannot keep the JVM alive
+            Thread t = new Thread(r, "oshi-command-reader");
+            t.setDaemon(true);
+            return t;
+        });
+
+        private Reader() {
+        }
     }
 
     /**
@@ -347,8 +372,51 @@ public final class ExecutingCommand {
         return resolved;
     }
 
-    private static List<String> getProcessOutput(Process p, String[] cmd) {
-        ArrayList<String> sa = new ArrayList<>();
+    /**
+     * Reads a command's output, waiting no longer than the command itself is allowed to take.
+     * <p>
+     * The read runs on another thread so that this wait can end on time. A child the command leaves behind keeps the
+     * output open after the command itself is gone, and the read then blocks for as long as that child runs, which
+     * without this would leave the timeout bounding nothing: a 200 ms limit has waited 30 s on AIX, whose shell
+     * forwards the stop to its child only through a trap it never runs while blocked in {@code wait}. Nothing can end
+     * that read from here. Closing the stream does not: a read already blocked in the kernel holds the open file, so
+     * dropping the descriptor leaves it waiting. The forced stop does not either, since it reaches only the command.
+     *
+     * @param p             the command
+     * @param cmd           the command and its arguments, for logging
+     * @param timeoutMillis how long the command may run, in milliseconds; zero or negative for no limit
+     * @param stopped       set if the output had to be left unread
+     * @return the lines read
+     */
+    private static List<String> getProcessOutput(Process p, String[] cmd, long timeoutMillis, AtomicBoolean stopped) {
+        List<String> sa = Collections.synchronizedList(new ArrayList<String>());
+        Future<?> read = Reader.EXECUTOR.submit(() -> readInto(p, cmd, sa));
+        try {
+            if (timeoutMillis <= 0) {
+                read.get();
+            } else {
+                // By this point the command has been stopped forcibly, so a read still waiting is waiting on a child
+                read.get(timeoutMillis + STOP_GRACE_MILLIS + READ_GRACE_MILLIS, TimeUnit.MILLISECONDS);
+            }
+        } catch (TimeoutException e) {
+            // Left to finish whenever its child does, holding only a daemon thread. The command counts as stopped:
+            // its output ends wherever the read got to, which is no more trustworthy than a stopped command's
+            stopped.set(true);
+            LOG.debug("Gave up reading output from {} after {} ms", Arrays.toString(cmd),
+                    timeoutMillis + STOP_GRACE_MILLIS + READ_GRACE_MILLIS);
+        } catch (ExecutionException e) {
+            LOG.trace("Problem reading output from {}", Arrays.toString(cmd), e);
+        } catch (InterruptedException ie) {
+            LOG.trace("Interrupted while reading output from {}", Arrays.toString(cmd), ie);
+            Thread.currentThread().interrupt();
+        }
+        // A snapshot, since the read may still be adding to the list
+        synchronized (sa) {
+            return new ArrayList<>(sa);
+        }
+    }
+
+    private static void readInto(Process p, String[] cmd, List<String> sa) {
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(p.getInputStream(), Charset.defaultCharset()))) {
             String line;
@@ -362,7 +430,6 @@ public final class ExecutingCommand {
             LOG.trace("Interrupted while reading output from {}", Arrays.toString(cmd), ie);
             Thread.currentThread().interrupt();
         }
-        return sa;
     }
 
     static void destroyProcess(Process p) {

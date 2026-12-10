@@ -27,6 +27,7 @@
 * [#3977](https://github.com/oshi/oshi/pull/3977): Faster Solaris and illumos kstat queries, and `getCurrentFreq()` and `getMaxFreq()` on the FFM backend and on illumos no longer return -1 on a system whose processor IDs do not start at 0 - [@dbwiddis](https://github.com/dbwiddis).
 * [#3979](https://github.com/oshi/oshi/pull/3979): On AIX, the JNA backend reads only the `libperfstat` fields it uses for processor ticks, processes, disks, network interfaces and TCP/UDP statistics; `getProcessorCpuLoadTicks()` is about 100 times faster - [@dbwiddis](https://github.com/dbwiddis).
 * [#3980](https://github.com/oshi/oshi/pull/3980): On AIX and Solaris, `getDiskStores()` reads each disk's model, serial number and partitions once and again only when the set of disks changes, instead of running `lscfg`, `lspv`, `iostat` and `prtvtoc` on every call - [@dbwiddis](https://github.com/dbwiddis).
+* [#3988](https://github.com/oshi/oshi/pull/3988): A command stopped at the `oshi.util.command.timeout` no longer holds its caller for as long as a child it left behind keeps its output open, which on AIX meant a shell's background child could hold a call open long past the timeout - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27), 7.8.2 (2026-12-05)
 
