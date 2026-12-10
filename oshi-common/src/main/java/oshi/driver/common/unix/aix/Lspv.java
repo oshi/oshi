@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import oshi.annotation.concurrent.ThreadSafe;
@@ -26,17 +25,11 @@ import oshi.util.tuples.Pair;
 @ThreadSafe
 public final class Lspv {
 
-    /**
-     * The lspv command incurs a lot of disk reads. Since partitions shouldn't change during operation, cache the result
-     * here.
-     */
-    private static final Map<String, List<HWPartition>> PARTITION_CACHE = new ConcurrentHashMap<>();
-
     private Lspv() {
     }
 
     /**
-     * Query {@code lspv} to get partition info, or return a cached value.
+     * Query {@code lspv} to get partition info.
      *
      * @param device    The disk to get the volumes from.
      * @param majMinMap A map of device name to a pair with major and minor numbers.
@@ -44,10 +37,9 @@ public final class Lspv {
      * @return A list of logical volumes (partitions) on this device.
      */
     public static List<HWPartition> queryLogicalVolumes(String device, Map<String, Pair<Integer, Integer>> majMinMap) {
-        return PARTITION_CACHE.computeIfAbsent(device,
-                d -> Collections.unmodifiableList(computeLogicalVolumes(d, majMinMap).stream()
-                        .sorted(Comparator.comparingInt(HWPartition::getMinor).thenComparing(HWPartition::getName))
-                        .collect(Collectors.toList())));
+        return Collections.unmodifiableList(computeLogicalVolumes(device, majMinMap).stream()
+                .sorted(Comparator.comparingInt(HWPartition::getMinor).thenComparing(HWPartition::getName))
+                .collect(Collectors.toList()));
     }
 
     private static List<HWPartition> computeLogicalVolumes(String device,

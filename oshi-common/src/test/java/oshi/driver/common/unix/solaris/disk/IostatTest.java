@@ -36,6 +36,14 @@ class IostatTest {
     }
 
     @Test
+    void testParseDiskNames() {
+        // iostat -er output from a SPARC LDOM: the header lines are not disks
+        List<String> mountNames = List.of("errors", "device,s/w,h/w,trn,tot", "vdc0,0,0,0,0", "vdc1,0,0,0,0", "short");
+        assertThat(Iostat.parseDiskNames(mountNames), is(Set.of("vdc0", "vdc1")));
+        assertThat(Iostat.parseDiskNames(Collections.emptyList()), is(Set.of()));
+    }
+
+    @Test
     void testParsePartitionToMountMapEmptyInput() {
         Map<String, String> result = Iostat.parsePartitionToMountMap(Collections.emptyList(), Collections.emptyList());
         assertThat(result, is(anEmptyMap()));
