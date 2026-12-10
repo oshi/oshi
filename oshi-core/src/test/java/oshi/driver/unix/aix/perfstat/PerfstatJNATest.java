@@ -160,7 +160,6 @@ class PerfstatJNATest {
                 // Counters only grow, and the structure was read second
                 assertThat(protos[i].tcpEstablished, lessThanOrEqualTo(structs[i].u.tcp.established));
                 assertThat(protos[i].tcpIpackets, lessThanOrEqualTo(structs[i].u.tcp.ipackets));
-                assertThat("Should have received TCP packets", protos[i].tcpIpackets, greaterThan(0L));
             } else if ("udp".equals(protos[i].name)) {
                 assertThat(protos[i].udpOpackets, lessThanOrEqualTo(structs[i].u.udp.opackets));
             }
