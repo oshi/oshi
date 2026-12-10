@@ -4,46 +4,52 @@
  */
 package oshi.hardware.common.platform.unix.aix;
 
+import static oshi.util.Memoizer.defaultExpiration;
+import static oshi.util.Memoizer.memoize;
+
 import java.net.NetworkInterface;
 import java.net.SocketException;
+import java.util.List;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.aix.AixPerfstatNetInterface;
+import oshi.hardware.NetworkIF;
 import oshi.hardware.common.AbstractNetworkIF;
 
 /**
- * Abstract base for AIX NetworkIF. {@link #updateAttributes()} populates fields from a per-interface stats POJO that
- * subclasses fetch from their respective perfstat driver.
+ * AIX NetworkIF. The JNA and FFM backends supply the {@code perfstat_netinterface} rows; reading an interface's
+ * counters from them is shared.
  */
 @ThreadSafe
-public abstract class AixNetworkIF extends AbstractNetworkIF {
+public final class AixNetworkIF extends AbstractNetworkIF {
 
-    /** Per-interface stats fields the AIX HAL reads. JNA and FFM concrete subclasses both fill this. */
-    public static final class IfStats {
-        public long bytesSent;
-        public long bytesRecv;
-        public long packetsSent;
-        public long packetsRecv;
-        public long outErrors;
-        public long inErrors;
-        public long collisions;
-        public long inDrops;
-        public long speed;
-        public int ifType;
-    }
+    private final Supplier<AixPerfstatNetInterface[]> netstats;
 
     private volatile int ifType;
     private volatile IfOperStatus ifOperStatus = IfOperStatus.UNKNOWN;
 
-    /**
-     * Constructs a new {@code AixNetworkIF}.
-     *
-     * @param netint the underlying network interface
-     * @throws InstantiationException if the instance could not be constructed
-     */
-    protected AixNetworkIF(NetworkInterface netint) throws InstantiationException {
+    private AixNetworkIF(NetworkInterface netint, Supplier<AixPerfstatNetInterface[]> netstats)
+            throws InstantiationException {
         super(netint);
+        this.netstats = netstats;
+        updateAttributes();
+    }
+
+    /**
+     * Gets all network interfaces on this machine.
+     *
+     * @param includeLocalInterfaces include local interfaces in the result
+     * @param query                  reads the {@code perfstat_netinterface} rows; memoized here and shared by every
+     *                               interface in the list
+     * @return a list of {@link NetworkIF} objects
+     */
+    public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces,
+            Supplier<AixPerfstatNetInterface[]> query) {
+        Supplier<AixPerfstatNetInterface[]> netstats = memoize(query, defaultExpiration());
+        return getNetworks(includeLocalInterfaces, ni -> new AixNetworkIF(ni, netstats));
     }
 
     @Override
@@ -58,23 +64,33 @@ public abstract class AixNetworkIF extends AbstractNetworkIF {
 
     @Override
     public synchronized boolean updateAttributes() {
-        IfStats stats = queryStats();
+        AixPerfstatNetInterface stats = queryStats();
         if (stats == null) {
             return false;
         }
-        this.bytesSent = stats.bytesSent;
-        this.bytesRecv = stats.bytesRecv;
-        this.packetsSent = stats.packetsSent;
-        this.packetsRecv = stats.packetsRecv;
-        this.outErrors = stats.outErrors;
-        this.inErrors = stats.inErrors;
+        this.bytesSent = stats.obytes;
+        this.bytesRecv = stats.ibytes;
+        this.packetsSent = stats.opackets;
+        this.packetsRecv = stats.ipackets;
+        this.outErrors = stats.oerrors;
+        this.inErrors = stats.ierrors;
         this.collisions = stats.collisions;
-        this.inDrops = stats.inDrops;
-        this.speed = stats.speed;
-        this.ifType = stats.ifType;
+        this.inDrops = stats.if_iqdrops;
+        this.speed = stats.bitrate;
+        // An IANA ifType from <net/if_types.h>, an unsigned char
+        this.ifType = Byte.toUnsignedInt(stats.type);
         this.ifOperStatus = queryOperStatus(queryNetworkInterface());
         this.timeStamp = System.currentTimeMillis();
         return true;
+    }
+
+    private @Nullable AixPerfstatNetInterface queryStats() {
+        for (AixPerfstatNetInterface stat : netstats.get()) {
+            if (stat.name.equals(this.getName())) {
+                return stat;
+            }
+        }
+        return null;
     }
 
     /**
@@ -117,10 +133,4 @@ public abstract class AixNetworkIF extends AbstractNetworkIF {
         boolean get() throws SocketException;
     }
 
-    /**
-     * Looks up this interface's per-interface stats from the subclass's perfstat data source.
-     *
-     * @return stats POJO, or {@code null} if no entry was found for this interface name
-     */
-    protected abstract @Nullable IfStats queryStats();
 }

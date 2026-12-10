@@ -51,18 +51,6 @@ final class AixCentralProcessorFFM extends AixCentralProcessor {
 
     @Override
     protected CpuTickRow[] queryPerCpuTicks() {
-        PerfstatCpuFFM.Cpu[] cpus = PerfstatCpuFFM.queryCpu();
-        CpuTickRow[] rows = new CpuTickRow[cpus.length];
-        for (int i = 0; i < cpus.length; i++) {
-            CpuTickRow row = new CpuTickRow();
-            row.user = cpus[i].user;
-            row.sys = cpus[i].sys;
-            row.idle = cpus[i].idle;
-            row.wait = cpus[i].wait;
-            row.idle_stolen_purr = cpus[i].idle_stolen_purr;
-            row.busy_stolen_purr = cpus[i].busy_stolen_purr;
-            rows[i] = row;
-        }
-        return rows;
+        return PerfstatCpuFFM.queryCpu();
     }
 }

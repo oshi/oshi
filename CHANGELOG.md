@@ -24,6 +24,7 @@
 * [#3975](https://github.com/oshi/oshi/pull/3975): `getSwapUsed()` on FreeBSD and DragonFly BSD, OpenBSD's file descriptor counts, and NetBSD's `getCurrentFreq()` and file descriptor counts no longer run a command on every call; NetBSD without native access reads every processor's ticks with one `sysctl` - [@dbwiddis](https://github.com/dbwiddis).
 * [#3976](https://github.com/oshi/oshi/pull/3976): Solaris and illumos `getContextSwitches()`, `getInterrupts()`, the swap page counters and `getThreadCount()` read kstat and `psinfo` instead of running commands, TCP and UDP statistics share one `netstat -s` run, and `getTCPv4Stats().getInErrors()` now reports the count instead of 0 - [@dbwiddis](https://github.com/dbwiddis).
 * [#3977](https://github.com/oshi/oshi/pull/3977): Faster Solaris and illumos kstat queries, and `getCurrentFreq()` and `getMaxFreq()` on the FFM backend and on illumos no longer return -1 on a system whose processor IDs do not start at 0 - [@dbwiddis](https://github.com/dbwiddis).
+* [#3979](https://github.com/oshi/oshi/pull/3979): On AIX, the JNA backend reads only the `libperfstat` fields it uses for processor ticks, processes, disks, network interfaces and TCP/UDP statistics; `getProcessorCpuLoadTicks()` is about 100 times faster - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27), 7.8.2 (2026-12-05)
 

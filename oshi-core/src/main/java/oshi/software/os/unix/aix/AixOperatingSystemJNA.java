@@ -17,7 +17,9 @@ import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.unix.aix.AixPerfstatProcess;
 import oshi.driver.unix.aix.perfstat.PerfstatConfigJNA;
 import oshi.driver.unix.aix.perfstat.PerfstatProcessJNA;
+import oshi.driver.unix.aix.perfstat.PerfstatProtocolJNA;
 import oshi.jna.platform.unix.AixLibc;
+import oshi.software.common.os.unix.aix.AixInternetProtocolStats;
 import oshi.software.common.os.unix.aix.AixOperatingSystem;
 import oshi.software.os.InternetProtocolStats;
 import oshi.software.os.NetworkParams;
@@ -76,7 +78,7 @@ public final class AixOperatingSystemJNA extends AixOperatingSystem {
 
     @Override
     public InternetProtocolStats getInternetProtocolStats() {
-        return new AixInternetProtocolStatsJNA();
+        return new AixInternetProtocolStats(PerfstatProtocolJNA::queryProtocols);
     }
 
     @Override

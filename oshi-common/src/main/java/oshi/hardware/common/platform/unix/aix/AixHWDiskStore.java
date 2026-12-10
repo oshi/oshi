@@ -4,44 +4,68 @@
  */
 package oshi.hardware.common.platform.unix.aix;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.aix.AixPerfstatDisk;
+import oshi.driver.common.unix.aix.Ls;
+import oshi.driver.common.unix.aix.Lscfg;
+import oshi.driver.common.unix.aix.Lspv;
+import oshi.hardware.HWDiskStore;
 import oshi.hardware.common.AbstractHWDiskStore;
+import oshi.util.Constants;
+import oshi.util.ParseUtil;
+import oshi.util.tuples.Pair;
 
 /**
- * Abstract base for AIX HWDiskStore. The {@link #updateAttributes()} math (rough read/write split from total transfers
- * and block counts, monotonic-increase enforcement) is shared; subclasses fetch the per-disk stats from their
- * respective perfstat driver.
+ * AIX HWDiskStore. The JNA and FFM backends supply the {@code perfstat_disk} rows; the read/write split from total
+ * transfers and block counts, and the monotonic-increase enforcement, are shared.
  */
 @ThreadSafe
-public abstract class AixHWDiskStore extends AbstractHWDiskStore {
+public final class AixHWDiskStore extends AbstractHWDiskStore {
 
-    /** Per-disk stats fields the AIX HAL reads. Both JNA and FFM concrete subclasses populate this. */
-    public static final class DiskStats {
-        public long xfers;
-        public long rblks;
-        public long wblks;
-        public long bsize;
-        public long qdepth;
-        public long time;
+    private final Supplier<AixPerfstatDisk[]> diskStats;
+
+    private AixHWDiskStore(String name, String model, String serial, long size, Supplier<AixPerfstatDisk[]> diskStats) {
+        super(name, model, serial, size);
+        this.diskStats = diskStats;
     }
 
     /**
-     * Constructs a new {@code AixHWDiskStore}.
+     * Gets the disks on this machine.
      *
-     * @param name   the disk name
-     * @param model  the model
-     * @param serial the serial number
-     * @param size   the size in bytes
+     * @param diskStats memoized supplier of the {@code perfstat_disk} rows
+     * @return a list of {@link HWDiskStore} objects
      */
-    protected AixHWDiskStore(String name, String model, String serial, long size) {
-        super(name, model, serial, size);
+    public static List<HWDiskStore> getDisks(Supplier<AixPerfstatDisk[]> diskStats) {
+        Map<String, Pair<Integer, Integer>> majMinMap = Ls.queryDeviceMajorMinor();
+        List<AixHWDiskStore> storeList = new ArrayList<>();
+        for (AixPerfstatDisk disk : diskStats.get()) {
+            Pair<@Nullable String, @Nullable String> ms = Lscfg.queryModelSerial(disk.name);
+            String model = ms.getA() == null ? disk.description : ms.getA();
+            String serial = ParseUtil.getStringValueOrUnknown(ms.getB());
+            AixHWDiskStore store = new AixHWDiskStore(disk.name, model.isEmpty() ? Constants.UNKNOWN : model, serial,
+                    disk.size << 20, diskStats);
+            store.setPartitionList(Lspv.queryLogicalVolumes(disk.name, majMinMap));
+            store.updateAttributes();
+            storeList.add(store);
+        }
+        return storeList.stream()
+                .sorted(Comparator.comparingInt(
+                        s -> s.getPartitions().isEmpty() ? Integer.MAX_VALUE : s.getPartitions().get(0).getMajor()))
+                .collect(Collectors.toList());
     }
 
     @Override
     public synchronized boolean updateAttributes() {
-        DiskStats stats = queryStats();
+        AixPerfstatDisk stats = queryStats();
         if (stats == null) {
             return false;
         }
@@ -71,10 +95,12 @@ public abstract class AixHWDiskStore extends AbstractHWDiskStore {
         return true;
     }
 
-    /**
-     * Looks up this disk's per-disk stats from the subclass's perfstat data source.
-     *
-     * @return stats POJO, or {@code null} if no entry was found for this disk name
-     */
-    protected abstract @Nullable DiskStats queryStats();
+    private @Nullable AixPerfstatDisk queryStats() {
+        for (AixPerfstatDisk stat : diskStats.get()) {
+            if (stat.name.equals(this.getName())) {
+                return stat;
+            }
+        }
+        return null;
+    }
 }

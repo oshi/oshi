@@ -23,6 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.aix.AixPerfstatDisk;
 import oshi.ffm.ForeignFunctions;
 import oshi.util.LogLevel;
 
@@ -37,40 +38,27 @@ public final class PerfstatDiskFFM {
     private PerfstatDiskFFM() {
     }
 
-    /** POJO mirror of the {@code perfstat_disk_t} fields OSHI consumes. */
-    public static final class Disk {
-        public String name = "";
-        public String description = "";
-        public long size;
-        public long bsize;
-        public long xfers;
-        public long wblks;
-        public long rblks;
-        public long qdepth;
-        public long time;
-    }
-
     /**
      * Queries {@code perfstat_disk} for all disks.
      *
-     * @return one {@link Disk} per disk, or an empty array on error
+     * @return one {@link AixPerfstatDisk} per disk, or an empty array on error
      */
-    public static Disk[] queryDiskStats() {
+    public static AixPerfstatDisk[] queryDiskStats() {
         return ForeignFunctions.callInArenaOrDefault(arena -> {
             int count = perfstat_disk(MemorySegment.NULL, MemorySegment.NULL, PERFSTAT_DISK_T_SIZE, 0);
             if (count <= 0) {
-                return new Disk[0];
+                return new AixPerfstatDisk[0];
             }
             MemorySegment buf = arena.allocate((long) PERFSTAT_DISK_T_SIZE * count);
             MemorySegment firstName = arena.allocate(PERFSTAT_ID_T_SIZE);
             int ret = perfstat_disk(firstName, buf, PERFSTAT_DISK_T_SIZE, count);
             if (ret <= 0) {
-                return new Disk[0];
+                return new AixPerfstatDisk[0];
             }
-            Disk[] result = new Disk[ret];
+            AixPerfstatDisk[] result = new AixPerfstatDisk[ret];
             for (int i = 0; i < ret; i++) {
                 long off = (long) i * PERFSTAT_DISK_T_SIZE;
-                Disk d = new Disk();
+                AixPerfstatDisk d = new AixPerfstatDisk();
                 d.name = diskName(buf, off);
                 d.description = diskDescription(buf, off);
                 d.size = diskSize(buf, off);
@@ -83,6 +71,6 @@ public final class PerfstatDiskFFM {
                 result[i] = d;
             }
             return result;
-        }, LOG, LogLevel.TRACE, "Failed to query disk statistics", new Disk[0]);
+        }, LOG, LogLevel.TRACE, "Failed to query disk statistics", new AixPerfstatDisk[0]);
     }
 }

@@ -37,6 +37,7 @@ import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.ffm.ForeignFunctions;
+import oshi.hardware.common.platform.unix.aix.AixCentralProcessor.CpuTickRow;
 import oshi.util.LogLevel;
 
 /**
@@ -65,16 +66,6 @@ public final class PerfstatCpuFFM {
         public long lbolt;
         public long tbLast;
         public long[] loadavg = new long[3];
-        public long idle_stolen_purr;
-        public long busy_stolen_purr;
-    }
-
-    /** POJO mirror of {@code perfstat_cpu_t} per-CPU fields OSHI consumes. */
-    public static final class Cpu {
-        public long user;
-        public long sys;
-        public long idle;
-        public long wait;
         public long idle_stolen_purr;
         public long busy_stolen_purr;
     }
@@ -114,26 +105,26 @@ public final class PerfstatCpuFFM {
     /**
      * Queries {@code perfstat_cpu} for per-CPU statistics.
      *
-     * @return one {@link Cpu} per logical processor, or an empty array on error
+     * @return one {@link CpuTickRow} per logical processor, or an empty array on error
      */
-    public static Cpu[] queryCpu() {
+    public static CpuTickRow[] queryCpu() {
         return ForeignFunctions.callInArenaOrDefault(arena -> {
             // First call with NULL buf to get count.
             int count = perfstat_cpu(MemorySegment.NULL, MemorySegment.NULL, PERFSTAT_CPU_T_SIZE, 0);
             if (count <= 0) {
-                return new Cpu[0];
+                return new CpuTickRow[0];
             }
             MemorySegment buf = arena.allocate((long) PERFSTAT_CPU_T_SIZE * count);
             MemorySegment firstName = arena.allocate(PERFSTAT_ID_T_SIZE);
             // perfstat_id_t with empty name selects "start from beginning"; allocate() zero-fills.
             int ret = perfstat_cpu(firstName, buf, PERFSTAT_CPU_T_SIZE, count);
             if (ret <= 0) {
-                return new Cpu[0];
+                return new CpuTickRow[0];
             }
-            Cpu[] result = new Cpu[ret];
+            CpuTickRow[] result = new CpuTickRow[ret];
             for (int i = 0; i < ret; i++) {
                 long off = (long) i * PERFSTAT_CPU_T_SIZE;
-                Cpu c = new Cpu();
+                CpuTickRow c = new CpuTickRow();
                 c.user = cpuUser(buf, off);
                 c.sys = cpuSys(buf, off);
                 c.idle = cpuIdle(buf, off);
@@ -143,7 +134,7 @@ public final class PerfstatCpuFFM {
                 result[i] = c;
             }
             return result;
-        }, LOG, LogLevel.TRACE, "Failed to query per-CPU statistics", new Cpu[0]);
+        }, LOG, LogLevel.TRACE, "Failed to query per-CPU statistics", new CpuTickRow[0]);
     }
 
     /**

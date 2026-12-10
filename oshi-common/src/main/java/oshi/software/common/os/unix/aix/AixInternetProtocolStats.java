@@ -4,43 +4,58 @@
  */
 package oshi.software.common.os.unix.aix;
 
+import static oshi.util.Memoizer.defaultExpiration;
+import static oshi.util.Memoizer.memoize;
+
+import java.util.function.Supplier;
+
 import org.jspecify.annotations.Nullable;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.aix.AixPerfstatProtocol;
 import oshi.software.common.AbstractInternetProtocolStats;
 
 /**
- * Abstract base for AIX InternetProtocolStats. Both backends iterate {@code perfstat_protocol_t} and surface the TCP
- * and UDP variants; the shared decoding lives here, the per-backend data fetch in concrete subclasses.
+ * AIX InternetProtocolStats. The JNA and FFM backends supply the {@code perfstat_protocol} rows; reading the TCP and
+ * UDP members from them is shared.
  */
 @ThreadSafe
-public abstract class AixInternetProtocolStats extends AbstractInternetProtocolStats {
+public final class AixInternetProtocolStats extends AbstractInternetProtocolStats {
+
+    private final Supplier<AixPerfstatProtocol[]> ipstats;
+
+    /**
+     * Creates the statistics over a backend's {@code perfstat_protocol} reader.
+     *
+     * @param query reads the {@code perfstat_protocol} rows; memoized here
+     */
+    public AixInternetProtocolStats(Supplier<AixPerfstatProtocol[]> query) {
+        this.ipstats = memoize(query, defaultExpiration());
+    }
 
     @Override
     public TcpStats getTCPv4Stats() {
-        TcpStats stats = queryTcpStats();
-        return stats == null ? new TcpStats(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L) : stats;
+        AixPerfstatProtocol stat = queryProtocol("tcp");
+        return stat == null ? new TcpStats(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L)
+                : tcpStats(stat.tcpEstablished, stat.tcpInitiated, stat.tcpAccepted, stat.tcpDropped, stat.tcpOpackets,
+                        stat.tcpIpackets, stat.tcpIerrors);
     }
 
     @Override
     public UdpStats getUDPv4Stats() {
-        UdpStats stats = queryUdpStats();
-        return stats == null ? new UdpStats(0L, 0L, 0L, 0L) : stats;
+        AixPerfstatProtocol stat = queryProtocol("udp");
+        return stat == null ? new UdpStats(0L, 0L, 0L, 0L)
+                : udpStats(stat.udpOpackets, stat.udpIpackets, stat.udpNoSocket);
     }
 
-    /**
-     * Returns the TCP stats from the subclass's perfstat data source.
-     *
-     * @return populated {@link TcpStats}, or {@code null} if the {@code tcp} entry was not found
-     */
-    protected abstract @Nullable TcpStats queryTcpStats();
-
-    /**
-     * Returns the UDP stats from the subclass's perfstat data source.
-     *
-     * @return populated {@link UdpStats}, or {@code null} if the {@code udp} entry was not found
-     */
-    protected abstract @Nullable UdpStats queryUdpStats();
+    private @Nullable AixPerfstatProtocol queryProtocol(String name) {
+        for (AixPerfstatProtocol stat : ipstats.get()) {
+            if (name.equals(stat.name)) {
+                return stat;
+            }
+        }
+        return null;
+    }
 
     /**
      * Maps the TCP counters of {@code perfstat_protocol_t} onto {@link TcpStats}.
@@ -58,7 +73,7 @@ public abstract class AixInternetProtocolStats extends AbstractInternetProtocolS
      * @param ierrors     input errors
      * @return the TCP statistics
      */
-    protected static TcpStats tcpStats(long established, long initiated, long accepted, long dropped, long opackets,
+    static TcpStats tcpStats(long established, long initiated, long accepted, long dropped, long opackets,
             long ipackets, long ierrors) {
         return new TcpStats(established, initiated, accepted, 0L, dropped, opackets, ipackets, 0L, ierrors, 0L);
     }
@@ -76,7 +91,7 @@ public abstract class AixInternetProtocolStats extends AbstractInternetProtocolS
      * @param noSocket unicast datagrams with no socket on their port
      * @return the UDP statistics
      */
-    protected static UdpStats udpStats(long opackets, long ipackets, long noSocket) {
+    static UdpStats udpStats(long opackets, long ipackets, long noSocket) {
         return new UdpStats(opackets, ipackets, noSocket, 0L);
     }
 }
