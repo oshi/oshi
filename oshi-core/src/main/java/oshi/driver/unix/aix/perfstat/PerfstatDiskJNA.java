@@ -21,18 +21,18 @@ public final class PerfstatDiskJNA {
     /** The {@code perfstat_disk_t} layout JNA computes, and the offsets of the fields OSHI reads. */
     private static final class Layout extends perfstat_disk_t {
         private static final Layout LAYOUT = new Layout();
-        static final int STRUCT_SIZE = LAYOUT.size();
-        static final int NAME_OFFSET = LAYOUT.fieldOffset("name");
+        static final int SIZE = LAYOUT.size();
+        static final int NAME = LAYOUT.fieldOffset("name");
         static final int NAME_LENGTH = LAYOUT.name.length;
-        static final int DESCRIPTION_OFFSET = LAYOUT.fieldOffset("description");
+        static final int DESCRIPTION = LAYOUT.fieldOffset("description");
         static final int DESCRIPTION_LENGTH = LAYOUT.description.length;
         static final int SIZE_MB = LAYOUT.fieldOffset("size");
-        static final int BSIZE_OFFSET = LAYOUT.fieldOffset("bsize");
-        static final int XFERS_OFFSET = LAYOUT.fieldOffset("xfers");
-        static final int WBLKS_OFFSET = LAYOUT.fieldOffset("wblks");
-        static final int RBLKS_OFFSET = LAYOUT.fieldOffset("rblks");
-        static final int QDEPTH_OFFSET = LAYOUT.fieldOffset("qdepth");
-        static final int TIME_OFFSET = LAYOUT.fieldOffset("time");
+        static final int BSIZE = LAYOUT.fieldOffset("bsize");
+        static final int XFERS = LAYOUT.fieldOffset("xfers");
+        static final int WBLKS = LAYOUT.fieldOffset("wblks");
+        static final int RBLKS = LAYOUT.fieldOffset("rblks");
+        static final int QDEPTH = LAYOUT.fieldOffset("qdepth");
+        static final int TIME = LAYOUT.fieldOffset("time");
     }
 
     private PerfstatDiskJNA() {
@@ -44,24 +44,24 @@ public final class PerfstatDiskJNA {
      * @return an array of usage statistics
      */
     public static AixPerfstatDisk[] queryDiskStats() {
-        Filled filled = PerfstatBuffer.queryAll(AixPerfstat.INSTANCE::perfstat_disk, Layout.STRUCT_SIZE);
+        Filled filled = PerfstatBuffer.queryAll(AixPerfstat.INSTANCE::perfstat_disk, Layout.SIZE);
         if (filled == null) {
             return new AixPerfstatDisk[0];
         }
         Memory buf = filled.buffer();
         AixPerfstatDisk[] result = new AixPerfstatDisk[filled.count()];
         for (int i = 0; i < filled.count(); i++) {
-            long off = (long) i * Layout.STRUCT_SIZE;
+            long off = (long) i * Layout.SIZE;
             AixPerfstatDisk d = new AixPerfstatDisk();
-            d.name = PerfstatBuffer.string(buf, off + Layout.NAME_OFFSET, Layout.NAME_LENGTH);
-            d.description = PerfstatBuffer.string(buf, off + Layout.DESCRIPTION_OFFSET, Layout.DESCRIPTION_LENGTH);
+            d.name = PerfstatBuffer.string(buf, off + Layout.NAME, Layout.NAME_LENGTH);
+            d.description = PerfstatBuffer.string(buf, off + Layout.DESCRIPTION, Layout.DESCRIPTION_LENGTH);
             d.size = buf.getLong(off + Layout.SIZE_MB);
-            d.bsize = buf.getLong(off + Layout.BSIZE_OFFSET);
-            d.xfers = buf.getLong(off + Layout.XFERS_OFFSET);
-            d.wblks = buf.getLong(off + Layout.WBLKS_OFFSET);
-            d.rblks = buf.getLong(off + Layout.RBLKS_OFFSET);
-            d.qdepth = buf.getLong(off + Layout.QDEPTH_OFFSET);
-            d.time = buf.getLong(off + Layout.TIME_OFFSET);
+            d.bsize = buf.getLong(off + Layout.BSIZE);
+            d.xfers = buf.getLong(off + Layout.XFERS);
+            d.wblks = buf.getLong(off + Layout.WBLKS);
+            d.rblks = buf.getLong(off + Layout.RBLKS);
+            d.qdepth = buf.getLong(off + Layout.QDEPTH);
+            d.time = buf.getLong(off + Layout.TIME);
             result[i] = d;
         }
         return result;
