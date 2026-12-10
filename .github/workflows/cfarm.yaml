@@ -43,7 +43,10 @@ permissions: {}
 # reported as a warning and the job passes without testing, so an outage does
 # not read as a failing build; its Codecov flag carries its last value forward.
 # A host that answers but keeps refusing ssh fails the job, since that needs
-# attention rather than patience.
+# attention rather than patience. A host that *did* test, though, must come back
+# with a coverage report: passing while uploading nothing looks identical to an
+# outage on the Codecov graph and hid eight days of lost AIX coverage, so the
+# jobs that upload end with a step that fails on a missing report.
 
 jobs:
   # Tests the triggering ref on Solaris 11.4 SPARC: master weekly, or the
@@ -83,6 +86,7 @@ jobs:
           echo "cfarm216.cfarm.net did not answer on port 22, so its tests were skipped." >> "$GITHUB_STEP_SUMMARY"
         fi
     - name: Test in Solaris SPARC
+      id: test
       if: steps.reach.outputs.up == 'true'
       env:
         GCC_CI_KEY: ${{ secrets.GCC_CI_KEY }}
@@ -90,20 +94,32 @@ jobs:
         BRANCH: ${{ github.ref_name }}
       run: .github/cfarm/remote.sh run cfarm216.cfarm.net .github/cfarm/solaris-sparc.sh
     # Pull the JDK 17 aggregate JaCoCo report (oshi-common + oshi-core, no FFM) off
-    # the shared box and upload it to Codecov under the `solaris-sparc` flag. Runs on
-    # test failure too, since JaCoCo still emits a report then.
+    # the shared box and upload it to Codecov under the `solaris-sparc` flag. See
+    # the AIX job below for why a missing report is recorded rather than ignored.
     - name: Copy back Solaris SPARC coverage
+      id: coverage
       if: always() && steps.reach.outputs.up == 'true'
       env:
         GCC_CI_KEY: ${{ secrets.GCC_CI_KEY }}
-      run: .github/cfarm/remote.sh fetch cfarm216.cfarm.net oshi/oshi-demo/target/site/jacoco-aggregate/jacoco.xml oshi-demo/target/site/jacoco-aggregate/jacoco.xml || echo "No Solaris SPARC coverage report to copy"
+      run: |
+        if .github/cfarm/remote.sh fetch cfarm216.cfarm.net oshi/oshi-demo/target/site/jacoco-aggregate/jacoco.xml oshi-demo/target/site/jacoco-aggregate/jacoco.xml; then
+          echo "found=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "found=false" >> "$GITHUB_OUTPUT"
+          echo "::warning title=No Solaris SPARC coverage::cfarm216.cfarm.net produced no aggregate JaCoCo report, so the solaris-sparc flag has no data for this commit."
+        fi
     - name: Upload Coverage
-      if: always() && steps.reach.outputs.up == 'true'
+      if: always() && steps.coverage.outputs.found == 'true'
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
         files: oshi-demo/target/site/jacoco-aggregate/jacoco.xml
         flags: solaris-sparc
+    - name: Require coverage when the tests passed
+      if: always() && steps.test.outcome == 'success' && steps.coverage.outputs.found != 'true'
+      run: |
+        echo "::error title=Solaris SPARC coverage missing::The Solaris SPARC tests passed but no aggregate JaCoCo report came back; the solaris-sparc flag would silently carry its last value forward."
+        exit 1
 
   # Tests the triggering ref on AIX 7.3: master on push, or the dispatched
   # branch (possibly from a fork) on workflow_dispatch.
@@ -139,6 +155,7 @@ jobs:
           echo "cfarm119.cfarm.net did not answer on port 22, so its tests were skipped." >> "$GITHUB_STEP_SUMMARY"
         fi
     - name: Test in AIX
+      id: test
       if: steps.reach.outputs.up == 'true'
       env:
         GCC_CI_KEY: ${{ secrets.GCC_CI_KEY }}
@@ -147,19 +164,39 @@ jobs:
       run: .github/cfarm/remote.sh run cfarm119.cfarm.net .github/cfarm/aix.sh
     # Pull the aggregate JaCoCo report off the shared box (produced under JDK 25
     # so the FFM backend is included) and upload it to Codecov under the `aix`
-    # flag. Runs on test failure too, since JaCoCo still emits a report then.
+    # flag. Still attempted when the tests fail, since a report covering the
+    # modules that did run is worth having -- but a reactor failure before
+    # oshi-benchmark, the aggregating module, leaves no report at all, so
+    # whether one came back is recorded for the guard step below.
     - name: Copy back AIX coverage
+      id: coverage
       if: always() && steps.reach.outputs.up == 'true'
       env:
         GCC_CI_KEY: ${{ secrets.GCC_CI_KEY }}
-      run: .github/cfarm/remote.sh fetch cfarm119.cfarm.net git/oshi/oshi-benchmark/target/site/jacoco-aggregate/jacoco.xml oshi-benchmark/target/site/jacoco-aggregate/jacoco.xml || echo "No AIX coverage report to copy"
+      run: |
+        if .github/cfarm/remote.sh fetch cfarm119.cfarm.net git/oshi/oshi-benchmark/target/site/jacoco-aggregate/jacoco.xml oshi-benchmark/target/site/jacoco-aggregate/jacoco.xml; then
+          echo "found=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "found=false" >> "$GITHUB_OUTPUT"
+          echo "::warning title=No AIX coverage::cfarm119.cfarm.net produced no aggregate JaCoCo report, so the aix flag has no data for this commit."
+        fi
     - name: Upload Coverage
-      if: always() && steps.reach.outputs.up == 'true'
+      if: always() && steps.coverage.outputs.found == 'true'
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
         files: oshi-benchmark/target/site/jacoco-aggregate/jacoco.xml
         flags: aix
+    # A passing build that uploads nothing is the failure mode that hid eight days
+    # of AIX coverage loss: Codecov carries the `aix` flag forward, so the number
+    # keeps looking plausible while every line added since goes unmeasured. When
+    # the tests failed the job is already red and the missing report is explained,
+    # so only fail here when they passed.
+    - name: Require coverage when the tests passed
+      if: always() && steps.test.outcome == 'success' && steps.coverage.outputs.found != 'true'
+      run: |
+        echo "::error title=AIX coverage missing::The AIX tests passed but no aggregate JaCoCo report came back; the aix flag would silently carry its last value forward."
+        exit 1
 
   # Tests the triggering ref on s390x Linux (Debian, big-endian): master weekly,
   # or the dispatched branch (possibly from a fork) on workflow_dispatch. No

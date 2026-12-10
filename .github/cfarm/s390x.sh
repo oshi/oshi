@@ -18,9 +18,12 @@ git reset --hard FETCH_HEAD
 git clean -xffd
 # The distribution's OpenJDK, kept current by the box's own updates
 export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-s390x
+# The exit code the EXIT trap below reports; 1 so a run cut short fails rather
+# than passing untested. See aix.sh for why the trap cannot read $?.
+rc=1
 # Reap the build's process group on exit (orphaned test JVMs) while
 # shielding this shell so the build's real exit code is preserved.
-trap 'ec=$?; trap "" TERM; kill 0 2>/dev/null; exit $ec' EXIT
+trap 'trap "" TERM; kill 0 2>/dev/null; exit $rc' EXIT
 set +e
 # aggregate-coverage turns on the oshi.comparison tests, which check that the JNA,
 # FFM and native-free implementations agree on a big-endian machine.
