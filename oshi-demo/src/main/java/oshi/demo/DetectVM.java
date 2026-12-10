@@ -47,7 +47,7 @@ public class DetectVM {
      * @deprecated Use {@link HardwareAbstractionLayer#getVirtualization()}, which this method delegates to. It
      *             distinguishes "no signature found" from a detected platform without overloading the empty string.
      */
-    @Deprecated
+    @Deprecated(since = "7.5.0")
     public static String identifyVM() {
         HardwareAbstractionLayer hw = new SystemInfo().getHardware();
         Optional<String> virtualization = hw.getVirtualization();

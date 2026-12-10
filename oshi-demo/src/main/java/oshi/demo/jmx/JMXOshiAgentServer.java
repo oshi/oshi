@@ -318,7 +318,7 @@ public class JMXOshiAgentServer implements JMXOshiAgent {
      * @deprecated Conformance stub for a deprecated {@code MBeanServer} interface method; not implemented.
      */
     @Override
-    @Deprecated
+    @Deprecated(since = "1.5")
     public ObjectInputStream deserialize(ObjectName name, byte[] data)
             throws InstanceNotFoundException, OperationsException {
         return null;
@@ -330,7 +330,7 @@ public class JMXOshiAgentServer implements JMXOshiAgent {
      * @deprecated Conformance stub for a deprecated {@code MBeanServer} interface method; not implemented.
      */
     @Override
-    @Deprecated
+    @Deprecated(since = "1.5")
     public ObjectInputStream deserialize(String className, byte[] data)
             throws OperationsException, ReflectionException {
         return null;
@@ -342,7 +342,7 @@ public class JMXOshiAgentServer implements JMXOshiAgent {
      * @deprecated Conformance stub for a deprecated {@code MBeanServer} interface method; not implemented.
      */
     @Override
-    @Deprecated
+    @Deprecated(since = "1.5")
     public ObjectInputStream deserialize(String className, ObjectName loaderName, byte[] data)
             throws InstanceNotFoundException, OperationsException, ReflectionException {
         return null;

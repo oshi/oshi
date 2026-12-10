@@ -30,7 +30,7 @@ import oshi.util.tuples.Pair;
 public final class DiskInfoCache<T> {
 
     private final Predicate<T> complete;
-    private volatile @Nullable Pair<Set<String>, Map<String, T>> cached;
+    private volatile @Nullable Pair<Set<String>, Map<String, T>> cached; // NOSONAR java:S3077 - immutable snapshot
 
     /**
      * Creates a cache.
