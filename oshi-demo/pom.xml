@@ -15,7 +15,9 @@
     <description>Demo classes demonstrating OSHI usage.</description>
 
     <properties>
-        <jackson.version>2.23.0</jackson.version>
+        <!-- Jackson 3 requires Java 17 -->
+        <maven.compiler.release>17</maven.compiler.release>
+        <jackson.version>3.3.0</jackson.version>
         <jfreechart.version>1.5.6</jfreechart.version>
         <maven.test.skip>true</maven.test.skip>
     </properties>
@@ -35,7 +37,7 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
+            <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
             <version>${jackson.version}</version>
         </dependency>

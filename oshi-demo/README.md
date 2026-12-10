@@ -2,6 +2,8 @@
 
 Proof-of-concept examples demonstrating OSHI capabilities, including a Swing GUI, JSON output, JMX integration, and utility tools.
 
+The demos require JDK 17 or later; the JSON demos use Jackson 3.
+
 ## Quick Start with jbang
 
 The fastest way to try OSHI — no clone or build required:

@@ -38,7 +38,6 @@
     <modules>
         <module>oshi-common</module>
         <module>oshi-core</module>
-        <module>oshi-demo</module>
     </modules>
 
     <scm>
@@ -1193,6 +1192,7 @@
                 <jdk>[17,)</jdk>
             </activation>
             <modules>
+                <module>oshi-demo</module>
                 <module>oshi-metrics</module>
             </modules>
         </profile>

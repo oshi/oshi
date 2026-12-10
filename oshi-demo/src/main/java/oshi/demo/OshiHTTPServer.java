@@ -20,9 +20,9 @@ import java.util.StringTokenizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import oshi.SystemInfo;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Demo class to vend OSHI JSON data via an HTTP Webserver

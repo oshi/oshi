@@ -65,20 +65,14 @@ public class Baseboard implements DynamicMBean, PropertiesAvailable {
 
     @Override
     public Object getAttribute(String attribute) {
-        switch (attribute) {
-            case PROPERTIES:
-                return this.getProperties();
-            case "Manufacturer":
-                return hwBaseboard.getManufacturer();
-            case "Model":
-                return hwBaseboard.getModel();
-            case "Version":
-                return hwBaseboard.getVersion();
-            case "SerialNumber":
-                return hwBaseboard.getSerialNumber();
-            default:
-                throw new IllegalArgumentException("No attribute " + attribute);
-        }
+        return switch (attribute) {
+            case PROPERTIES -> this.getProperties();
+            case "Manufacturer" -> hwBaseboard.getManufacturer();
+            case "Model" -> hwBaseboard.getModel();
+            case "Version" -> hwBaseboard.getVersion();
+            case "SerialNumber" -> hwBaseboard.getSerialNumber();
+            default -> throw new IllegalArgumentException("No attribute " + attribute);
+        };
     }
 
     @Override

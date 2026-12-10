@@ -10,7 +10,6 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -66,8 +65,8 @@ public class MemoryPanel extends OshiJPanel { // NOSONAR java:S110
         JFreeChart virtMem = ChartFactory.createPieChart(VIRTUAL_MEMORY, virtMemData, true, true, false);
         configurePlot(physMem);
         configurePlot(virtMem);
-        physMem.setSubtitles(Collections.singletonList(new TextTitle(updatePhysTitle(memory))));
-        virtMem.setSubtitles(Collections.singletonList(new TextTitle(updateVirtTitle(memory))));
+        physMem.setSubtitles(List.of(new TextTitle(updatePhysTitle(memory))));
+        virtMem.setSubtitles(List.of(new TextTitle(updateVirtTitle(memory))));
 
         GridBagConstraints pmConstraints = new GridBagConstraints();
         pmConstraints.weightx = 1d;
@@ -93,8 +92,8 @@ public class MemoryPanel extends OshiJPanel { // NOSONAR java:S110
 
         Timer timer = new Timer(Config.REFRESH_SLOW, e -> {
             updateDatasets(memory, physMemData, virtMemData);
-            physMem.setSubtitles(Collections.singletonList(new TextTitle(updatePhysTitle(memory))));
-            virtMem.setSubtitles(Collections.singletonList(new TextTitle(updateVirtTitle(memory))));
+            physMem.setSubtitles(List.of(new TextTitle(updatePhysTitle(memory))));
+            virtMem.setSubtitles(List.of(new TextTitle(updateVirtTitle(memory))));
             textArea.setText(updateMemoryText(memory));
         });
         timer.start();

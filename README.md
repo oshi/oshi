@@ -142,7 +142,7 @@ Additional Modules
 
 ### [`oshi-demo`](oshi-demo/) — Examples and Demos
 
-Proof-of-concept examples including a Swing GUI, JSON output, JMX integration, and more. Try instantly with [jbang](https://www.jbang.dev/):
+Proof-of-concept examples including a Swing GUI, JSON output, JMX integration, and more. Requires JDK 17+. Try instantly with [jbang](https://www.jbang.dev/):
 
 ```sh
 jbang json@oshi/oshi    # JSON dump of system info

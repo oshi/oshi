@@ -4,14 +4,14 @@
  */
 package oshi.demo;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import oshi.SystemInfo;
 import oshi.annotation.SuppressForbidden;
 import oshi.hardware.CentralProcessor;
 import oshi.hardware.GlobalMemory;
 import oshi.hardware.HardwareAbstractionLayer;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Demonstrates the use of Jackson's ObjectMapper to create JSON from OSHI objects
@@ -49,7 +49,7 @@ public class Json {
             GlobalMemory mem = hal.getMemory();
             System.out.println(mapper.writeValueAsString(mem));
 
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             System.out.println("Exception encountered: " + e.getMessage());
         }
     }
