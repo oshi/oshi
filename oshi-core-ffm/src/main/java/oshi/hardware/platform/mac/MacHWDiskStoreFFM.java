@@ -192,23 +192,25 @@ public final class MacHWDiskStoreFFM extends MacHWDiskStore {
                 runOrLog(() -> {
                     @SuppressWarnings("resource") // CFAllocatorGetDefault returns a borrowed singleton
                     CFAllocatorRef alloc = new CFAllocatorRef(CoreFoundationFunctions.CFAllocatorGetDefault());
-                    @SuppressWarnings("resource") // propertyDict is consumed by partMatchingDict
-                    CFMutableDictionaryRef propertyDict = new CFMutableDictionaryRef(CoreFoundationFunctions
-                            .CFDictionaryCreateMutable(alloc.segment(), 0, MemorySegment.NULL, MemorySegment.NULL));
-                    if (!bsdUnitSeg.equals(MemorySegment.NULL)) {
-                        propertyDict.setValue(cfKeyMap.get(CFKey.BSD_UNIT), new CFNumberRef(bsdUnitSeg));
-                    }
-                    if (!cfFalseSeg.equals(MemorySegment.NULL)) {
-                        propertyDict.setValue(cfKeyMap.get(CFKey.WHOLE), new CFTypeRef(cfFalseSeg));
-                    }
+                    IOIterator serviceIterator;
+                    // partMatchingDict retains propertyDict, so releasing it on the way out of the block keeps it
+                    // alive through the match and does not leak it if creating the match dictionary throws
+                    try (CFMutableDictionaryRef propertyDict = new CFMutableDictionaryRef(CoreFoundationFunctions
+                            .CFDictionaryCreateMutable(alloc.segment(), 0, MemorySegment.NULL, MemorySegment.NULL))) {
+                        if (!bsdUnitSeg.equals(MemorySegment.NULL)) {
+                            propertyDict.setValue(cfKeyMap.get(CFKey.BSD_UNIT), new CFNumberRef(bsdUnitSeg));
+                        }
+                        if (!cfFalseSeg.equals(MemorySegment.NULL)) {
+                            propertyDict.setValue(cfKeyMap.get(CFKey.WHOLE), new CFTypeRef(cfFalseSeg));
+                        }
 
-                    @SuppressWarnings("resource") // partMatchingDict is consumed by getMatchingServices
-                    CFMutableDictionaryRef partMatchingDict = new CFMutableDictionaryRef(CoreFoundationFunctions
-                            .CFDictionaryCreateMutable(alloc.segment(), 0, MemorySegment.NULL, MemorySegment.NULL));
-                    partMatchingDict.setValue(cfKeyMap.get(CFKey.IO_PROPERTY_MATCH), propertyDict);
+                        @SuppressWarnings("resource") // partMatchingDict is consumed by getMatchingServices
+                        CFMutableDictionaryRef partMatchingDict = new CFMutableDictionaryRef(CoreFoundationFunctions
+                                .CFDictionaryCreateMutable(alloc.segment(), 0, MemorySegment.NULL, MemorySegment.NULL));
+                        partMatchingDict.setValue(cfKeyMap.get(CFKey.IO_PROPERTY_MATCH), propertyDict);
 
-                    IOIterator serviceIterator = IOKitUtilFFM.getMatchingServices(partMatchingDict.segment());
-                    propertyDict.release();
+                        serviceIterator = IOKitUtilFFM.getMatchingServices(partMatchingDict.segment());
+                    }
 
                     if (serviceIterator != null) {
                         try (serviceIterator) {
@@ -322,20 +324,25 @@ public final class MacHWDiskStoreFFM extends MacHWDiskStore {
                                     serial = queryDeviceSerial(bsdName);
                                     if (serial.isEmpty() && !"Disk Image".equals(model)) {
                                         try (CFStringRef modelNameRef = CFStringRef.createCFString(model)) {
-                                            @SuppressWarnings("resource") // consumed by matchingDict
-                                            CFMutableDictionaryRef propertyDict = new CFMutableDictionaryRef(
+                                            IOIterator serviceIterator;
+                                            // matchingDict retains propertyDict, so releasing it on the way out of
+                                            // the block keeps it alive through the match and does not leak it if
+                                            // creating the match dictionary throws
+                                            try (CFMutableDictionaryRef propertyDict = new CFMutableDictionaryRef(
                                                     CoreFoundationFunctions.CFDictionaryCreateMutable(alloc.segment(),
-                                                            0, MemorySegment.NULL, MemorySegment.NULL));
-                                            propertyDict.setValue(cfKeyMap.get(CFKey.MODEL), modelNameRef);
-                                            @SuppressWarnings("resource") // consumed by getMatchingServices
-                                            CFMutableDictionaryRef matchingDict = new CFMutableDictionaryRef(
-                                                    CoreFoundationFunctions.CFDictionaryCreateMutable(alloc.segment(),
-                                                            0, MemorySegment.NULL, MemorySegment.NULL));
-                                            matchingDict.setValue(cfKeyMap.get(CFKey.IO_PROPERTY_MATCH), propertyDict);
+                                                            0, MemorySegment.NULL, MemorySegment.NULL))) {
+                                                propertyDict.setValue(cfKeyMap.get(CFKey.MODEL), modelNameRef);
+                                                @SuppressWarnings("resource") // consumed by getMatchingServices
+                                                CFMutableDictionaryRef matchingDict = new CFMutableDictionaryRef(
+                                                        CoreFoundationFunctions.CFDictionaryCreateMutable(
+                                                                alloc.segment(), 0, MemorySegment.NULL,
+                                                                MemorySegment.NULL));
+                                                matchingDict.setValue(cfKeyMap.get(CFKey.IO_PROPERTY_MATCH),
+                                                        propertyDict);
 
-                                            IOIterator serviceIterator = IOKitUtilFFM
-                                                    .getMatchingServices(matchingDict.segment());
-                                            propertyDict.release();
+                                                serviceIterator = IOKitUtilFFM
+                                                        .getMatchingServices(matchingDict.segment());
+                                            }
 
                                             if (serviceIterator != null) {
                                                 try (serviceIterator) {
