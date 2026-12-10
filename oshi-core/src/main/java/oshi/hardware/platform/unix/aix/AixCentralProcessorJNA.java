@@ -5,7 +5,6 @@
 package oshi.hardware.platform.unix.aix;
 
 import com.sun.jna.Native;
-import com.sun.jna.platform.unix.aix.Perfstat.perfstat_cpu_t;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_cpu_total_t;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_partition_config_t;
 
@@ -57,18 +56,6 @@ final class AixCentralProcessorJNA extends AixCentralProcessor {
 
     @Override
     protected CpuTickRow[] queryPerCpuTicks() {
-        perfstat_cpu_t[] cpus = PerfstatCpuJNA.queryCpu();
-        CpuTickRow[] rows = new CpuTickRow[cpus.length];
-        for (int i = 0; i < cpus.length; i++) {
-            CpuTickRow row = new CpuTickRow();
-            row.user = cpus[i].user;
-            row.sys = cpus[i].sys;
-            row.idle = cpus[i].idle;
-            row.wait = cpus[i].wait;
-            row.idle_stolen_purr = cpus[i].idle_stolen_purr;
-            row.busy_stolen_purr = cpus[i].busy_stolen_purr;
-            rows[i] = row;
-        }
-        return rows;
+        return PerfstatCpuJNA.queryCpu();
     }
 }

@@ -61,18 +61,18 @@
          each method. -->
     <suppress checks="JavadocMethod" files="PerfstatFunctions\.java"/>
 
-    <!-- AIX FFM driver POJOs mirror libperfstat struct field names verbatim (snake_case) so the
-         JNA and FFM consumer code reads identically. AixPerfstatProcess is the shared (oshi-common)
-         carrier for those fields, populated by both the JNA and FFM perfstat drivers. -->
-    <suppress checks="MemberName" files="(Perfstat[a-zA-Z]+FFM|AixPerfstatProcess)\.java"/>
-    <suppress checks="VisibilityModifier" files="(Perfstat[a-zA-Z]+FFM|AixPerfstatProcess)\.java"/>
+    <!-- AIX perfstat carriers mirror libperfstat struct field names verbatim (snake_case). The
+         AixPerfstat* classes in oshi-common carry those fields and are populated by both the JNA and
+         FFM perfstat drivers; the FFM driver POJOs that remain follow the same convention. -->
+    <suppress checks="MemberName" files="(Perfstat[a-zA-Z]+FFM|AixPerfstat[a-zA-Z]+)\.java"/>
+    <suppress checks="VisibilityModifier" files="(Perfstat[a-zA-Z]+FFM|AixPerfstat[a-zA-Z]+)\.java"/>
     <suppress checks="JavadocMethod" files="PsInfoFFM\.java"/>
 
-    <!-- AIX shared HAL/OS abstract bases use public data POJOs (CpuTickRow, CpuTotalRow,
-         PartitionInfo, IfStats, DiskStats) and protected final fields (lscfg supplier) that match
-         the C struct field names rather than camelCase getters. -->
-    <suppress checks="MemberName" files="(AixCentralProcessor|AixHWDiskStore|AixNetworkIF|AixGlobalMemory)\.java"/>
-    <suppress checks="VisibilityModifier" files="(AixCentralProcessor|AixHWDiskStore|AixNetworkIF|AixGlobalMemory)\.java"/>
+    <!-- AIX shared HAL abstract bases use public data POJOs (CpuTickRow, CpuTotalRow,
+         PartitionInfo) and protected final fields (lscfg supplier) that match the C struct field
+         names rather than camelCase getters. -->
+    <suppress checks="MemberName" files="(AixCentralProcessor|AixGlobalMemory)\.java"/>
+    <suppress checks="VisibilityModifier" files="(AixCentralProcessor|AixGlobalMemory)\.java"/>
 
     <!-- macOS InternetProtocolStats shared base holds tcpstat/udpstat/ipstat/ip6stat carriers whose
          fields mirror the C struct names (tcps_* / udps_* / ips_* / ip6s_*) verbatim, so the JNA and

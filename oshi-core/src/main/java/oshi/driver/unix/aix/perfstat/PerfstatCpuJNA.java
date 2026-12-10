@@ -7,9 +7,11 @@ package oshi.driver.unix.aix.perfstat;
 import com.sun.jna.platform.unix.aix.Perfstat;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_cpu_t;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_cpu_total_t;
-import com.sun.jna.platform.unix.aix.Perfstat.perfstat_id_t;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.unix.aix.perfstat.PerfstatBuffer.Filled;
+import oshi.hardware.common.platform.unix.aix.AixCentralProcessor.CpuTickRow;
+import oshi.jna.platform.unix.AixPerfstat;
 
 /**
  * Utility to query performance stats for cpu
@@ -18,6 +20,18 @@ import oshi.annotation.concurrent.ThreadSafe;
 public final class PerfstatCpuJNA {
 
     private static final Perfstat PERF = Perfstat.INSTANCE;
+
+    /** The {@code perfstat_cpu_t} layout JNA computes, and the offsets of the fields OSHI reads. */
+    private static final class Layout extends perfstat_cpu_t {
+        private static final Layout LAYOUT = new Layout();
+        static final int SIZE = LAYOUT.size();
+        static final int USER = LAYOUT.fieldOffset("user");
+        static final int SYS = LAYOUT.fieldOffset("sys");
+        static final int IDLE = LAYOUT.fieldOffset("idle");
+        static final int WAIT = LAYOUT.fieldOffset("wait");
+        static final int IDLE_STOLEN_PURR = LAYOUT.fieldOffset("idle_stolen_purr");
+        static final int BUSY_STOLEN_PURR = LAYOUT.fieldOffset("busy_stolen_purr");
+    }
 
     private PerfstatCpuJNA() {
     }
@@ -37,23 +51,28 @@ public final class PerfstatCpuJNA {
     }
 
     /**
-     * Queries perfstat_cpu for per-CPU usage statistics
+     * Queries perfstat_cpu for per-CPU tick counts
      *
-     * @return an array of usage statistics
+     * @return one row per logical processor
      */
-    public static perfstat_cpu_t[] queryCpu() {
-        perfstat_cpu_t cpu = new perfstat_cpu_t();
-        // With null, null, ..., 0, returns total # of elements
-        int cputotal = PERF.perfstat_cpu(null, null, cpu.size(), 0);
-        if (cputotal > 0) {
-            perfstat_cpu_t[] statp = (perfstat_cpu_t[]) cpu.toArray(cputotal);
-            perfstat_id_t firstcpu = new perfstat_id_t(); // name is ""
-            int ret = PERF.perfstat_cpu(firstcpu, statp, cpu.size(), cputotal);
-            if (ret > 0) {
-                return statp;
-            }
+    public static CpuTickRow[] queryCpu() {
+        Filled filled = PerfstatBuffer.queryAll(AixPerfstat.INSTANCE::perfstat_cpu, Layout.SIZE);
+        if (filled == null) {
+            return new CpuTickRow[0];
         }
-        return new perfstat_cpu_t[0];
+        CpuTickRow[] rows = new CpuTickRow[filled.count()];
+        for (int i = 0; i < filled.count(); i++) {
+            long off = (long) i * Layout.SIZE;
+            CpuTickRow row = new CpuTickRow();
+            row.user = filled.buffer().getLong(off + Layout.USER);
+            row.sys = filled.buffer().getLong(off + Layout.SYS);
+            row.idle = filled.buffer().getLong(off + Layout.IDLE);
+            row.wait = filled.buffer().getLong(off + Layout.WAIT);
+            row.idle_stolen_purr = filled.buffer().getLong(off + Layout.IDLE_STOLEN_PURR);
+            row.busy_stolen_purr = filled.buffer().getLong(off + Layout.BUSY_STOLEN_PURR);
+            rows[i] = row;
+        }
+        return rows;
     }
 
     /**

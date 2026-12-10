@@ -14,8 +14,10 @@ import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.unix.aix.AixPerfstatProcess;
 import oshi.driver.unix.aix.perfstat.PerfstatConfigFFM;
 import oshi.driver.unix.aix.perfstat.PerfstatProcessFFM;
+import oshi.driver.unix.aix.perfstat.PerfstatProtocolFFM;
 import oshi.ffm.platform.unix.PosixLibcFunctions;
 import oshi.ffm.platform.unix.aix.AixLibcFunctions;
+import oshi.software.common.os.unix.aix.AixInternetProtocolStats;
 import oshi.software.common.os.unix.aix.AixOperatingSystem;
 import oshi.software.os.InternetProtocolStats;
 import oshi.software.os.NetworkParams;
@@ -82,7 +84,7 @@ public final class AixOperatingSystemFFM extends AixOperatingSystem {
 
     @Override
     public InternetProtocolStats getInternetProtocolStats() {
-        return new AixInternetProtocolStatsFFM();
+        return new AixInternetProtocolStats(PerfstatProtocolFFM::queryProtocols);
     }
 
     @Override

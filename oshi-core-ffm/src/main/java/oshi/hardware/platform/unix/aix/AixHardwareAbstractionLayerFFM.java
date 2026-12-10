@@ -11,8 +11,10 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.aix.AixPerfstatDisk;
 import oshi.driver.common.unix.aix.Lscfg;
 import oshi.driver.unix.aix.perfstat.PerfstatDiskFFM;
+import oshi.driver.unix.aix.perfstat.PerfstatNetInterfaceFFM;
 import oshi.hardware.CentralProcessor;
 import oshi.hardware.ComputerSystem;
 import oshi.hardware.Display;
@@ -30,7 +32,9 @@ import oshi.hardware.common.AbstractHardwareAbstractionLayer;
 import oshi.hardware.common.platform.unix.UnixDisplay;
 import oshi.hardware.common.platform.unix.aix.AixComputerSystem;
 import oshi.hardware.common.platform.unix.aix.AixGraphicsCard;
+import oshi.hardware.common.platform.unix.aix.AixHWDiskStore;
 import oshi.hardware.common.platform.unix.aix.AixLogicalVolumeGroup;
+import oshi.hardware.common.platform.unix.aix.AixNetworkIF;
 import oshi.hardware.common.platform.unix.aix.AixPowerSource;
 import oshi.hardware.common.platform.unix.aix.AixSensors;
 import oshi.hardware.common.platform.unix.aix.AixSoundCard;
@@ -44,8 +48,7 @@ import oshi.hardware.platform.unix.CupsPrinterFFM;
 public final class AixHardwareAbstractionLayerFFM extends AbstractHardwareAbstractionLayer {
 
     private final Supplier<List<String>> lscfg = memoize(Lscfg::queryAllDevices, defaultExpiration());
-    private final Supplier<PerfstatDiskFFM.Disk[]> diskStats = memoize(PerfstatDiskFFM::queryDiskStats,
-            defaultExpiration());
+    private final Supplier<AixPerfstatDisk[]> diskStats = memoize(PerfstatDiskFFM::queryDiskStats, defaultExpiration());
 
     @Override
     public ComputerSystem createComputerSystem() {
@@ -79,7 +82,7 @@ public final class AixHardwareAbstractionLayerFFM extends AbstractHardwareAbstra
 
     @Override
     public List<HWDiskStore> getDiskStores() {
-        return AixHWDiskStoreFFM.getDisks(diskStats);
+        return AixHWDiskStore.getDisks(diskStats);
     }
 
     @Override
@@ -89,7 +92,7 @@ public final class AixHardwareAbstractionLayerFFM extends AbstractHardwareAbstra
 
     @Override
     public List<NetworkIF> getNetworkIFs(boolean includeLocalInterfaces) {
-        return AixNetworkIFFFM.getNetworks(includeLocalInterfaces);
+        return AixNetworkIF.getNetworks(includeLocalInterfaces, PerfstatNetInterfaceFFM::queryNetInterfaces);
     }
 
     @Override

@@ -8,12 +8,10 @@ import static oshi.ffm.platform.unix.aix.PerfstatFunctions.PERFSTAT_ID_T_SIZE;
 import static oshi.ffm.platform.unix.aix.PerfstatFunctions.PERFSTAT_NETINTERFACE_T_SIZE;
 import static oshi.ffm.platform.unix.aix.PerfstatFunctions.netIfBitrate;
 import static oshi.ffm.platform.unix.aix.PerfstatFunctions.netIfCollisions;
-import static oshi.ffm.platform.unix.aix.PerfstatFunctions.netIfDescription;
 import static oshi.ffm.platform.unix.aix.PerfstatFunctions.netIfIbytes;
 import static oshi.ffm.platform.unix.aix.PerfstatFunctions.netIfIerrors;
 import static oshi.ffm.platform.unix.aix.PerfstatFunctions.netIfIfIqdrops;
 import static oshi.ffm.platform.unix.aix.PerfstatFunctions.netIfIpackets;
-import static oshi.ffm.platform.unix.aix.PerfstatFunctions.netIfMtu;
 import static oshi.ffm.platform.unix.aix.PerfstatFunctions.netIfName;
 import static oshi.ffm.platform.unix.aix.PerfstatFunctions.netIfObytes;
 import static oshi.ffm.platform.unix.aix.PerfstatFunctions.netIfOerrors;
@@ -27,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.aix.AixPerfstatNetInterface;
 import oshi.ffm.ForeignFunctions;
 import oshi.util.LogLevel;
 
@@ -42,48 +41,29 @@ public final class PerfstatNetInterfaceFFM {
     private PerfstatNetInterfaceFFM() {
     }
 
-    /** POJO mirror of the {@code perfstat_netinterface_t} fields OSHI consumes. */
-    public static final class NetInterface {
-        public String name = "";
-        public String description = "";
-        public byte type;
-        public long mtu;
-        public long ipackets;
-        public long ibytes;
-        public long ierrors;
-        public long opackets;
-        public long obytes;
-        public long oerrors;
-        public long collisions;
-        public long bitrate;
-        public long if_iqdrops;
-    }
-
     /**
      * Queries {@code perfstat_netinterface} for all network interfaces.
      *
-     * @return one {@link NetInterface} per interface, or an empty array on error
+     * @return one {@link AixPerfstatNetInterface} per interface, or an empty array on error
      */
-    public static NetInterface[] queryNetInterfaces() {
+    public static AixPerfstatNetInterface[] queryNetInterfaces() {
         return ForeignFunctions.callInArenaOrDefault(arena -> {
             int count = perfstat_netinterface(MemorySegment.NULL, MemorySegment.NULL, PERFSTAT_NETINTERFACE_T_SIZE, 0);
             if (count <= 0) {
-                return new NetInterface[0];
+                return new AixPerfstatNetInterface[0];
             }
             MemorySegment buf = arena.allocate((long) PERFSTAT_NETINTERFACE_T_SIZE * count);
             MemorySegment firstName = arena.allocate(PERFSTAT_ID_T_SIZE);
             int ret = perfstat_netinterface(firstName, buf, PERFSTAT_NETINTERFACE_T_SIZE, count);
             if (ret <= 0) {
-                return new NetInterface[0];
+                return new AixPerfstatNetInterface[0];
             }
-            NetInterface[] result = new NetInterface[ret];
+            AixPerfstatNetInterface[] result = new AixPerfstatNetInterface[ret];
             for (int i = 0; i < ret; i++) {
                 long off = (long) i * PERFSTAT_NETINTERFACE_T_SIZE;
-                NetInterface n = new NetInterface();
+                AixPerfstatNetInterface n = new AixPerfstatNetInterface();
                 n.name = netIfName(buf, off);
-                n.description = netIfDescription(buf, off);
                 n.type = netIfType(buf, off);
-                n.mtu = netIfMtu(buf, off);
                 n.ipackets = netIfIpackets(buf, off);
                 n.ibytes = netIfIbytes(buf, off);
                 n.ierrors = netIfIerrors(buf, off);
@@ -96,6 +76,6 @@ public final class PerfstatNetInterfaceFFM {
                 result[i] = n;
             }
             return result;
-        }, LOG, LogLevel.TRACE, "Failed to query network interfaces", new NetInterface[0]);
+        }, LOG, LogLevel.TRACE, "Failed to query network interfaces", new AixPerfstatNetInterface[0]);
     }
 }

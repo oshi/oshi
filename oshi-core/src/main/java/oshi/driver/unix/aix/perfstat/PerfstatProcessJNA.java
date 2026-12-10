@@ -4,16 +4,15 @@
  */
 package oshi.driver.unix.aix.perfstat;
 
-import java.nio.charset.StandardCharsets;
-
 import org.jspecify.annotations.Nullable;
 
-import com.sun.jna.platform.unix.aix.Perfstat;
-import com.sun.jna.platform.unix.aix.Perfstat.perfstat_id_t;
+import com.sun.jna.Pointer;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_process_t;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.driver.common.unix.aix.AixPerfstatProcess;
+import oshi.driver.unix.aix.perfstat.PerfstatBuffer.Filled;
+import oshi.jna.platform.unix.AixPerfstat;
 
 /**
  * Utility to query performance stats for processes
@@ -21,7 +20,20 @@ import oshi.driver.common.unix.aix.AixPerfstatProcess;
 @ThreadSafe
 public final class PerfstatProcessJNA {
 
-    private static final Perfstat PERF = Perfstat.INSTANCE;
+    private static final AixPerfstat PERF = AixPerfstat.INSTANCE;
+
+    /** The {@code perfstat_process_t} layout JNA computes, and the offsets of the fields OSHI reads. */
+    private static final class Layout extends perfstat_process_t {
+        private static final Layout LAYOUT = new Layout();
+        static final int SIZE = LAYOUT.size();
+        static final int PID = LAYOUT.fieldOffset("pid");
+        static final int NUM_THREADS = LAYOUT.fieldOffset("num_threads");
+        static final int PROC_REAL_MEM_DATA = LAYOUT.fieldOffset("proc_real_mem_data");
+        static final int PROC_REAL_MEM_TEXT = LAYOUT.fieldOffset("proc_real_mem_text");
+        static final int REAL_INUSE = LAYOUT.fieldOffset("real_inuse");
+        static final int UCPU_TIME = LAYOUT.fieldOffset("ucpu_time");
+        static final int SCPU_TIME = LAYOUT.fieldOffset("scpu_time");
+    }
 
     private PerfstatProcessJNA() {
     }
@@ -66,35 +78,33 @@ public final class PerfstatProcessJNA {
      * @return an array of usage statistics
      */
     public static AixPerfstatProcess[] queryProcesses() {
-        perfstat_process_t process = new perfstat_process_t();
         // With null, null, ..., 0, returns total # of elements
-        int procCount = PERF.perfstat_process(null, null, process.size(), 0);
+        int procCount = PERF.perfstat_process(null, null, Layout.SIZE, 0);
         // Bounded by the retry check below, not here: the only path back to the top is its continue, which
         // requires attempt < MAX_BUFFER_RETRIES. Do not hoist that bound into this guard -- arriving here with
         // attempt == MAX_BUFFER_RETRIES must fall through to the mapping below, not exit and discard a buffer
         // that was read successfully.
         for (int attempt = 0; procCount > 0; attempt++) {
             int padded = paddedSize(procCount);
-            perfstat_process_t[] proct = (perfstat_process_t[]) process.toArray(padded);
-            perfstat_id_t firstprocess = new perfstat_id_t(); // name is ""
-            int ret = PERF.perfstat_process(firstprocess, proct, process.size(), padded);
-            if (ret <= 0) {
+            Filled filled = PerfstatBuffer.fill(PERF::perfstat_process, Layout.SIZE, PerfstatBuffer.firstName(),
+                    padded);
+            if (filled == null) {
                 break;
             }
-            if (ret == padded && attempt < MAX_BUFFER_RETRIES) {
+            if (filled.count() == padded && attempt < MAX_BUFFER_RETRIES) {
                 // The buffer was filled exactly, so processes beyond it may have been dropped. Re-count and retry
                 // rather than return a list that is silently missing its tail. If the re-count itself fails there is
                 // nothing better to try, so keep the full buffer already read rather than discarding it for an empty
                 // result.
-                int recount = PERF.perfstat_process(null, null, process.size(), 0);
+                int recount = PERF.perfstat_process(null, null, Layout.SIZE, 0);
                 if (recount > 0) {
                     procCount = recount;
                     continue;
                 }
             }
-            AixPerfstatProcess[] result = new AixPerfstatProcess[ret];
-            for (int i = 0; i < ret; i++) {
-                result[i] = toCarrier(proct[i]);
+            AixPerfstatProcess[] result = new AixPerfstatProcess[filled.count()];
+            for (int i = 0; i < filled.count(); i++) {
+                result[i] = toCarrier(filled.buffer(), (long) i * Layout.SIZE);
             }
             return result;
         }
@@ -108,14 +118,11 @@ public final class PerfstatProcessJNA {
      * @return its usage statistics, or {@code null} if there is no such process
      */
     public static @Nullable AixPerfstatProcess queryProcess(int pid) {
-        perfstat_process_t process = new perfstat_process_t();
-        perfstat_process_t[] one = (perfstat_process_t[]) process.toArray(1);
-        perfstat_id_t id = new perfstat_id_t();
-        byte[] name = Integer.toString(pid).getBytes(StandardCharsets.US_ASCII);
-        System.arraycopy(name, 0, id.name, 0, name.length);
         // Starting at the named process, perfstat returns it, or nothing if there is no such process
-        if (PERF.perfstat_process(id, one, process.size(), 1) == 1 && (int) one[0].pid == pid) {
-            return toCarrier(one[0]);
+        Filled filled = PerfstatBuffer.fill(PERF::perfstat_process, Layout.SIZE,
+                PerfstatBuffer.name(Integer.toString(pid)), 1);
+        if (filled != null && (int) filled.buffer().getLong(Layout.PID) == pid) {
+            return toCarrier(filled.buffer(), 0L);
         }
         return null;
     }
@@ -126,18 +133,18 @@ public final class PerfstatProcessJNA {
      * @return the number of processes, or 0 on error
      */
     public static int queryProcessCount() {
-        return Math.max(0, PERF.perfstat_process(null, null, new perfstat_process_t().size(), 0));
+        return Math.max(0, PERF.perfstat_process(null, null, Layout.SIZE, 0));
     }
 
-    private static AixPerfstatProcess toCarrier(perfstat_process_t stat) {
+    private static AixPerfstatProcess toCarrier(Pointer buffer, long offset) {
         AixPerfstatProcess p = new AixPerfstatProcess();
-        p.pid = stat.pid;
-        p.num_threads = stat.num_threads;
-        p.proc_real_mem_data = stat.proc_real_mem_data;
-        p.proc_real_mem_text = stat.proc_real_mem_text;
-        p.real_inuse = stat.real_inuse;
-        p.ucpu_time = stat.ucpu_time;
-        p.scpu_time = stat.scpu_time;
+        p.pid = buffer.getLong(offset + Layout.PID);
+        p.num_threads = buffer.getLong(offset + Layout.NUM_THREADS);
+        p.proc_real_mem_data = buffer.getLong(offset + Layout.PROC_REAL_MEM_DATA);
+        p.proc_real_mem_text = buffer.getLong(offset + Layout.PROC_REAL_MEM_TEXT);
+        p.real_inuse = buffer.getLong(offset + Layout.REAL_INUSE);
+        p.ucpu_time = buffer.getDouble(offset + Layout.UCPU_TIME);
+        p.scpu_time = buffer.getDouble(offset + Layout.SCPU_TIME);
         return p;
     }
 }

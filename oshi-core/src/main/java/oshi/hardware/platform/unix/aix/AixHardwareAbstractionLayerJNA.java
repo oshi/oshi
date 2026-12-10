@@ -10,11 +10,11 @@ import static oshi.util.Memoizer.memoize;
 import java.util.List;
 import java.util.function.Supplier;
 
-import com.sun.jna.platform.unix.aix.Perfstat.perfstat_disk_t;
-
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.unix.aix.AixPerfstatDisk;
 import oshi.driver.common.unix.aix.Lscfg;
 import oshi.driver.unix.aix.perfstat.PerfstatDiskJNA;
+import oshi.driver.unix.aix.perfstat.PerfstatNetInterfaceJNA;
 import oshi.hardware.CentralProcessor;
 import oshi.hardware.ComputerSystem;
 import oshi.hardware.Display;
@@ -32,7 +32,9 @@ import oshi.hardware.common.AbstractHardwareAbstractionLayer;
 import oshi.hardware.common.platform.unix.UnixDisplay;
 import oshi.hardware.common.platform.unix.aix.AixComputerSystem;
 import oshi.hardware.common.platform.unix.aix.AixGraphicsCard;
+import oshi.hardware.common.platform.unix.aix.AixHWDiskStore;
 import oshi.hardware.common.platform.unix.aix.AixLogicalVolumeGroup;
+import oshi.hardware.common.platform.unix.aix.AixNetworkIF;
 import oshi.hardware.common.platform.unix.aix.AixPowerSource;
 import oshi.hardware.common.platform.unix.aix.AixSensors;
 import oshi.hardware.common.platform.unix.aix.AixSoundCard;
@@ -46,7 +48,7 @@ import oshi.hardware.platform.unix.CupsPrinterJNA;
 public final class AixHardwareAbstractionLayerJNA extends AbstractHardwareAbstractionLayer {
 
     private final Supplier<List<String>> lscfg = memoize(Lscfg::queryAllDevices, defaultExpiration());
-    private final Supplier<perfstat_disk_t[]> diskStats = memoize(PerfstatDiskJNA::queryDiskStats, defaultExpiration());
+    private final Supplier<AixPerfstatDisk[]> diskStats = memoize(PerfstatDiskJNA::queryDiskStats, defaultExpiration());
 
     @Override
     public ComputerSystem createComputerSystem() {
@@ -80,7 +82,7 @@ public final class AixHardwareAbstractionLayerJNA extends AbstractHardwareAbstra
 
     @Override
     public List<HWDiskStore> getDiskStores() {
-        return AixHWDiskStoreJNA.getDisks(diskStats);
+        return AixHWDiskStore.getDisks(diskStats);
     }
 
     @Override
@@ -90,7 +92,7 @@ public final class AixHardwareAbstractionLayerJNA extends AbstractHardwareAbstra
 
     @Override
     public List<NetworkIF> getNetworkIFs(boolean includeLocalInterfaces) {
-        return AixNetworkIFJNA.getNetworks(includeLocalInterfaces);
+        return AixNetworkIF.getNetworks(includeLocalInterfaces, PerfstatNetInterfaceJNA::queryNetInterfaces);
     }
 
     @Override
