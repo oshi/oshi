@@ -56,9 +56,10 @@ public final class DiskInfoCache<T> {
         }
         Set<String> key = Collections.unmodifiableSet(new HashSet<>(names));
         Map<String, T> details = Collections.unmodifiableMap(loader.apply(key));
-        if (details.keySet().containsAll(key) && details.values().stream().allMatch(complete)) {
-            cached = new Pair<>(key, details);
-        }
+        // An incomplete read replaces the old snapshot too, so a disk that reappears under an old name is read again
+        cached = details.keySet().containsAll(key) && details.values().stream().allMatch(complete)
+                ? new Pair<>(key, details)
+                : null;
         return details;
     }
 }
