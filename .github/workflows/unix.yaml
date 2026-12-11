@@ -76,7 +76,8 @@ jobs:
           mem: 2048
           copyback: true
           # Skips pkg_add on later runs. This mirror has shown the widest download variance in
-          # the matrix, measured at 1.6, 10.0 and 11.2 minutes across three runs.
+          # the matrix, measured at 1.6, 10.0 and 11.2 minutes across three runs. Measured since:
+          # 0 s of prepare on a cache hit, against 67-192 s for the guests that reinstall.
           cache-after-prepare: true
           prepare: |
             pkg_add curl
@@ -121,17 +122,26 @@ jobs:
           # assume, and it bounds libumem's per-CPU allocator caches.
           cpu: 2
           copyback: true
-          # This VM image is by far the largest in the matrix, and the Actions cache budget is one
-          # 10 GB pool shared with every other workflow in the repo, so caching it evicts the
-          # Maven caches that many more jobs depend on. It also buys less than it looks:
-          # the action's default cache stores a byte-identical copy of the image's public release
-          # assets (1956 MB either way), so it only trades the releases CDN for the cache CDN, and
-          # the restore itself measured 36-45 s. Prepared-image caching on top of that (which is
-          # what OpenBSD below uses, for its own reasons) would hold 2.5 GiB and additionally skip
-          # the ~2.5 min pkg install, at the cost of a stale multi-gigabyte entry every time this
-          # prepare script is edited. Not worth it here; flip disable-cache back off if the download
-          # and pkg install ever become the slow part of this matrix.
-          disable-cache: true
+          # Caches the image after prepare, as OpenBSD above does, because the pkg install became
+          # the slow part of this matrix. Measured across one job's 450 s: 192 s of it is the pkg
+          # install, longer than the 160 s test run it exists to enable, and 149 s of that is pkg
+          # refreshing and solving its catalog before it even prints "Packages to install: 4" --
+          # the 214 MB download is only 18 s. Skipping all of it brings this job, by far the
+          # slowest of the six, back in line with the ~4 min the others take.
+          #
+          # Caching the base image alone, which is what dropping disable-cache on its own would
+          # have done, is not worth it and never was: the action's default cache stores a
+          # byte-identical copy of the image's public release assets (1956 MB either way), so it
+          # only trades the releases CDN for the cache CDN, and the restore measured 36-45 s
+          # against 25 s to fetch and extract from source. Only a prepared image earns its space,
+          # by skipping work rather than moving bytes.
+          #
+          # The cost is a stale entry of some 2.5 GiB each time the prepare script changes, which
+          # for one unchanging pkg install line is close to never. The Actions cache is one 10 GB
+          # pool shared with the Maven caches that many more jobs depend on, which is why this
+          # image and OpenBSD's are the only two cached: the other four prepares are 67-103 s
+          # each, and four more entries of about a gigabyte would not fit alongside them.
+          cache-after-prepare: true
           prepare: |
             pkg install openjdk25
           run: |
