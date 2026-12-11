@@ -77,21 +77,38 @@ jobs:
           key: ${{ steps.key.outputs.key }}
           restore-keys: ${{ steps.key.outputs.prefix }}
 
-      # Maven steps use each OS's default shell, as the jobs that read the cache do: on Windows that
-      # runs mvnw.cmd, which may keep the Maven distribution under a different path from mvnw.
-      #
       # Every OS: the build and the coverage tests the test jobs run. Plugins such as the JUnit
       # launcher resolve some artifacts only when they execute, so the tests run for real. A test
-      # failure is not this workflow's concern, so it does not stop the save.
+      # failure does not stop the save, but a download failure does, so the next run tries again
+      # rather than finding a key that already exists.
+      #
+      # Windows calls mvnw.cmd, as the jobs that read the cache do: it may keep the Maven
+      # distribution under a different path from mvnw.
       - name: Install
         if: steps.existing.outputs.cache-hit != 'true'
-        run: ./mvnw install -DskipTests -B -ntp
+        shell: bash
+        run: |
+          mvnw=./mvnw
+          if [ "$RUNNER_OS" = Windows ]; then mvnw=./mvnw.cmd; fi
+          "$mvnw" install -DskipTests -B -ntp
       - name: Test with aggregate coverage
         if: steps.existing.outputs.cache-hit != 'true'
-        continue-on-error: true
-        run: ./mvnw test -Paggregate-coverage -B -ntp
+        shell: bash
+        run: |
+          mvnw=./mvnw
+          if [ "$RUNNER_OS" = Windows ]; then mvnw=./mvnw.cmd; fi
+          set +e
+          "$mvnw" test -Paggregate-coverage -B -ntp 2>&1 | tee "$RUNNER_TEMP/test.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -eq 0 ]; then exit 0; fi
+          if grep -qE '^\[ERROR\].*(Could not (resolve|transfer)|could not be resolved|Non-resolvable)' "$RUNNER_TEMP/test.log"; then
+            echo "::error::Maven could not download everything it needs; not saving the cache"
+            exit 1
+          fi
+          echo "::warning::Tests failed; the downloads completed, so the cache is saved anyway"
 
-      # Linux x64 only: what the lint and Error Prone jobs run on top of that.
+      # Linux x64 only: what the lint, Error Prone and master-only jobs need on top of that.
       - name: Release profile, Error Prone, lint
         if: steps.existing.outputs.cache-hit != 'true' && runner.os == 'Linux' && runner.arch == 'X64'
         shell: bash
@@ -100,6 +117,9 @@ jobs:
           ./mvnw install -DskipTests -Perror-prone -B -ntp
           ./mvnw spotless:check checkstyle:check forbiddenapis:check forbiddenapis:testCheck javadoc:javadoc -B -ntp
           ./mvnw -Pverify-slf4j-17 clean compile -B -ntp
+          # Plugins only master and release workflows run, resolved without running them: Sonar and
+          # snapshot deploy on every push, dependency-check for the NVD job, and the site plugin
+          ./mvnw -N sonar:help dependency-check:help deploy:help site:help -B -ntp -q
 
       # Saved only when every download step succeeded, so a rate-limited run leaves no partial
       # cache behind. Jobs keep restoring the previous cache until a rerun or the next pom change.
