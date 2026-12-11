@@ -57,6 +57,9 @@ case "$(uname -s)" in
   *) ;;
 esac
 
+# Fetch from Google's Maven Central mirror first; see the script
+. .github/use-maven-mirror.sh
+
 # native-comparison compiles and runs the oshi.comparison tests, which check that the JNA and FFM
 # implementations agree. It needs JDK 25, and is ignored on an older JDK, whose reactor has no
 # oshi-benchmark module.

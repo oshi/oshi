@@ -1,0 +1,18 @@
+name: Restore Maven cache
+description: >-
+  Restores the newest Maven repository and wrapper cache for this runner's OS and architecture.
+  Never saves: maven-cache.yaml is the only writer, so every job reads a cache filled by a build of
+  the whole project rather than whichever job happened to finish first.
+runs:
+  using: composite
+  steps:
+    # The primary key never matches: the warmer's keys carry a month and a pom hash. The prefix in
+    # restore-keys picks the most recently saved cache instead, so a PR that changes a pom still
+    # starts from the last full cache and downloads only what it changed.
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper
+        key: maven-${{ runner.os }}-${{ runner.arch }}
+        restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-

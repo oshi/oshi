@@ -35,7 +35,8 @@ jobs:
         with:
           java-version: 21
           distribution: 'temurin'
-          cache: 'maven'
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       - name: Test oshi-common alone (native-free)
         run: ./mvnw clean test -pl oshi-common -B
       - name: Upload Coverage
@@ -78,6 +79,8 @@ jobs:
             export JAVA_HOME=/usr/pkg/java/openjdk21
             export PATH=$JAVA_HOME/bin:$PATH
             mount -t procfs procfs /proc 2>/dev/null || true
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             ./mvnw clean test -pl oshi-common -B
       - name: Upload Coverage
         if: always()

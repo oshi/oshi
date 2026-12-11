@@ -23,9 +23,10 @@ jobs:
       - name: Setup Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
-          cache: maven
           distribution: temurin
           java-version: 25
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       # Restore the warm NVD database the NVD Cache Warmer maintains on master
       # (default-branch caches are readable from every branch), so the site report
       # does a fast incremental instead of the cold full download that used to time

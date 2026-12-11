@@ -45,6 +45,8 @@ jobs:
           run: |
             export JAVA_HOME=/usr/local/openjdk25
             export PATH=$JAVA_HOME/bin:$PATH
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             ./mvnw clean test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
@@ -85,6 +87,8 @@ jobs:
             export JAVA_HOME=$(ls -d /usr/local/jdk-* | tail -1)
             export PATH=$JAVA_HOME/bin:$PATH
             java -version
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             ./mvnw clean test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
@@ -119,7 +123,7 @@ jobs:
           copyback: true
           # This VM image is by far the largest in the matrix, and the Actions cache budget is one
           # 10 GB pool shared with every other workflow in the repo, so caching it evicts the
-          # setup-java Maven caches that many more jobs depend on. It also buys less than it looks:
+          # Maven caches that many more jobs depend on. It also buys less than it looks:
           # the action's default cache stores a byte-identical copy of the image's public release
           # assets (1956 MB either way), so it only trades the releases CDN for the cache CDN, and
           # the restore itself measured 36-45 s. Prepared-image caching on top of that (which is
@@ -186,6 +190,8 @@ jobs:
             #
             # The `if` form rather than `cmd; rc=$?` so this stays correct whether or not the
             # harness runs this script under `set -e`.
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             if ./mvnw clean test -Paggregate-coverage -B -Dmaven.gitcommitid.skip=true \
                 -Djunit.parallel.executor-service=FORK_JOIN_POOL \
                 -Djunit.parallel.strategy=fixed \
@@ -247,6 +253,8 @@ jobs:
             java -version
             mount -t procfs procfs /proc 2>/dev/null || true
             # aggregate-coverage: oshi-common + oshi-core + oshi-core-ffm, and the oshi.comparison tests
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             ./mvnw clean test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
@@ -285,6 +293,8 @@ jobs:
             export PATH=$JAVA_HOME/bin:$PATH
             mount -t procfs procfs /proc 2>/dev/null || true
             # jna-aggregate: JDK 21 aggregate report (oshi-common + oshi-core, no FFM) via oshi-demo.
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             ./mvnw clean test -Pjna-aggregate -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
@@ -348,6 +358,8 @@ jobs:
             export JAVA_TOOL_OPTIONS="-Djna.boot.library.path=/usr/pkg/lib"
             mount -t procfs procfs /proc 2>/dev/null || true
             # aggregate-coverage: oshi-common + oshi-core + oshi-core-ffm, and the oshi.comparison tests
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             ./mvnw clean test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()

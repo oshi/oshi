@@ -111,7 +111,7 @@ jobs:
           release: ${{ matrix.release }}
           arch: ${{ matrix.arch }}
           # No caching at all. The images here are large and each is used once a week, so caching
-          # them would only evict the setup-java Maven caches that every push depends on, from the
+          # them would only evict the Maven caches that every hosted job depends on, from the
           # repository's shared 10 GB cache budget.
           disable-cache: true
           # Nothing comes back from the guest: there is no coverage upload, and a failure's crash
