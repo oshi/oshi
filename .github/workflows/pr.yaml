@@ -159,7 +159,7 @@ jobs:
     strategy:
       # Latest LTS (JDK 25) across all three OSes — the row that uploads the
       # linux/macos/windows coverage flags and runs the JNA/FFM comparison tests.
-      # The version floor/ceiling checks (JDK 21 and 26) run on ubuntu only; an
+      # The version floor/ceiling checks (JDK 21 and 27) run on ubuntu only; an
       # OS-specific bug that is also JDK-version-specific in a way ubuntu wouldn't
       # catch is vanishingly rare.
       matrix:
@@ -170,7 +170,7 @@ jobs:
             java: 25
             coverage-flag: linux
           - os: ubuntu-latest
-            java: 26
+            java: 27
           - os: macos-latest
             java: 25
             coverage-flag: macos

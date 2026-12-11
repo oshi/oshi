@@ -24,7 +24,7 @@ jobs:
     strategy:
       matrix:
         # Previous LTS, Current LTS, Current release
-        java: [21, 25, 26]
+        java: [21, 25, 27]
         os: [macos-15, macos-26]
         include:
           # Apple's licensing only permits macOS guests on Apple hardware, and GitHub satisfies it on Intel by

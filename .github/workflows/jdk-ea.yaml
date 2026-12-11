@@ -1,0 +1,62 @@
+# Early warning from the next JDK, before it is released.
+#
+# OSHI sits closer to the JDK than most libraries -- the FFM API, --enable-native-access, the module
+# path, and a release-8 compile of oshi-common and oshi-core -- so a JDK change tends to reach it
+# before it reaches its dependents. Three breakages worth a year's notice rather than a day's:
+#
+#  - javac already warns that `--release 8` "is obsolete and will be removed in a future release".
+#    When it goes, oshi-common and oshi-core do not compile on that JDK at all, and the choice
+#    between pinning a toolchain and dropping Java 8 in a major version wants planning time.
+#  - JEP 472 is tightening native access. When --enable-native-access stops warning and starts
+#    failing, the whole JNA path goes with it.
+#  - The FFM API is still evolving, and oshi-core-ffm is a large surface against it.
+#
+# Nothing gates on this job, so a red run here is a notice rather than a blocker -- which is why it
+# is its own workflow instead of a continue-on-error row in linux.yaml, where a permanently amber
+# check teaches everyone to ignore it.
+name: JDK EA CI
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Sunday 05:00 UTC: clear of the Saturday 00:00 cluster (Coverity, FFM audit, Cfarm) and of
+    # vm.yaml at 06:00, and a day after them, so a break here reads against a known-good week.
+    - cron: '0 5 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  # Pushes never run this; forks run it on demand with workflow_dispatch.
+  testea:
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'oshi/oshi'
+    runs-on: ubuntu-latest
+    name: JDK 28-ea, ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up JDK 28-ea
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: '28-ea'
+          distribution: 'temurin'
+          # An EA version is republished under the same name as the builds advance, so this job is
+          # only worth running against the newest one. Both of these keep it there. check-latest
+          # resolves from Adoptium rather than accepting a matching build from the runner image's
+          # tool cache, which today holds no 28-ea but may later. cache-jdk is already off, since it
+          # defaults on only where `cache` is set and nothing here sets it -- but that default lives
+          # in the action rather than in this file, and a cached EA build would pin a stale one.
+          check-latest: true
+          cache-jdk: false
+      # The warmer fills this on JDK 25, which is fine: the artifacts in it carry no JDK of their own.
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
+      # Deliberately plain, and deliberately not -Perror-prone: Error Prone reaches into javac
+      # internals through .mvn/jvm.config's --add-exports jdk.compiler/..., and breaks on most new
+      # JDKs for reasons of its own, which would bury what this job exists to find.
+      #
+      # No coverage upload either: an EA run's numbers would move a Codecov flag that the release
+      # JDKs own.
+      - name: Test with Maven
+        run: ./mvnw clean test -B

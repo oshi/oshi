@@ -23,7 +23,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        java: [21, 25, 26]
+        java: [21, 25, 27]
         os: [windows-2022, windows-2025]
       fail-fast: false
     name: JDK ${{ matrix.java }}, ${{ matrix.os }}

@@ -102,7 +102,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        java: [21, 25, 26]
+        java: [21, 25, 27]
         os: [ubuntu-latest]
         include:
           - java: 21
