@@ -1,0 +1,38 @@
+# Checks the CI configuration itself, which no other workflow does.
+#
+# Every push and pull-request workflow here carries `paths-ignore: '**.yaml'`, and paths-ignore
+# skips the whole workflow rather than individual jobs, so a change that touches only workflow
+# files runs no CI at all. That is the one change most likely to break CI, and the only kind this
+# workflow runs on -- note the inverted filter below.
+name: CI Config
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - '.github/check-maven-cache-coverage.sh'
+  push:
+    branches:
+      - master
+    # Repeated rather than shared through a YAML anchor, which Actions does not support
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - '.github/check-maven-cache-coverage.sh'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    name: Check CI config
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # No JDK and no Maven: this reads the workflow files as text, and takes a few seconds
+      - name: Maven cache warmer covers its consumers
+        run: ./.github/check-maven-cache-coverage.sh
