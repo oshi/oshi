@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Maven settings for the vmactions guests, which have no Maven cache and download every artifact on
+  every run. Loaded by .github/use-maven-mirror.sh. Sends Maven Central traffic to Google's mirror of
+  it, keeping Central only as a fallback.
+
+  The mirror covers the repository id `central`, which is the only way to reach the build extensions
+  in .mvn/extensions.xml: Maven resolves those from `central` alone, ignoring the repositories below.
+  A mirror has no fallback, so the profile adds Central again under another id, after `central`. A
+  plugin or dependency the mirror lacks (it can trail Central on a new release) still resolves from
+  there; an extension or the Maven distribution would not, but those rarely change.
+
+  Hosted runners do not use this: they share one Actions cache, and Maven re-downloads a cached
+  artifact unless the repository it came from is configured for the current build.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 http://maven.apache.org/xsd/settings-1.2.0.xsd">
+    <mirrors>
+        <mirror>
+            <id>google-maven-central</id>
+            <mirrorOf>central</mirrorOf>
+            <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+        </mirror>
+    </mirrors>
+    <profiles>
+        <profile>
+            <id>maven-central-fallback</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <!-- Declared in this order so `central`, and so the mirror, is tried first -->
+            <repositories>
+                <repository>
+                    <id>central</id>
+                    <url>https://repo.maven.apache.org/maven2/</url>
+                    <snapshots>
+                        <enabled>false</enabled>
+                    </snapshots>
+                </repository>
+                <repository>
+                    <id>maven-central</id>
+                    <url>https://repo.maven.apache.org/maven2/</url>
+                    <snapshots>
+                        <enabled>false</enabled>
+                    </snapshots>
+                </repository>
+            </repositories>
+            <pluginRepositories>
+                <pluginRepository>
+                    <id>central</id>
+                    <url>https://repo.maven.apache.org/maven2/</url>
+                    <snapshots>
+                        <enabled>false</enabled>
+                    </snapshots>
+                </pluginRepository>
+                <pluginRepository>
+                    <id>maven-central</id>
+                    <url>https://repo.maven.apache.org/maven2/</url>
+                    <snapshots>
+                        <enabled>false</enabled>
+                    </snapshots>
+                </pluginRepository>
+            </pluginRepositories>
+        </profile>
+    </profiles>
+</settings>

@@ -85,10 +85,8 @@ jobs:
         with:
           java-version: 25
           distribution: 'temurin'
-          cache: 'maven'
-          # Restore master's caches but never save: a PR's caches are invisible to other PRs, so every
-          # copy it saves (the Maven repository, and since setup-java v6 the JDK as well) is never reused.
-          cache-read-only: true
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       - name: Install
         run: ./mvnw install -DskipTests -q
       - name: Spotless
@@ -114,8 +112,8 @@ jobs:
         with:
           java-version: 25
           distribution: 'temurin'
-          cache: 'maven'
-          cache-read-only: true
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       - name: Install (release profile, catches javadoc-jar errors javadoc:javadoc misses)
         # -Prelease exercises the same attach-javadocs execution used at release:perform time,
         # which RELEASING.md notes is stricter than the javadoc:javadoc report goal below about
@@ -148,8 +146,8 @@ jobs:
         with:
           java-version: 25
           distribution: 'temurin'
-          cache: 'maven'
-          cache-read-only: true
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       - name: Error Prone
         run: ./mvnw install -DskipTests -Perror-prone
 
@@ -190,8 +188,8 @@ jobs:
         with:
           java-version: ${{ matrix.java }}
           distribution: 'temurin'
-          cache: 'maven'
-          cache-read-only: true
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       - name: Test with Maven
         if: ${{ !contains(matrix.java, '25') }}
         run: ./mvnw test -B
@@ -291,6 +289,8 @@ jobs:
           run: |
             export JAVA_HOME=/usr/local/openjdk25
             export PATH=$JAVA_HOME/bin:$PATH
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             ./mvnw test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
@@ -340,6 +340,8 @@ jobs:
             export JAVA_HOME=$(ls -d /usr/local/jdk-* | tail -1)
             export PATH=$JAVA_HOME/bin:$PATH
             java -version
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             ./mvnw test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
@@ -410,6 +412,8 @@ jobs:
             # Point JNA at the pkgsrc libjnidispatch, so both implementations run natively
             export JAVA_TOOL_OPTIONS="-Djna.boot.library.path=/usr/pkg/lib"
             mount -t procfs procfs /proc 2>/dev/null || true
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             ./mvnw test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
@@ -455,6 +459,8 @@ jobs:
             export JAVA_HOME=/usr/local/openjdk25
             export PATH=$JAVA_HOME/bin:$PATH
             mount -t procfs procfs /proc 2>/dev/null || true
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             ./mvnw test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
@@ -525,6 +531,8 @@ jobs:
             #
             # The `if` form rather than `cmd; rc=$?` so this stays correct whether or not the
             # harness runs this script under `set -e`.
+            # Fetch from Google's Maven Central mirror first; see the script
+            . .github/use-maven-mirror.sh
             if ./mvnw clean test -Paggregate-coverage -B -Dmaven.gitcommitid.skip=true \
                 -Djunit.parallel.executor-service=FORK_JOIN_POOL \
                 -Djunit.parallel.strategy=fixed \

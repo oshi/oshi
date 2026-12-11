@@ -54,8 +54,8 @@ jobs:
       with:
         java-version: 25
         distribution: 'temurin'
-        cache: 'maven'
-        cache-read-only: ${{ github.event_name == 'pull_request' }}
+    - name: Restore Maven cache
+      uses: ./.github/actions/restore-maven-cache
 
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL

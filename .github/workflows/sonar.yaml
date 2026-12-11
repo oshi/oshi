@@ -33,9 +33,10 @@ jobs:
       - name: Setup Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
-          cache: maven
           distribution: temurin
           java-version: 25
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       - name: Set SONAR_SCANNER_JAVA_OPTS
         run: echo "SONAR_SCANNER_JAVA_OPTS=-Xmx2g" >> $GITHUB_ENV
       - name: Analyze with SonarCloud

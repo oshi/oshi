@@ -29,9 +29,18 @@ jobs:
       - name: Setup Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
-          cache: maven
           distribution: temurin
           java-version: 25
+      # Inline rather than .github/actions/restore-maven-cache: a manual run may build a tag that
+      # predates that action. Keep in step with it.
+      - name: Restore Maven cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ runner.os }}-${{ runner.arch }}
+          restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-
       # -am builds oshi-common/core/core-ffm, which the assembly's moduleSet
       # (useAllReactorProjects) requires. JDK 25 is needed: oshi-dist,
       # oshi-benchmark and oshi-core-ffm are in the java25 profile.

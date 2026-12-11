@@ -35,7 +35,8 @@ jobs:
         with:
           java-version: 25
           distribution: 'temurin'
-          cache: 'maven'
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       - name: Install
         run: ./mvnw install -DskipTests -q
       - name: Spotless
@@ -59,7 +60,8 @@ jobs:
         with:
           java-version: 25
           distribution: 'temurin'
-          cache: 'maven'
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       - name: Install (release profile, catches javadoc-jar errors javadoc:javadoc misses)
         # -Prelease exercises the same attach-javadocs execution used at release:perform time,
         # which RELEASING.md notes is stricter than the javadoc:javadoc report goal below about
@@ -89,7 +91,8 @@ jobs:
         with:
           java-version: 25
           distribution: 'temurin'
-          cache: 'maven'
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       - name: Error Prone
         run: ./mvnw install -DskipTests -Perror-prone
 
@@ -116,7 +119,8 @@ jobs:
         with:
           java-version: ${{ matrix.java }}
           distribution: 'temurin'
-          cache: 'maven'
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       - name: Install with Maven
         if: ${{ !contains(matrix.java, '25') }}
         run: ./mvnw install -DskipTests -B
@@ -148,7 +152,8 @@ jobs:
         with:
           java-version: 21
           distribution: 'temurin'
-          cache: 'maven'
+      - name: Restore Maven cache
+        uses: ./.github/actions/restore-maven-cache
       - name: Build oshi-common
         run: ./mvnw install -pl oshi-common -am -DskipTests -q
       - name: Run cgroup tests in constrained container
