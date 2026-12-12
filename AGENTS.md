@@ -198,6 +198,14 @@ confirm it runs, and delete it.
 `oshi-core-ffm` (25), `oshi-metrics` (17), and `oshi-benchmark` (25) get modern Java in main
 sources. Agents get this wrong constantly.
 
+**The FFM modules must still compile at release 23, though they ship at 25.** The 25 floor is a
+runtime requirement: JDK 25 is 64-bit only, and the FFM code assumes 64-bit pointers and `long`s.
+The source itself is held to 23 because Coverity Scan's free build tool cannot read anything newer,
+so `coverity.yaml` compiles `oshi-core-ffm` and `oshi-benchmark` on JDK 23 with
+`-Pcoverity -Doshi.ffm.release=23`. That scan is the only exception to 25. Do not use an API added
+after 23 in those two modules. An ordinary build compiles them at 25 and will not catch one; the
+weekly Coverity run will, as a failed build.
+
 **Their `src/test` compiles at `release 17`**, set by `maven.compiler.testRelease` in the root
 `pom.xml`. Test classes are never published, so the Java 8 guarantee to consumers does not reach
 them. Use text blocks for captured command or file output, `Files.writeString` over

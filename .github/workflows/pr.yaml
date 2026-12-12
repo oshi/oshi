@@ -501,9 +501,11 @@ jobs:
           # Two of the runner's four cores, which is what the parallelism caps below assume.
           cpu: 2
           copyback: true
-          # Deliberately uncached: this is the largest image in the matrix and the Actions cache is
-          # one 10 GB pool shared repo-wide. See unix.yaml for the measurements.
-          disable-cache: true
+          # Restores the prepared image unix.yaml saves on master, skipping the pkg install: these
+          # inputs match unix.yaml's, so the cache key does too, and a hit saves nothing new. Keep
+          # prepare identical to unix.yaml's, or every PR mints its own 2.4 GB entry. This is the
+          # longest job in this workflow, so the minutes it saves come straight off the PR's wait.
+          cache-after-prepare: true
           prepare: |
             pkg install openjdk25
           run: |

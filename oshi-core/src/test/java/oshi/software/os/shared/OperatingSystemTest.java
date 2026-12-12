@@ -37,8 +37,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
-import org.junit.jupiter.api.condition.EnabledForJreRange;
-import org.junit.jupiter.api.condition.JRE;
 
 import com.sun.jna.Platform;
 
@@ -62,7 +60,6 @@ import oshi.util.Util;
 /**
  * Test OS
  */
-@EnabledForJreRange(max = JRE.JAVA_25)
 @TestInstance(Lifecycle.PER_CLASS)
 class OperatingSystemTest {
 

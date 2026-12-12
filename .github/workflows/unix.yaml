@@ -126,8 +126,10 @@ jobs:
           # the slow part of this matrix. Measured across one job's 450 s: 192 s of it is the pkg
           # install, longer than the 160 s test run it exists to enable, and 149 s of that is pkg
           # refreshing and solving its catalog before it even prints "Packages to install: 4" --
-          # the 214 MB download is only 18 s. Skipping all of it brings this job, by far the
-          # slowest of the six, back in line with the ~4 min the others take.
+          # the 214 MB download is only 18 s. Skipping all of it took the job from a median of
+          # ~460 s over twelve uncached runs to 336 s: the 2.4 GB image restores in ~21 s, but
+          # unpacking and booting it take about two minutes, which is most of what remains. pr.yaml
+          # restores this same entry, where this is the longest job.
           #
           # Caching the base image alone, which is what dropping disable-cache on its own would
           # have done, is not worth it and never was: the action's default cache stores a

@@ -41,9 +41,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
-import org.junit.jupiter.api.condition.EnabledForJreRange;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.junit.jupiter.api.condition.JRE;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.slf4j.Logger;
@@ -59,7 +57,6 @@ import oshi.util.PlatformEnum;
  * A demonstration of access to many of OSHI's capabilities.
  */
 @Execution(ExecutionMode.SAME_THREAD)
-@EnabledForJreRange(max = JRE.JAVA_25)
 public class SystemInfoTest { // NOSONAR java:S5786
 
     private static final Logger logger = LoggerFactory.getLogger(SystemInfoTest.class);
