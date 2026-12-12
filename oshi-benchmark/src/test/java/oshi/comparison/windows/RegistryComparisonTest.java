@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.lang.foreign.MemorySegment;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -15,12 +16,19 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
 
+import com.sun.jna.platform.win32.Advapi32Util;
+import com.sun.jna.platform.win32.WinReg;
+
 import oshi.driver.common.windows.registry.ProcessPerfCounterBlock;
 import oshi.driver.common.windows.registry.ProcessPerformanceData;
 import oshi.driver.common.windows.registry.ThreadPerfCounterBlock;
 import oshi.driver.common.windows.registry.ThreadPerformanceData;
 import oshi.driver.windows.perfmon.PerfCounterQueryExecutorFFM;
+import oshi.driver.windows.registry.HkeyPerformanceDataUtilFFM;
+import oshi.ffm.platform.windows.WinRegFFM;
+import oshi.ffm.util.platform.windows.Advapi32UtilFFM;
 import oshi.util.GlobalConfig;
+import oshi.util.ParseUtil;
 import oshi.util.PlatformEnum;
 
 /**
@@ -44,6 +52,22 @@ class RegistryComparisonTest {
         assumeTrue(GlobalConfig.get(GlobalConfig.OSHI_OS_WINDOWS_HKEYPERFDATA, true),
                 "HKEY_PERFORMANCE_DATA disabled by oshi.os.windows.hkeyperfdata");
         assumeFalse(PerfCounterQueryExecutorFFM.INSTANCE.isPerfProcDisabled(), "PerfProc counters disabled");
+    }
+
+    @Test
+    void testEnglishCounterNames() {
+        String[] jna = Advapi32Util.registryGetStringArray(WinReg.HKEY_PERFORMANCE_TEXT, "Counter");
+        String[] ffm = Advapi32UtilFFM.registryGetStringArray(MemorySegment.ofAddress(WinRegFFM.HKEY_PERFORMANCE_TEXT),
+                "Counter");
+        assertThat(ffm).as("English counter text from both native backends").containsExactly(jna);
+        for (String name : new String[] { "Process", "Thread" }) {
+            for (int i = 1; i < jna.length; i += 2) {
+                if (name.equals(jna[i])) {
+                    assertThat(HkeyPerformanceDataUtilFFM.getCounterIndex(name)).as(name)
+                            .isEqualTo(ParseUtil.parseIntOrDefault(jna[i - 1], 0));
+                }
+            }
+        }
     }
 
     @Test
