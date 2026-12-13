@@ -30,6 +30,7 @@
 * [#3988](https://github.com/oshi/oshi/pull/3988): A command stopped at the `oshi.util.command.timeout` no longer holds its caller for as long as a child it left behind keeps its output open, which on AIX meant a shell's background child could hold a call open long past the timeout - [@dbwiddis](https://github.com/dbwiddis).
 * [#3990](https://github.com/oshi/oshi/pull/3990): Windows process and thread performance data reads English counter names through `HKEY_PERFORMANCE_TEXT` - [@eastmadc](https://github.com/eastmadc).
 * [#3991](https://github.com/oshi/oshi/pull/3991): `ParseUtil.getTextBetweenStrings()` returns an empty string instead of throwing when the after marker is present in the text only at or before the before marker - [@amalsaidov](https://github.com/amalsaidov).
+* [#3992](https://github.com/oshi/oshi/pull/3992): Aligned Windows FFM predefined registry handle values with the Win32 SDK - [@eastmadc](https://github.com/eastmadc).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27), 7.8.2 (2026-12-05)
 
