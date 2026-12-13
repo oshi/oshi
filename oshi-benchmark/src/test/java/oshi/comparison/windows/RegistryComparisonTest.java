@@ -32,9 +32,9 @@ import oshi.util.ParseUtil;
 import oshi.util.PlatformEnum;
 
 /**
- * Compares FFM PerfCounters (PDH) and FFM Registry (HKEY_PERFORMANCE_DATA) implementations. Both ultimately read the
- * same kernel performance data, so results should be nearly identical — differences only arise from the time between
- * the two calls and from dynamic fields the scheduler can change.
+ * Compares English counter names between JNA and FFM, and performance data between FFM PerfCounters (PDH) and FFM
+ * Registry (HKEY_PERFORMANCE_DATA). The latter read the same kernel data at different times, so dynamic fields can
+ * differ between calls.
  */
 @DisabledIf("isNotWindows")
 class RegistryComparisonTest {
@@ -44,7 +44,7 @@ class RegistryComparisonTest {
     private static final long ZERO_TOLERANCE_BYTES = 1024L * 1024L;
 
     /**
-     * Every comparison here reads both backends, and each can be turned off independently: the registry through
+     * Performance-data comparisons read both backends, and each can be turned off independently: the registry through
      * {@code oshi.os.windows.hkeyperfdata}, the counters through PerfProc detection. A disabled backend yields null or
      * an empty map, which says nothing about whether the two agree, so skip instead of failing.
      */
@@ -59,14 +59,21 @@ class RegistryComparisonTest {
         String[] jna = Advapi32Util.registryGetStringArray(WinReg.HKEY_PERFORMANCE_TEXT, "Counter");
         String[] ffm = Advapi32UtilFFM.registryGetStringArray(MemorySegment.ofAddress(WinRegFFM.HKEY_PERFORMANCE_TEXT),
                 "Counter");
+        assertThat(jna).as("English counter text from JNA").isNotEmpty();
         assertThat(ffm).as("English counter text from both native backends").containsExactly(jna);
         for (String name : new String[] { "Process", "Thread" }) {
+            int expectedIndex = 0;
             for (int i = 1; i < jna.length; i += 2) {
                 if (name.equals(jna[i])) {
-                    assertThat(HkeyPerformanceDataUtilFFM.getCounterIndex(name)).as(name)
-                            .isEqualTo(ParseUtil.parseIntOrDefault(jna[i - 1], 0));
+                    int index = ParseUtil.parseIntOrDefault(jna[i - 1], 0);
+                    if (index > 0) {
+                        expectedIndex = index;
+                        break;
+                    }
                 }
             }
+            assertThat(expectedIndex).as("%s counter index in HKEY_PERFORMANCE_TEXT", name).isPositive();
+            assertThat(HkeyPerformanceDataUtilFFM.getCounterIndex(name)).as(name).isEqualTo(expectedIndex);
         }
     }
 

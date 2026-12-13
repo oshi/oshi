@@ -21,7 +21,7 @@ import oshi.driver.common.windows.perfmon.PdhCounterWildcardProperty;
 import oshi.util.tuples.Triplet;
 
 /**
- * Exercises the HKEY_PERFORMANCE_DATA walk against a synthetic block laid out by hand.
+ * Exercises counter-name parsing and the HKEY_PERFORMANCE_DATA walk against a synthetic block laid out by hand.
  * <p>
  * The block is written at the literal field offsets in {@code winperf.h}, chosen independently of the constants the
  * walk uses, so a wrong constant reads the wrong place and fails here rather than silently returning bad counters on
@@ -177,6 +177,16 @@ class HkeyPerformanceDataUtilTest {
         map.put(TestProperty.PROC_ID, PROC_COUNTER);
         map.put(TestProperty.ELAPSED, TIME_COUNTER);
         return map;
+    }
+
+    @Test
+    void testBuildCounterIndexMap() {
+        assertEquals(Map.of("Process", 230, "Thread", 232),
+                HkeyPerformanceDataUtil.buildCounterIndexMap(new String[] { "0", "Process", "-1", "Thread", "bad",
+                        "Process", "230", "Process", "999", "Process", "232", "Thread", "0", "Zero", "-2", "Negative",
+                        "2147483648", "Overflow", "orphan" }));
+        assertEquals(Map.of(), HkeyPerformanceDataUtil.buildCounterIndexMap(null));
+        assertEquals(Map.of(), HkeyPerformanceDataUtil.buildCounterIndexMap(new String[0]));
     }
 
     @Test

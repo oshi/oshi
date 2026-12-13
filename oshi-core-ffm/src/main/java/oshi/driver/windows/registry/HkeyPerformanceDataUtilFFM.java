@@ -184,7 +184,8 @@ public final class HkeyPerformanceDataUtilFFM extends HkeyPerformanceDataUtil {
                     .registryGetStringArray(MemorySegment.ofAddress(WinRegFFM.HKEY_PERFORMANCE_TEXT), COUNTER);
             return buildCounterIndexMap(counterText);
         } catch (Exception e) {
-            LOG.error("Unable to read English performance counter names: ", e);
+            LOG.error("Unable to read English performance counter names. Counters may need to be rebuilt (lodctr /r): ",
+                    e);
         }
         return buildCounterIndexMap(null);
     }

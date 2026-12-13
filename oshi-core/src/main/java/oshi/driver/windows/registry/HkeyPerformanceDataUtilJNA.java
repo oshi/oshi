@@ -151,7 +151,8 @@ public final class HkeyPerformanceDataUtilJNA extends HkeyPerformanceDataUtil {
             String[] counterText = Advapi32Util.registryGetStringArray(WinReg.HKEY_PERFORMANCE_TEXT, COUNTER);
             return buildCounterIndexMap(counterText);
         } catch (Win32Exception we) {
-            LOG.error("Unable to read English performance counter names: ", we);
+            LOG.error("Unable to read English performance counter names. Counters may need to be rebuilt (lodctr /r): ",
+                    we);
         }
         return buildCounterIndexMap(null);
     }
