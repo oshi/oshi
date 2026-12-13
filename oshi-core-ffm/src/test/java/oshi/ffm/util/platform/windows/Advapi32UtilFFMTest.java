@@ -46,6 +46,7 @@ class Advapi32UtilFFMTest {
     void testRegistryGetString() {
         // ProductName is a REG_SZ present on every Windows edition.
         assertThat(Advapi32UtilFFM.registryGetValue(HKLM, CURVER, "ProductName"), is(instanceOf(String.class)));
+        assertArrayEquals(new String[0], Advapi32UtilFFM.registryGetStringArray(HKLM, CURVER, "ProductName"));
     }
 
     @Test
