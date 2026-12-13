@@ -6,6 +6,15 @@
   ],
   "packageRules": [
     {
+      "description": "Look up Maven artifacts on Google's Maven Central mirror, as CI does (.github/ci-settings.xml): repo.maven.apache.org rate-limits the hosted app with 429s",
+      "matchDatasources": [
+        "maven"
+      ],
+      "registryUrls": [
+        "https://maven-central.storage-download.googleapis.com/maven2/"
+      ]
+    },
+    {
       "description": "Batch and auto-merge plugin updates",
       "matchUpdateTypes": [
         "patch",
