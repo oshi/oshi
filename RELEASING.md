@@ -42,6 +42,12 @@ manually deployed using `mvn clean deploy`
     * Update the [PERFORMANCE.md](PERFORMANCE.md) tables from the snapshot run if they no longer match.
 * Choose an appropriate [version number](https://semver.org/) for the release
     * Proactively change version numbers in the download links on [README.md](README.md).
+    * Change the `oshi-demo` version in every alias in [jbang-catalog.json](jbang-catalog.json). The
+      aliases name an explicit version rather than `RELEASE` on purpose: jbang caches what `RELEASE`
+      resolved to and never resolves it again, so users stayed on whichever release they first ran.
+      The catalog itself is re-fetched after 12 hours, and a new version is a new dependency, so an
+      explicit version moves every user to the release within half a day. Until the release reaches
+      Central, the aliases fail to resolve; that window is short and corrects itself.
     * Copy `README.md` to `src/site/markdown/index.md`, then apply the site transformations below.
       The site is published at `oshi.ooo`, where repo-relative paths do not resolve, so a plain copy
       ships broken links. Re-copy the **whole file** rather than hand-editing the changed lines —
