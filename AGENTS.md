@@ -327,11 +327,14 @@ constants both shortened it and made Sonar stop reporting `S5843` at all, so the
 
 ## Conventions that apply to nearly every class
 
-**Concurrency annotations.** Roughly two thirds of the classes in this project carry
-`@ThreadSafe`, `@Immutable`, `@NotThreadSafe`, or `@GuardedBy` from
-`oshi.annotation.concurrent`. These are documentation, not enforcement — but new classes are
-expected to declare one, and matching the annotation of the class you are modeling yours on is the
-right default.
+**Concurrency annotations.** `@ThreadSafe`, `@Immutable`, `@NotThreadSafe` and `@GuardedBy` from
+`oshi.annotation.concurrent` document thread safety in the library's main sources: `oshi-common`,
+`oshi-core` and `oshi-core-ffm`, where about three quarters of classes carry one. They are
+documentation, not enforcement, but a new class there is expected to declare one, and matching the
+class you modeled yours on is the right default. The native mapping packages under
+`oshi.jna.platform` and `oshi.ffm.platform` mostly go without, as do `oshi-demo`, `oshi-metrics` and
+`oshi-benchmark`. **Test classes never carry one.** No test in the repository does, so do not add
+one, or ask for one in review.
 
 **Nullability.** Every package in `oshi-common`, `oshi-core` and `oshi-core-ffm` is `@NullMarked`
 (JSpecify), so **every type usage in a signature is non-null unless you annotate it `@Nullable`**.
