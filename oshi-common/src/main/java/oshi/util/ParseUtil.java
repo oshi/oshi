@@ -959,14 +959,17 @@ public final class ParseUtil {
      * @return Text between the strings before and after, or empty string if either marker does not exist
      */
     public static String getTextBetweenStrings(String text, String before, String after) {
-
-        String result = "";
-
-        if (text.contains(before) && text.contains(after)) {
-            result = text.substring(text.indexOf(before) + before.length());
-            result = result.substring(0, result.indexOf(after));
+        int beforeIndex = text.indexOf(before);
+        if (beforeIndex < 0) {
+            return "";
         }
-        return result;
+        int startIndex = beforeIndex + before.length();
+        // Look for after only past before, so an earlier occurrence is not mistaken for the end marker
+        int afterIndex = text.indexOf(after, startIndex);
+        if (afterIndex < 0) {
+            return "";
+        }
+        return text.substring(startIndex, afterIndex);
     }
 
     /**
