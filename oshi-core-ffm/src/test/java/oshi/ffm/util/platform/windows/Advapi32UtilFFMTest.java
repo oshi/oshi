@@ -30,13 +30,15 @@ import org.junit.jupiter.api.condition.OS;
 import oshi.ffm.platform.windows.WinRegFFM;
 
 /**
- * Tests {@link Advapi32UtilFFM} registry reads against well-known keys under
+ * Tests {@link Advapi32UtilFFM} registry reads and missing-key handling. Value-type checks use
  * {@code HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion}, which holds values of each supported type. Assertions are
- * guarded on {@link Advapi32UtilFFM#registryValueExists} so the test tolerates Windows editions that lack a given
+ * guarded on {@link Advapi32UtilFFM#registryValueExists} so the tests tolerate Windows editions that lack a given
  * value.
  */
 @EnabledOnOs(OS.WINDOWS)
 class Advapi32UtilFFMTest {
+
+    private static final int ERROR_FILE_NOT_FOUND = 2;
 
     private static final MemorySegment HKLM = MemorySegment.ofAddress(WinRegFFM.HKEY_LOCAL_MACHINE);
 
@@ -73,6 +75,21 @@ class Advapi32UtilFFMTest {
             Object value = Advapi32UtilFFM.registryGetValue(HKLM, CURVER, "DigitalProductId");
             assertThat(value, is(notNullValue()));
             assertThat(value, is(instanceOf(byte[].class)));
+        }
+    }
+
+    @Test
+    void testMissingStringArrayKey() throws Throwable {
+        MemorySegment root = MemorySegment.ofAddress(WinRegFFM.HKEY_CURRENT_USER);
+        String path = "Software\\OSHI\\__missing_string_array_key__";
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment result = arena.allocate(ADDRESS);
+            int rc = RegOpenKeyEx(root, toWideString(arena, path), 0, KEY_READ, result);
+            if (rc == ERROR_SUCCESS) {
+                assertEquals(ERROR_SUCCESS, RegCloseKey(result.get(ADDRESS, 0)));
+            }
+            assumeTrue(rc == ERROR_FILE_NOT_FOUND, "Test requires an absent key");
+            assertArrayEquals(new String[0], Advapi32UtilFFM.registryGetStringArray(root, path, "missing"));
         }
     }
 

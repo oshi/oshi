@@ -418,10 +418,10 @@ public final class Advapi32UtilFFM {
         MemorySegment data;
         rc = ERROR_MORE_DATA;
         for (int attempt = 0; attempt < 3 && rc != ERROR_SUCCESS; attempt++) {
-            // Allocate extra for double-null terminator
+            // Reserve extra for a double-null terminator, outside the capacity passed to Windows.
             data = arena.allocate(size + 4L);
             data.fill((byte) 0);
-            lpcbData.set(JAVA_INT, 0, size + 4);
+            lpcbData.set(JAVA_INT, 0, size);
 
             rc = RegQueryValueEx(hKey, toWideString(arena, valueName), lpType, data, lpcbData);
             if (rc == ERROR_MORE_DATA || rc == ERROR_INSUFFICIENT_BUFFER) {
@@ -431,22 +431,30 @@ public final class Advapi32UtilFFM {
             if (rc != ERROR_SUCCESS) {
                 throw new Win32Exception(rc);
             }
-
-            // Parse multi-sz: null-delimited wide strings, double-null terminated
-            int bytesWritten = lpcbData.get(JAVA_INT, 0);
-            List<String> result = new ArrayList<>();
-            long offset = 0;
-            while (offset < bytesWritten) {
-                String s = readWideString(data.asSlice(offset, bytesWritten - offset));
-                if (s.isEmpty()) {
-                    break;
-                }
-                result.add(s);
-                offset += ((long) s.length() + 1) * 2; // chars + null, 2 bytes each
+            if (lpType.get(JAVA_INT, 0) != REG_MULTI_SZ) {
+                throw new IllegalStateException(
+                        "Unexpected registry type " + lpType.get(JAVA_INT, 0) + ", expected REG_MULTI_SZ");
             }
-            return result.toArray(new String[0]);
+
+            return parseStringArray(data, lpcbData.get(JAVA_INT, 0));
         }
         throw new Win32Exception(rc);
+    }
+
+    // The query buffer includes four cleared bytes beyond the returned byte count.
+    static String[] parseStringArray(MemorySegment data, int bytesWritten) {
+        // Parse multi-sz: null-delimited wide strings, double-null terminated
+        List<String> result = new ArrayList<>();
+        long offset = 0;
+        while (offset < bytesWritten) {
+            String s = readWideString(data.asSlice(offset, bytesWritten + 4L - offset));
+            if (s.isEmpty()) {
+                break;
+            }
+            result.add(s);
+            offset += ((long) s.length() + 1) * 2; // chars + null, 2 bytes each
+        }
+        return result.toArray(new String[0]);
     }
 
     /**
