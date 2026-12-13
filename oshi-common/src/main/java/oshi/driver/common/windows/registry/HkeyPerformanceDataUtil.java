@@ -79,10 +79,9 @@ public abstract class HkeyPerformanceDataUtil {
      * Builds the counter index map from a string array of alternating index/name pairs.
      * <p>
      * The array format is pairs of {@code "<index>", "<name>"}. The first pair gives the maximum system-counter index
-     * (e.g., {@code "1", "1847"}) followed by actual counter definitions such as
-     * {@code "2", "System", "4", "Memory", "6",
-     * "% Processor Time", ...}. Even positions (0, 2, 4, ...) hold numeric index strings and odd positions (1, 3, 5,
-     * ...) hold the corresponding counter names.
+     * (e.g., {@code "1", "1847"}) followed by actual counter definitions such as {@code "2", "System", "4", "Memory",
+     * "6", "% Processor Time", ...}. Even positions (0, 2, 4, ...) hold numeric index strings and odd positions (1, 3,
+     * 5, ...) hold the corresponding counter names.
      *
      * @param counterText The string array from the registry, or null if the caller already logged a read failure
      * @return An unmodifiable map of counter name to index
