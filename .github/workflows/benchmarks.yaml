@@ -173,7 +173,7 @@ jobs:
       - name: Download benchmark jar
         run: curl --proto =https -fsSL -o oshi-benchmark.jar "$JAR_URL"
       - name: Benchmark on FreeBSD
-        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1
         with:
           # Manual runs only: a cached base image would sit in the shared 10 GB Actions cache between
           # them, and restoring one is no faster than downloading it. See unix.yaml.

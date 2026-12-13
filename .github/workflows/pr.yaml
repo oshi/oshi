@@ -275,7 +275,7 @@ jobs:
           persist-credentials: false
       - name: Test in FreeBSD with aggregate coverage
         id: test-freebsd
-        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1
         with:
           # Caching the base image is a slower copy of a download that happens anyway: restoring
           # it measured 54s against 48s to fetch from source, and a miss also uploads ~970 MB.
