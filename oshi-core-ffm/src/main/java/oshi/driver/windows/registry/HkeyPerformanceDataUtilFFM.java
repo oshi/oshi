@@ -180,12 +180,11 @@ public final class HkeyPerformanceDataUtilFFM extends HkeyPerformanceDataUtil {
      */
     private static Map<String, Integer> mapCounterIndicesFromRegistry() {
         try {
-            String[] counterText = Advapi32UtilFFM.registryGetStringArray(
-                    MemorySegment.ofAddress(WinRegFFM.HKEY_LOCAL_MACHINE), HKEY_PERFORMANCE_TEXT, COUNTER);
+            String[] counterText = Advapi32UtilFFM
+                    .registryGetStringArray(MemorySegment.ofAddress(WinRegFFM.HKEY_PERFORMANCE_TEXT), COUNTER);
             return buildCounterIndexMap(counterText);
         } catch (Exception e) {
-            LOG.error(
-                    "Unable to locate English counter names in registry Perflib 009. Counters may need to be rebuilt: ",
+            LOG.error("Unable to read English performance counter names. Counters may need to be rebuilt (lodctr /r): ",
                     e);
         }
         return buildCounterIndexMap(null);

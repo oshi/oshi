@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.lang.foreign.MemorySegment;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -15,18 +16,25 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
 
+import com.sun.jna.platform.win32.Advapi32Util;
+import com.sun.jna.platform.win32.WinReg;
+
 import oshi.driver.common.windows.registry.ProcessPerfCounterBlock;
 import oshi.driver.common.windows.registry.ProcessPerformanceData;
 import oshi.driver.common.windows.registry.ThreadPerfCounterBlock;
 import oshi.driver.common.windows.registry.ThreadPerformanceData;
 import oshi.driver.windows.perfmon.PerfCounterQueryExecutorFFM;
+import oshi.driver.windows.registry.HkeyPerformanceDataUtilFFM;
+import oshi.ffm.platform.windows.WinRegFFM;
+import oshi.ffm.util.platform.windows.Advapi32UtilFFM;
 import oshi.util.GlobalConfig;
+import oshi.util.ParseUtil;
 import oshi.util.PlatformEnum;
 
 /**
- * Compares FFM PerfCounters (PDH) and FFM Registry (HKEY_PERFORMANCE_DATA) implementations. Both ultimately read the
- * same kernel performance data, so results should be nearly identical — differences only arise from the time between
- * the two calls and from dynamic fields the scheduler can change.
+ * Compares English counter names between JNA and FFM, and performance data between FFM PerfCounters (PDH) and FFM
+ * Registry (HKEY_PERFORMANCE_DATA). The latter read the same kernel data at different times, so dynamic fields can
+ * differ between calls.
  */
 @DisabledIf("isNotWindows")
 class RegistryComparisonTest {
@@ -36,7 +44,7 @@ class RegistryComparisonTest {
     private static final long ZERO_TOLERANCE_BYTES = 1024L * 1024L;
 
     /**
-     * Every comparison here reads both backends, and each can be turned off independently: the registry through
+     * Performance-data comparisons read both backends, and each can be turned off independently: the registry through
      * {@code oshi.os.windows.hkeyperfdata}, the counters through PerfProc detection. A disabled backend yields null or
      * an empty map, which says nothing about whether the two agree, so skip instead of failing.
      */
@@ -44,6 +52,29 @@ class RegistryComparisonTest {
         assumeTrue(GlobalConfig.get(GlobalConfig.OSHI_OS_WINDOWS_HKEYPERFDATA, true),
                 "HKEY_PERFORMANCE_DATA disabled by oshi.os.windows.hkeyperfdata");
         assumeFalse(PerfCounterQueryExecutorFFM.INSTANCE.isPerfProcDisabled(), "PerfProc counters disabled");
+    }
+
+    @Test
+    void testEnglishCounterNames() {
+        String[] jna = Advapi32Util.registryGetStringArray(WinReg.HKEY_PERFORMANCE_TEXT, "Counter");
+        String[] ffm = Advapi32UtilFFM.registryGetStringArray(MemorySegment.ofAddress(WinRegFFM.HKEY_PERFORMANCE_TEXT),
+                "Counter");
+        assertThat(jna).as("English counter text from JNA").isNotEmpty();
+        assertThat(ffm).as("English counter text from both native backends").containsExactly(jna);
+        for (String name : new String[] { "Process", "Thread" }) {
+            int expectedIndex = 0;
+            for (int i = 1; i < jna.length; i += 2) {
+                if (name.equals(jna[i])) {
+                    int index = ParseUtil.parseIntOrDefault(jna[i - 1], 0);
+                    if (index > 0) {
+                        expectedIndex = index;
+                        break;
+                    }
+                }
+            }
+            assertThat(expectedIndex).as("%s counter index in HKEY_PERFORMANCE_TEXT", name).isPositive();
+            assertThat(HkeyPerformanceDataUtilFFM.getCounterIndex(name)).as(name).isEqualTo(expectedIndex);
+        }
     }
 
     @Test

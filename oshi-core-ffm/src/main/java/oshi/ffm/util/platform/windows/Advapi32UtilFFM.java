@@ -363,7 +363,19 @@ public final class Advapi32UtilFFM {
     }
 
     /**
-     * Reads a REG_MULTI_SZ value from an open registry key.
+     * Reads a REG_MULTI_SZ value from an open or predefined registry key without closing the handle.
+     *
+     * @param hKey      The registry key handle
+     * @param valueName The value name to read
+     * @return An array of strings from the multi-sz value, or an empty array on failure
+     */
+    public static String[] registryGetStringArray(MemorySegment hKey, String valueName) {
+        return callInArenaOrDefault(arena -> registryGetStringArray(arena, hKey, valueName), new String[0], LOG, WARN,
+                "Failed to read registry string array {}", valueName);
+    }
+
+    /**
+     * Opens a registry key and reads a REG_MULTI_SZ value, closing the opened handle afterward.
      *
      * @param rootKey   The root key handle (e.g., HKEY_LOCAL_MACHINE)
      * @param keyPath   The registry key path
@@ -379,51 +391,7 @@ public final class Advapi32UtilFFM {
             }
             MemorySegment hKey = phkResult.get(ADDRESS, 0);
             try {
-                MemorySegment lpType = arena.allocate(JAVA_INT);
-                MemorySegment lpcbData = arena.allocate(JAVA_INT);
-
-                rc = RegQueryValueEx(hKey, toWideString(arena, valueName), lpType, MemorySegment.NULL, lpcbData);
-                if (rc != ERROR_SUCCESS && rc != ERROR_INSUFFICIENT_BUFFER && rc != ERROR_MORE_DATA) {
-                    throw new Win32Exception(rc);
-                }
-                if (lpType.get(JAVA_INT, 0) != REG_MULTI_SZ) {
-                    throw new IllegalStateException(
-                            "Unexpected registry type " + lpType.get(JAVA_INT, 0) + ", expected REG_MULTI_SZ");
-                }
-
-                int size = lpcbData.get(JAVA_INT, 0);
-                MemorySegment data;
-                rc = ERROR_MORE_DATA;
-                for (int attempt = 0; attempt < 3 && rc != ERROR_SUCCESS; attempt++) {
-                    // Allocate extra for double-null terminator
-                    data = arena.allocate(size + 4L);
-                    data.fill((byte) 0);
-                    lpcbData.set(JAVA_INT, 0, size + 4);
-
-                    rc = RegQueryValueEx(hKey, toWideString(arena, valueName), lpType, data, lpcbData);
-                    if (rc == ERROR_MORE_DATA || rc == ERROR_INSUFFICIENT_BUFFER) {
-                        size = lpcbData.get(JAVA_INT, 0);
-                        continue;
-                    }
-                    if (rc != ERROR_SUCCESS) {
-                        throw new Win32Exception(rc);
-                    }
-
-                    // Parse multi-sz: null-delimited wide strings, double-null terminated
-                    int bytesWritten = lpcbData.get(JAVA_INT, 0);
-                    List<String> result = new ArrayList<>();
-                    long offset = 0;
-                    while (offset < bytesWritten) {
-                        String s = readWideString(data.asSlice(offset, bytesWritten - offset));
-                        if (s.isEmpty()) {
-                            break;
-                        }
-                        result.add(s);
-                        offset += ((long) s.length() + 1) * 2; // chars + null, 2 bytes each
-                    }
-                    return result.toArray(new String[0]);
-                }
-                throw new Win32Exception(rc);
+                return registryGetStringArray(arena, hKey, valueName);
             } finally {
                 int closeRc = RegCloseKey(hKey);
                 if (closeRc != ERROR_SUCCESS) {
@@ -431,6 +399,54 @@ public final class Advapi32UtilFFM {
                 }
             }
         }, new String[0], LOG, WARN, "Failed to read registry string array {}\\\\{}", keyPath, valueName);
+    }
+
+    private static String[] registryGetStringArray(Arena arena, MemorySegment hKey, String valueName) throws Throwable {
+        MemorySegment lpType = arena.allocate(JAVA_INT);
+        MemorySegment lpcbData = arena.allocate(JAVA_INT);
+
+        int rc = RegQueryValueEx(hKey, toWideString(arena, valueName), lpType, MemorySegment.NULL, lpcbData);
+        if (rc != ERROR_SUCCESS && rc != ERROR_INSUFFICIENT_BUFFER && rc != ERROR_MORE_DATA) {
+            throw new Win32Exception(rc);
+        }
+        if (lpType.get(JAVA_INT, 0) != REG_MULTI_SZ) {
+            throw new IllegalStateException(
+                    "Unexpected registry type " + lpType.get(JAVA_INT, 0) + ", expected REG_MULTI_SZ");
+        }
+
+        int size = lpcbData.get(JAVA_INT, 0);
+        MemorySegment data;
+        rc = ERROR_MORE_DATA;
+        for (int attempt = 0; attempt < 3 && rc != ERROR_SUCCESS; attempt++) {
+            // Allocate extra for double-null terminator
+            data = arena.allocate(size + 4L);
+            data.fill((byte) 0);
+            lpcbData.set(JAVA_INT, 0, size + 4);
+
+            rc = RegQueryValueEx(hKey, toWideString(arena, valueName), lpType, data, lpcbData);
+            if (rc == ERROR_MORE_DATA || rc == ERROR_INSUFFICIENT_BUFFER) {
+                size = lpcbData.get(JAVA_INT, 0);
+                continue;
+            }
+            if (rc != ERROR_SUCCESS) {
+                throw new Win32Exception(rc);
+            }
+
+            // Parse multi-sz: null-delimited wide strings, double-null terminated
+            int bytesWritten = lpcbData.get(JAVA_INT, 0);
+            List<String> result = new ArrayList<>();
+            long offset = 0;
+            while (offset < bytesWritten) {
+                String s = readWideString(data.asSlice(offset, bytesWritten - offset));
+                if (s.isEmpty()) {
+                    break;
+                }
+                result.add(s);
+                offset += ((long) s.length() + 1) * 2; // chars + null, 2 bytes each
+            }
+            return result.toArray(new String[0]);
+        }
+        throw new Win32Exception(rc);
     }
 
     /**

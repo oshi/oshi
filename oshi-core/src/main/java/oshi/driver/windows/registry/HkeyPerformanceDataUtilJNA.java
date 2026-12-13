@@ -148,12 +148,10 @@ public final class HkeyPerformanceDataUtilJNA extends HkeyPerformanceDataUtil {
 
     private static Map<String, Integer> mapCounterIndicesFromRegistry() {
         try {
-            String[] counterText = Advapi32Util.registryGetStringArray(WinReg.HKEY_LOCAL_MACHINE, HKEY_PERFORMANCE_TEXT,
-                    COUNTER);
+            String[] counterText = Advapi32Util.registryGetStringArray(WinReg.HKEY_PERFORMANCE_TEXT, COUNTER);
             return buildCounterIndexMap(counterText);
         } catch (Win32Exception we) {
-            LOG.error(
-                    "Unable to locate English counter names in registry Perflib 009. Counters may need to be rebuilt: ",
+            LOG.error("Unable to read English performance counter names. Counters may need to be rebuilt (lodctr /r): ",
                     we);
         }
         return buildCounterIndexMap(null);
