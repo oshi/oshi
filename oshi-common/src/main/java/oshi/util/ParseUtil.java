@@ -964,9 +964,7 @@ public final class ParseUtil {
             return "";
         }
         int startIndex = beforeIndex + before.length();
-        // Search for the after marker only in the portion that follows the before marker. Testing text.contains(after)
-        // against the whole string is wrong: when after occurs only at or before the before marker, it is not between
-        // the two, and taking its index in the trailing portion would yield -1 and throw from substring(0, -1).
+        // Look for after only past before, so an earlier occurrence is not mistaken for the end marker
         int afterIndex = text.indexOf(after, startIndex);
         if (afterIndex < 0) {
             return "";
