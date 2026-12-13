@@ -601,6 +601,13 @@ class ParseUtilTest {
 
         // Both before and after markers absent
         assertThat(ParseUtil.getTextBetweenStrings(text, "xyz", "abc"), is(emptyString()));
+
+        // After marker is present in the text, but only at or before the before marker, so it is not between the two.
+        // This must return empty rather than throw from a negative substring index.
+        assertThat(ParseUtil.getTextBetweenStrings("abcXYZdef", "abc", "c"), is(emptyString()));
+        assertThat(ParseUtil.getTextBetweenStrings("foo bar baz", "bar", "foo"), is(emptyString()));
+        // before and after markers are the same string with only one occurrence
+        assertThat(ParseUtil.getTextBetweenStrings("load average: 1.5", "average", "average"), is(emptyString()));
     }
 
     @Test

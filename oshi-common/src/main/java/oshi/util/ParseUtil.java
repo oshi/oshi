@@ -959,14 +959,19 @@ public final class ParseUtil {
      * @return Text between the strings before and after, or empty string if either marker does not exist
      */
     public static String getTextBetweenStrings(String text, String before, String after) {
-
-        String result = "";
-
-        if (text.contains(before) && text.contains(after)) {
-            result = text.substring(text.indexOf(before) + before.length());
-            result = result.substring(0, result.indexOf(after));
+        int beforeIndex = text.indexOf(before);
+        if (beforeIndex < 0) {
+            return "";
         }
-        return result;
+        int startIndex = beforeIndex + before.length();
+        // Search for the after marker only in the portion that follows the before marker. Testing text.contains(after)
+        // against the whole string is wrong: when after occurs only at or before the before marker, it is not between
+        // the two, and taking its index in the trailing portion would yield -1 and throw from substring(0, -1).
+        int afterIndex = text.indexOf(after, startIndex);
+        if (afterIndex < 0) {
+            return "";
+        }
+        return text.substring(startIndex, afterIndex);
     }
 
     /**
