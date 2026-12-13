@@ -32,8 +32,8 @@ import oshi.util.ParseUtil;
 import oshi.util.PlatformEnum;
 
 /**
- * Compares English counter names between JNA and FFM, and performance data between FFM PerfCounters (PDH) and FFM
- * Registry (HKEY_PERFORMANCE_DATA). The latter read the same kernel data at different times, so dynamic fields can
+ * Compares Windows registry string arrays between JNA and FFM, and performance data between FFM PerfCounters (PDH) and
+ * FFM Registry (HKEY_PERFORMANCE_DATA). The latter read the same kernel data at different times, so dynamic fields can
  * differ between calls.
  */
 @DisabledIf("isNotWindows")
@@ -75,6 +75,17 @@ class RegistryComparisonTest {
             assertThat(expectedIndex).as("%s counter index in HKEY_PERFORMANCE_TEXT", name).isPositive();
             assertThat(HkeyPerformanceDataUtilFFM.getCounterIndex(name)).as(name).isEqualTo(expectedIndex);
         }
+    }
+
+    @Test
+    void testBootExecuteStringArray() {
+        String path = "SYSTEM\\CurrentControlSet\\Control\\Session Manager";
+        String value = "BootExecute";
+        assumeTrue(Advapi32Util.registryValueExists(WinReg.HKEY_LOCAL_MACHINE, path, value),
+                "System REG_MULTI_SZ value unavailable");
+        String[] expected = Advapi32Util.registryGetStringArray(WinReg.HKEY_LOCAL_MACHINE, path, value);
+        assertThat(Advapi32UtilFFM.registryGetStringArray(MemorySegment.ofAddress(WinRegFFM.HKEY_LOCAL_MACHINE), path,
+                value)).containsExactly(expected);
     }
 
     @Test

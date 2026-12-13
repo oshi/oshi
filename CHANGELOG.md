@@ -31,6 +31,7 @@
 * [#3990](https://github.com/oshi/oshi/pull/3990): Windows process and thread performance data reads English counter names through `HKEY_PERFORMANCE_TEXT` - [@eastmadc](https://github.com/eastmadc).
 * [#3991](https://github.com/oshi/oshi/pull/3991): `ParseUtil.getTextBetweenStrings()` returns an empty string instead of throwing when the after marker is present in the text only at or before the before marker - [@amalsaidov](https://github.com/amalsaidov).
 * [#3992](https://github.com/oshi/oshi/pull/3992): Aligned Windows FFM predefined registry handle values with the Win32 SDK - [@eastmadc](https://github.com/eastmadc).
+* [#3993](https://github.com/oshi/oshi/pull/3993): Improved Windows FFM `registryGetStringArray()` handling of missing terminators and malformed data - [@eastmadc](https://github.com/eastmadc).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27), 7.8.2 (2026-12-05)
 
