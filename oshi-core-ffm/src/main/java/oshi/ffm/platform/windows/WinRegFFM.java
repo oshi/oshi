@@ -6,10 +6,10 @@ package oshi.ffm.platform.windows;
 
 public interface WinRegFFM {
 
-    long HKEY_LOCAL_MACHINE = 0x80000002L;
-    long HKEY_CURRENT_USER = 0x80000001L;
-    long HKEY_USERS = 0x80000003L;
-    long HKEY_PERFORMANCE_DATA = 0x80000004L;
-    // The int literal intentionally sign-extends to match the Windows predefined HKEY.
+    // The int literals intentionally sign-extend to match the Windows predefined HKEYs.
+    long HKEY_LOCAL_MACHINE = 0x80000002;
+    long HKEY_CURRENT_USER = 0x80000001;
+    long HKEY_USERS = 0x80000003;
+    long HKEY_PERFORMANCE_DATA = 0x80000004;
     long HKEY_PERFORMANCE_TEXT = 0x80000050;
 }
