@@ -138,6 +138,28 @@ class LinuxGraphicsCardTest {
     }
 
     @Test
+    void testFindDrmInfoDoesNotMatchOtherPciDomain(@TempDir Path tempDir) throws IOException {
+        createCardWithDriver(tempDir, "card0", "nvidia", "0001:01:00.0");
+        createCardWithDriver(tempDir, "card1", "amdgpu", "0000:01:00.0");
+
+        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("01:00.0", tempDir.toString());
+        assertThat(result.getB(), is("amdgpu"));
+        assertThat(result.getC(), is("0000:01:00.0"));
+
+        result = LinuxGraphicsCard.findDrmInfo("0001:01:00.0", tempDir.toString());
+        assertThat(result.getB(), is("nvidia"));
+        assertThat(result.getC(), is("0001:01:00.0"));
+    }
+
+    @Test
+    void testFindDrmInfoDoesNotMatchOnlyTheEndOfASlot(@TempDir Path tempDir) throws IOException {
+        createCardWithDriver(tempDir, "card0", "nvidia", "0000:11:00.0");
+
+        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("1:00.0", tempDir.toString());
+        assertThat(result.getB(), is(""));
+    }
+
+    @Test
     void testFindDrmInfoUnmatchedSlotReturnsEmpty(@TempDir Path tempDir) throws IOException {
         // card0 has a driver, so it is a candidate for the first-with-driver fallback. Because a slot was supplied
         // and no card claimed it, this card has no DRM node (e.g. a GPU bound to vfio-pci) and must report nothing
