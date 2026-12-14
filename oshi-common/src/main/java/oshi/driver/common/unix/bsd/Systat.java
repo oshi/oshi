@@ -137,7 +137,7 @@ public final class Systat {
         int designCapacity = 1;
         for (String line : systatLines) {
             String[] split = ParseUtil.whitespaces.split(line, -1);
-            if (split.length > 1 && split[0].startsWith(name)) {
+            if (split.length > 1 && split[0].startsWith(name + ".")) {
                 if (split[0].contains("volt0") || (split[0].contains("volt") && line.contains("current"))) {
                     voltage = ParseUtil.parseDoubleOrDefault(split[1], -1d);
                 } else if (split[0].contains("current0")) {
