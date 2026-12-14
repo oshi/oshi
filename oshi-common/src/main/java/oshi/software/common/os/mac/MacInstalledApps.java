@@ -40,6 +40,8 @@ public final class MacInstalledApps {
     private static final String TAG_STRING_CLOSE = "</string>";
     private static final String TAG_ARRAY_OPEN = "<array>";
     private static final String TAG_ARRAY_CLOSE = "</array>";
+    private static final String TAG_DICT_OPEN = "<dict>";
+    private static final String TAG_DICT_CLOSE = "</dict>";
 
     private MacInstalledApps() {
     }
@@ -173,7 +175,7 @@ public final class MacInstalledApps {
             return Collections.emptyList();
         }
 
-        return Collections.unmodifiableList(extractTopLevelBlocks(arrayBody, "<dict>", "</dict>").stream()
+        return Collections.unmodifiableList(extractTopLevelBlocks(arrayBody, TAG_DICT_OPEN, TAG_DICT_CLOSE).stream()
                 .map(MacInstalledApps::parseDict).collect(Collectors.toList()));
     }
 
@@ -209,7 +211,17 @@ public final class MacInstalledApps {
                 String inner = extractBalancedInner(dictInner, vOpen, TAG_ARRAY_OPEN, TAG_ARRAY_CLOSE);
                 String parsed = inner == null ? null : parseStringArray(inner);
                 val = ParseUtil.getStringValueOrEmpty(parsed);
-                pos = dictInner.indexOf(TAG_ARRAY_CLOSE, vOpen) + TAG_ARRAY_CLOSE.length();
+                pos = balancedEnd(dictInner, vOpen, TAG_ARRAY_OPEN, TAG_ARRAY_CLOSE);
+                if (pos < 0) {
+                    break;
+                }
+            } else if (startsWith(dictInner, vOpen, TAG_DICT_OPEN)) {
+                // nested dict: skip the whole block so its keys stay out of this map
+                pos = balancedEnd(dictInner, vOpen, TAG_DICT_OPEN, TAG_DICT_CLOSE);
+                if (pos < 0) {
+                    break;
+                }
+                continue;
             } else {
                 // other irrelevant tags: go to next tag
                 pos = vOpen + 1;
@@ -248,9 +260,23 @@ public final class MacInstalledApps {
     }
 
     private static @Nullable String extractBalancedInner(String s, int openPos, String openTag, String closeTag) {
+        int end = balancedEnd(s, openPos, openTag, closeTag);
+        if (end < 0) {
+            return null;
+        }
+        return s.substring(openPos + openTag.length(), end - closeTag.length());
+    }
+
+    /**
+     * Finds the end of the block that opens at {@code openPos}, counting nested blocks of the same tag.
+     *
+     * @return the index just past the matching close tag, or -1 if there is no open tag at {@code openPos} or the block
+     *         is not closed
+     */
+    private static int balancedEnd(String s, int openPos, String openTag, String closeTag) {
         int pos = openPos;
         if (!startsWith(s, pos, openTag)) {
-            return null;
+            return -1;
         }
         pos += openTag.length();
         int depth = 1;
@@ -258,20 +284,20 @@ public final class MacInstalledApps {
             int nextOpen = s.indexOf(openTag, pos);
             int nextClose = s.indexOf(closeTag, pos);
             if (nextClose == -1) {
-                return null;
+                return -1;
             }
             if (nextOpen != -1 && nextOpen < nextClose) {
                 depth++;
                 pos = nextOpen + openTag.length();
             } else {
                 depth--;
-                if (depth == 0) {
-                    return s.substring(openPos + openTag.length(), nextClose);
-                }
                 pos = nextClose + closeTag.length();
+                if (depth == 0) {
+                    return pos;
+                }
             }
         }
-        return null;
+        return -1;
     }
 
     private static List<String> extractTopLevelBlocks(String containerInner, String openTag, String closeTag) {
@@ -282,20 +308,20 @@ public final class MacInstalledApps {
             if (open < 0) {
                 break;
             }
-            String inner = extractBalancedInner(containerInner, open, openTag, closeTag);
-            if (inner == null) {
+            int end = balancedEnd(containerInner, open, openTag, closeTag);
+            if (end < 0) {
                 break;
             }
-            blocks.add(inner);
-            int closeEnd = containerInner.indexOf(closeTag, open) + closeTag.length();
-            pos = closeEnd;
+            blocks.add(containerInner.substring(open + openTag.length(), end - closeTag.length()));
+            pos = end;
         }
         return blocks;
     }
 
     static String unescape(String s) {
-        return s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
-                .replace("&apos;", "'");
+        // &amp; goes last, so an escaped entity such as &amp;lt; decodes to &lt;, not <
+        return s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'")
+                .replace("&amp;", "&");
     }
 
     private static @Nullable String readStringValue(String xml, String keyName) {
