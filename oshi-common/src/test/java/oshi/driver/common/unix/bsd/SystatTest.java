@@ -116,6 +116,14 @@ class SystatTest {
     }
 
     @Test
+    void testParseBatteryFieldsIgnoresLongerBatteryName() {
+        List<String> systat = List.of("acpibat1.volt0 11.0 V DC", "acpibat10.volt0 99.0 V DC");
+
+        BatteryFields fields = Systat.parseBatteryFields("acpibat1", systat);
+        assertThat(fields.getVoltage(), is(11.0));
+    }
+
+    @Test
     void testParseBatteryFieldsAmphour() {
         List<String> systat = """
                 acpibat0.amphour0 1.50 Ah (remaining capacity)

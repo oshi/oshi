@@ -3,6 +3,7 @@
 ##### Bug Fixes and Improvements
 
 * [#3998](https://github.com/oshi/oshi/pull/3998): Added the `SystemReport` demo to `oshi-demo`, printing the same full system report as the `SystemInfoTest` classes, and descriptions for the jbang aliases listed by `jbang alias list oshi/oshi` - [@dbwiddis](https://github.com/dbwiddis).
+* [#4006](https://github.com/oshi/oshi/pull/4006): Fixed `getPowerSources()` on OpenBSD reporting one battery's readings on another whose device name is a prefix of it, such as `acpibat1` and `acpibat10` ([#4002](https://github.com/oshi/oshi/issues/4002)) - [@MarioZhang420](https://github.com/MarioZhang420).
 
 # 7.9.0 (2026-12-13)
 
