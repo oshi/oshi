@@ -39,7 +39,8 @@ consumers=$(grep -l 'restore-maven-cache' .github/workflows/*.yaml | grep -v "$w
 invocations=$(grep -h 'mvnw' $consumers | grep -v '^[[:space:]]*#')
 
 tokens() { # <text> <grep pattern for the token> <sed program to reduce it to a bare name>
-  printf '%s\n' "$1" | grep -oE "$2" | sed -E "$3" | sort -u
+  local text=$1 pattern=$2 program=$3
+  printf '%s\n' "$text" | grep -oE "$pattern" | sed -E "$program" | sort -u
 }
 
 used_profiles=$(tokens "$invocations" '[[:space:]]-P[A-Za-z0-9_-]+' 's/.*-P//')
@@ -49,7 +50,7 @@ warmed=$(cat "$warmer")
 missing=0
 for p in $used_profiles; do
   for ok in "${allowed_missing_profiles[@]}"; do
-    [ "$p" = "$ok" ] && continue 2
+    [[ "$p" = "$ok" ]] && continue 2
   done
   case "$warmed" in
     *"-P$p"*) ;;
@@ -63,7 +64,7 @@ for g in $used_plugins; do
   esac
 done
 
-if [ "$missing" -ne 0 ]; then
+if [[ "$missing" -ne 0 ]]; then
   exit 1
 fi
 echo "Maven cache warmer covers every profile and plugin its consumers use."
