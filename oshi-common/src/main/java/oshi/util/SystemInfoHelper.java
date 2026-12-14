@@ -5,11 +5,13 @@
 package oshi.util;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map.Entry;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import oshi.hardware.BluetoothDevice;
@@ -53,6 +55,102 @@ import oshi.software.os.OperatingSystem.ProcessSorting;
 public final class SystemInfoHelper {
 
     private SystemInfoHelper() {
+    }
+
+    /**
+     * Builds the full human-readable report of the system: every section the {@code print} methods of this class
+     * produce, in a fixed order.
+     * <p>
+     * Some sections take seconds to gather, or minutes on an emulated machine, so {@code progress} is told the name of
+     * each section as it starts.
+     *
+     * @param hal      the hardware abstraction layer
+     * @param os       the operating system
+     * @param progress receives a short message as each section starts
+     * @return the report, one entry per line
+     */
+    public static String buildReport(HardwareAbstractionLayer hal, OperatingSystem os, Consumer<String> progress) {
+        List<String> lines = new ArrayList<>();
+
+        printOperatingSystem(lines, os);
+
+        progress.accept("Checking Installed Apps...");
+        printInstalledApps(lines, os.getInstalledApplications());
+
+        progress.accept("Checking Available Updates...");
+        printAvailableUpdates(lines, os.getAvailableUpdates());
+
+        progress.accept("Checking computer system...");
+        printComputerSystem(lines, hal.getComputerSystem());
+
+        progress.accept("Checking virtualization...");
+        printVirtualization(lines, hal);
+
+        progress.accept("Checking Processor...");
+        printProcessor(lines, hal.getProcessor());
+
+        progress.accept("Checking Memory...");
+        printMemory(lines, hal.getMemory());
+
+        progress.accept("Checking CPU...");
+        printCpu(lines, hal.getProcessor());
+
+        progress.accept("Checking Processes...");
+        printProcesses(lines, os, hal.getMemory());
+
+        progress.accept("Checking Services...");
+        printServices(lines, os);
+
+        progress.accept("Checking Sensors...");
+        printSensors(lines, hal.getSensors());
+
+        progress.accept("Checking Power sources...");
+        printPowerSources(lines, hal.getPowerSources());
+
+        progress.accept("Checking Disks...");
+        printDisks(lines, hal.getDiskStores());
+
+        progress.accept("Checking Logical Volume Groups ...");
+        printLVgroups(lines, hal.getLogicalVolumeGroups());
+
+        progress.accept("Checking File System...");
+        printFileSystem(lines, os.getFileSystem());
+
+        progress.accept("Checking Network interfaces...");
+        printNetworkInterfaces(lines, hal.getNetworkIFs());
+
+        progress.accept("Checking Network parameters...");
+        printNetworkParameters(lines, os.getNetworkParams());
+
+        progress.accept("Checking IP statistics...");
+        printInternetProtocolStats(lines, os.getInternetProtocolStats());
+
+        progress.accept("Checking Displays...");
+        printDisplays(lines, hal.getDisplays());
+
+        progress.accept("Checking USB Devices...");
+        printUsbDevices(lines, hal.getUsbDevices(true));
+
+        progress.accept("Checking Bluetooth Devices...");
+        printBluetoothDevices(lines, hal.getBluetoothDevices());
+
+        progress.accept("Checking Sound Cards...");
+        printSoundCards(lines, hal.getSoundCards());
+
+        progress.accept("Checking Graphics Cards...");
+        printGraphicsCards(lines, hal.getGraphicsCards());
+
+        progress.accept("Checking Printers...");
+        printPrinters(lines, hal.getPrinters());
+
+        StringBuilder output = new StringBuilder();
+        for (String line : lines) {
+            output.append(line);
+            if (!line.endsWith("\n")) {
+                output.append('\n');
+            }
+        }
+        return output.toString();
     }
 
     /**

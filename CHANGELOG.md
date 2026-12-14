@@ -1,6 +1,8 @@
 # 7.9.1 (in progress)
 
-* Your contribution here!
+##### Bug Fixes and Improvements
+
+* [#3998](https://github.com/oshi/oshi/pull/3998): Added the `SystemReport` demo to `oshi-demo`, printing the same full system report as the `SystemInfoTest` classes, and descriptions for the jbang aliases listed by `jbang alias list oshi/oshi` - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.9.0 (2026-12-13)
 

@@ -9,7 +9,7 @@ The demos require JDK 17 or later; the JSON demos use Jackson 3.
 The fastest way to try OSHI — no clone or build required:
 
 ```sh
-# List all available demos
+# List all available demos, with a description of each
 jbang alias list oshi/oshi
 
 # JSON dump of all system info
@@ -37,6 +37,7 @@ jbang diskstore@oshi/oshi
 # Run any demo class
 ./mvnw exec:java -pl oshi-demo -Dexec.mainClass="oshi.demo.Json"
 ./mvnw exec:java -pl oshi-demo -Dexec.mainClass="oshi.demo.OshiGui"
+./mvnw exec:java -pl oshi-demo -Dexec.mainClass="oshi.demo.SystemReport"
 ```
 
 ## Available Demos
@@ -51,6 +52,7 @@ jbang diskstore@oshi/oshi
 | `OshiHTTPServer` | Simple HTTP server exposing system info |
 | `PollGpuStats` | Polls and displays GPU statistics |
 | `SmcDump` | Dumps macOS SMC sensor keys |
+| `SystemReport` | Prints a full human-readable report of the system, the same one the `SystemInfoTest` classes log |
 
 ### JMX Integration
 
