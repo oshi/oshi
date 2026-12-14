@@ -147,6 +147,8 @@ Proof-of-concept examples including a Swing GUI, JSON output, JMX integration, a
 ```sh
 jbang json@oshi/oshi    # JSON dump of system info
 jbang gui@oshi/oshi     # Swing GUI dashboard
+
+jbang alias list oshi/oshi    # every demo available this way, with a description
 ```
 
 See the [oshi-demo README](https://github.com/oshi/oshi/blob/master/oshi-demo/) for all available demos and usage instructions.
