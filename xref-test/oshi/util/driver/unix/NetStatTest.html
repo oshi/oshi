@@ -605,48 +605,99 @@
 <a class="jxr_linenumber" name="L597" href="#L597">597</a>         assertThat(listen6.getState(), is(TcpState.LISTEN));
 <a class="jxr_linenumber" name="L598" href="#L598">598</a>     }
 <a class="jxr_linenumber" name="L599" href="#L599">599</a> 
-<a class="jxr_linenumber" name="L600" href="#L600">600</a>     @Nested
-<a class="jxr_linenumber" name="L601" href="#L601">601</a>     @DisabledOnOs(OS.WINDOWS)
-<a class="jxr_linenumber" name="L602" href="#L602">602</a>     <strong class="jxr_keyword">class</strong> LiveTests {
-<a class="jxr_linenumber" name="L603" href="#L603">603</a>         <em class="jxr_comment">// netstat -an output format varies across platforms; live parsing only verified on FreeBSD/OpenBSD</em>
-<a class="jxr_linenumber" name="L604" href="#L604">604</a>         @DisabledOnOs({ OS.WINDOWS, OS.MAC, OS.LINUX })
-<a class="jxr_linenumber" name="L605" href="#L605">605</a>         @Test
-<a class="jxr_linenumber" name="L606" href="#L606">606</a>         <strong class="jxr_keyword">void</strong> testQueryNetstat() {
-<a class="jxr_linenumber" name="L607" href="#L607">607</a>             <strong class="jxr_keyword">for</strong> (IPConnection conn : NetStat.queryNetstat()) {
-<a class="jxr_linenumber" name="L608" href="#L608">608</a>                 assertThat(<span class="jxr_string">"Connection is tcp or udp"</span>, conn.getType(), anyOf(startsWith(<span class="jxr_string">"tcp"</span>), startsWith(<span class="jxr_string">"udp"</span>)));
-<a class="jxr_linenumber" name="L609" href="#L609">609</a>             }
-<a class="jxr_linenumber" name="L610" href="#L610">610</a>         }
-<a class="jxr_linenumber" name="L611" href="#L611">611</a> 
-<a class="jxr_linenumber" name="L612" href="#L612">612</a>         @EnabledOnOs({ OS.MAC, OS.FREEBSD })
-<a class="jxr_linenumber" name="L613" href="#L613">613</a>         @Test
-<a class="jxr_linenumber" name="L614" href="#L614">614</a>         <strong class="jxr_keyword">void</strong> testQueryTcpNetstat() {
-<a class="jxr_linenumber" name="L615" href="#L615">615</a>             Pair&lt;Long, Long&gt; tcpConns = NetStat.queryTcpnetstat();
-<a class="jxr_linenumber" name="L616" href="#L616">616</a>             assertThat(<span class="jxr_string">"ipv4 connections must be nonnegative"</span>, tcpConns.getA().intValue(), greaterThanOrEqualTo(0));
-<a class="jxr_linenumber" name="L617" href="#L617">617</a>             assertThat(<span class="jxr_string">"ipv6 connections must be nonnegative"</span>, tcpConns.getB().intValue(), greaterThanOrEqualTo(0));
-<a class="jxr_linenumber" name="L618" href="#L618">618</a>         }
-<a class="jxr_linenumber" name="L619" href="#L619">619</a> 
-<a class="jxr_linenumber" name="L620" href="#L620">620</a>         @EnabledOnOs(OS.LINUX)
-<a class="jxr_linenumber" name="L621" href="#L621">621</a>         @Test
-<a class="jxr_linenumber" name="L622" href="#L622">622</a>         <strong class="jxr_keyword">void</strong> testQueryStatsLinux() {
-<a class="jxr_linenumber" name="L623" href="#L623">623</a>             TcpStats tcpStats = NetStat.queryTcpStats(<span class="jxr_string">"netstat -st4"</span>);
-<a class="jxr_linenumber" name="L624" href="#L624">624</a>             assertThat(<span class="jxr_string">"tcp connections must be nonnegative"</span>, tcpStats.getConnectionsEstablished(),
-<a class="jxr_linenumber" name="L625" href="#L625">625</a>                     greaterThanOrEqualTo(0L));
-<a class="jxr_linenumber" name="L626" href="#L626">626</a>             UdpStats udp4Stats = NetStat.queryUdpStats(<span class="jxr_string">"netstat -su4"</span>);
-<a class="jxr_linenumber" name="L627" href="#L627">627</a>             assertThat(<span class="jxr_string">"udp4 datagrams sent must be nonnegative"</span>, udp4Stats.getDatagramsSent(),
-<a class="jxr_linenumber" name="L628" href="#L628">628</a>                     greaterThanOrEqualTo(0L));
-<a class="jxr_linenumber" name="L629" href="#L629">629</a>         }
-<a class="jxr_linenumber" name="L630" href="#L630">630</a> 
-<a class="jxr_linenumber" name="L631" href="#L631">631</a>         @EnabledOnOs(OS.OPENBSD)
-<a class="jxr_linenumber" name="L632" href="#L632">632</a>         @Test
-<a class="jxr_linenumber" name="L633" href="#L633">633</a>         <strong class="jxr_keyword">void</strong> testQueryStatsOpenBSD() {
-<a class="jxr_linenumber" name="L634" href="#L634">634</a>             TcpStats tcpStats = NetStat.queryBsdTcpStats();
-<a class="jxr_linenumber" name="L635" href="#L635">635</a>             assertThat(<span class="jxr_string">"tcp connections must be nonnegative"</span>, tcpStats.getConnectionsEstablished(),
-<a class="jxr_linenumber" name="L636" href="#L636">636</a>                     greaterThanOrEqualTo(0L));
-<a class="jxr_linenumber" name="L637" href="#L637">637</a>             UdpStats udpStats = NetStat.queryUdpStats(<span class="jxr_string">"netstat -s -p udp"</span>);
-<a class="jxr_linenumber" name="L638" href="#L638">638</a>             assertThat(<span class="jxr_string">"udp datagrams sent must be nonnegative"</span>, udpStats.getDatagramsSent(), greaterThanOrEqualTo(0L));
-<a class="jxr_linenumber" name="L639" href="#L639">639</a>         }
-<a class="jxr_linenumber" name="L640" href="#L640">640</a>     }
-<a class="jxr_linenumber" name="L641" href="#L641">641</a> }
+<a class="jxr_linenumber" name="L600" href="#L600">600</a>     <em class="jxr_comment">// Captured from netstat -s on NetBSD 10.1, cut to the sections around tcp and udp; tcp6 comes later in the output</em>
+<a class="jxr_linenumber" name="L601" href="#L601">601</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> String NETSTAT_ALL_NETBSD = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L602" href="#L602">602</a>             igmp:
+<a class="jxr_linenumber" name="L603" href="#L603">603</a>             \t0 membership reports sent
+<a class="jxr_linenumber" name="L604" href="#L604">604</a>             tcp:
+<a class="jxr_linenumber" name="L605" href="#L605">605</a>             \t12767096 packets sent
+<a class="jxr_linenumber" name="L606" href="#L606">606</a>             \t\t10655 data packets (9160289 bytes) retransmitted
+<a class="jxr_linenumber" name="L607" href="#L607">607</a>             \t17478689 packets received
+<a class="jxr_linenumber" name="L608" href="#L608">608</a>             \t\t1 discarded <strong class="jxr_keyword">for</strong> bad checksum
+<a class="jxr_linenumber" name="L609" href="#L609">609</a>             \t1905 connection requests
+<a class="jxr_linenumber" name="L610" href="#L610">610</a>             \t49289 connection accepts
+<a class="jxr_linenumber" name="L611" href="#L611">611</a>             \t50958 connections established (including accepts)
+<a class="jxr_linenumber" name="L612" href="#L612">612</a>             \t2265983 connections closed (including 169 drops)
+<a class="jxr_linenumber" name="L613" href="#L613">613</a>             \t190 embryonic connections dropped
+<a class="jxr_linenumber" name="L614" href="#L614">614</a>             udp:
+<a class="jxr_linenumber" name="L615" href="#L615">615</a>             \t586416 datagrams received
+<a class="jxr_linenumber" name="L616" href="#L616">616</a>             \t0 with bad checksum
+<a class="jxr_linenumber" name="L617" href="#L617">617</a>             \t577 dropped due to no socket
+<a class="jxr_linenumber" name="L618" href="#L618">618</a>             \t594726 datagrams output
+<a class="jxr_linenumber" name="L619" href="#L619">619</a>             ip:
+<a class="jxr_linenumber" name="L620" href="#L620">620</a>             \t16131351 total packets received
+<a class="jxr_linenumber" name="L621" href="#L621">621</a>             tcp6:
+<a class="jxr_linenumber" name="L622" href="#L622">622</a>             \t1 packets sent
+<a class="jxr_linenumber" name="L623" href="#L623">623</a>             <span class="jxr_string">""</span><span class="jxr_string">";
+<a class="jxr_linenumber" name="L624" href="#L624">624</a> 
+<a class="jxr_linenumber" name="L625" href="#L625">625</a>     @Test
+<a class="jxr_linenumber" name="L626" href="#L626">626</a>     <strong class="jxr_keyword">void</strong> testNetstatSection() {
+<a class="jxr_linenumber" name="L627" href="#L627">627</a>         List&lt;String&gt; all = NETSTAT_ALL_NETBSD.lines().toList();
+<a class="jxr_linenumber" name="L628" href="#L628">628</a>         List&lt;String&gt; tcp = NetStat.netstatSection(all, <span class="jxr_string">"tcp"</span>);
+<a class="jxr_linenumber" name="L629" href="#L629">629</a>         assertThat(tcp, hasSize(10));
+<a class="jxr_linenumber" name="L630" href="#L630">630</a>         assertThat(tcp.get(0), is(<span class="jxr_string">"tcp:"</span>));
+<a class="jxr_linenumber" name="L631" href="#L631">631</a>         TcpStats tcpStats = NetStat.queryTcpStats(tcp);
+<a class="jxr_linenumber" name="L632" href="#L632">632</a>         assertThat(tcpStats.getSegmentsSent(), is(12_767_096L));
+<a class="jxr_linenumber" name="L633" href="#L633">633</a>         assertThat(tcpStats.getSegmentsReceived(), is(17_478_689L));
+<a class="jxr_linenumber" name="L634" href="#L634">634</a>         assertThat(tcpStats.getSegmentsRetransmitted(), is(10_655L));
+<a class="jxr_linenumber" name="L635" href="#L635">635</a>         assertThat(tcpStats.getConnectionsActive(), is(1905L));
+<a class="jxr_linenumber" name="L636" href="#L636">636</a>         assertThat(tcpStats.getConnectionsPassive(), is(49_289L));
+<a class="jxr_linenumber" name="L637" href="#L637">637</a>         assertThat(tcpStats.getConnectionFailures(), is(190L));
+<a class="jxr_linenumber" name="L638" href="#L638">638</a> 
+<a class="jxr_linenumber" name="L639" href="#L639">639</a>         List&lt;String&gt; udp = NetStat.netstatSection(all, <span class="jxr_string">"udp"</span>);
+<a class="jxr_linenumber" name="L640" href="#L640">640</a>         assertThat(udp, hasSize(5));
+<a class="jxr_linenumber" name="L641" href="#L641">641</a>         UdpStats udpStats = NetStat.queryUdpStats(udp);
+<a class="jxr_linenumber" name="L642" href="#L642">642</a>         assertThat(udpStats.getDatagramsReceived(), is(586_416L));
+<a class="jxr_linenumber" name="L643" href="#L643">643</a>         assertThat(udpStats.getDatagramsSent(), is(594_726L));
+<a class="jxr_linenumber" name="L644" href="#L644">644</a>         assertThat(udpStats.getDatagramsNoPort(), is(577L));
+<a class="jxr_linenumber" name="L645" href="#L645">645</a> 
+<a class="jxr_linenumber" name="L646" href="#L646">646</a>         <em class="jxr_comment">// tcp6 is its own section, and a protocol netstat did not print has none</em>
+<a class="jxr_linenumber" name="L647" href="#L647">647</a>         assertThat(NetStat.netstatSection(all, <span class="jxr_string">"tcp6"</span>), hasSize(2));
+<a class="jxr_linenumber" name="L648" href="#L648">648</a>         assertThat(NetStat.netstatSection(all, <span class="jxr_string">"sctp"</span>), is(empty()));
+<a class="jxr_linenumber" name="L649" href="#L649">649</a>     }
+<a class="jxr_linenumber" name="L650" href="#L650">650</a> 
+<a class="jxr_linenumber" name="L651" href="#L651">651</a>     @Nested
+<a class="jxr_linenumber" name="L652" href="#L652">652</a>     @DisabledOnOs(OS.WINDOWS)
+<a class="jxr_linenumber" name="L653" href="#L653">653</a>     <strong class="jxr_keyword">class</strong> LiveTests {
+<a class="jxr_linenumber" name="L654" href="#L654">654</a>         <em class="jxr_comment">// netstat -an output format varies across platforms; live parsing only verified on FreeBSD/OpenBSD</em>
+<a class="jxr_linenumber" name="L655" href="#L655">655</a>         @DisabledOnOs({ OS.WINDOWS, OS.MAC, OS.LINUX })
+<a class="jxr_linenumber" name="L656" href="#L656">656</a>         @Test
+<a class="jxr_linenumber" name="L657" href="#L657">657</a>         <strong class="jxr_keyword">void</strong> testQueryNetstat() {
+<a class="jxr_linenumber" name="L658" href="#L658">658</a>             <strong class="jxr_keyword">for</strong> (IPConnection conn : NetStat.queryNetstat()) {
+<a class="jxr_linenumber" name="L659" href="#L659">659</a>                 assertThat(<span class="jxr_string">"Connection is tcp or udp"</span>, conn.getType(), anyOf(startsWith(<span class="jxr_string">"tcp"</span>), startsWith(<span class="jxr_string">"udp"</span>)));
+<a class="jxr_linenumber" name="L660" href="#L660">660</a>             }
+<a class="jxr_linenumber" name="L661" href="#L661">661</a>         }
+<a class="jxr_linenumber" name="L662" href="#L662">662</a> 
+<a class="jxr_linenumber" name="L663" href="#L663">663</a>         @EnabledOnOs({ OS.MAC, OS.FREEBSD })
+<a class="jxr_linenumber" name="L664" href="#L664">664</a>         @Test
+<a class="jxr_linenumber" name="L665" href="#L665">665</a>         <strong class="jxr_keyword">void</strong> testQueryTcpNetstat() {
+<a class="jxr_linenumber" name="L666" href="#L666">666</a>             Pair&lt;Long, Long&gt; tcpConns = NetStat.queryTcpnetstat();
+<a class="jxr_linenumber" name="L667" href="#L667">667</a>             assertThat(<span class="jxr_string">"ipv4 connections must be nonnegative"</span>, tcpConns.getA().intValue(), greaterThanOrEqualTo(0));
+<a class="jxr_linenumber" name="L668" href="#L668">668</a>             assertThat(<span class="jxr_string">"ipv6 connections must be nonnegative"</span>, tcpConns.getB().intValue(), greaterThanOrEqualTo(0));
+<a class="jxr_linenumber" name="L669" href="#L669">669</a>         }
+<a class="jxr_linenumber" name="L670" href="#L670">670</a> 
+<a class="jxr_linenumber" name="L671" href="#L671">671</a>         @EnabledOnOs(OS.LINUX)
+<a class="jxr_linenumber" name="L672" href="#L672">672</a>         @Test
+<a class="jxr_linenumber" name="L673" href="#L673">673</a>         <strong class="jxr_keyword">void</strong> testQueryStatsLinux() {
+<a class="jxr_linenumber" name="L674" href="#L674">674</a>             TcpStats tcpStats = NetStat.queryTcpStats(<span class="jxr_string">"netstat -st4"</span>);
+<a class="jxr_linenumber" name="L675" href="#L675">675</a>             assertThat(<span class="jxr_string">"tcp connections must be nonnegative"</span>, tcpStats.getConnectionsEstablished(),
+<a class="jxr_linenumber" name="L676" href="#L676">676</a>                     greaterThanOrEqualTo(0L));
+<a class="jxr_linenumber" name="L677" href="#L677">677</a>             UdpStats udp4Stats = NetStat.queryUdpStats(<span class="jxr_string">"netstat -su4"</span>);
+<a class="jxr_linenumber" name="L678" href="#L678">678</a>             assertThat(<span class="jxr_string">"udp4 datagrams sent must be nonnegative"</span>, udp4Stats.getDatagramsSent(),
+<a class="jxr_linenumber" name="L679" href="#L679">679</a>                     greaterThanOrEqualTo(0L));
+<a class="jxr_linenumber" name="L680" href="#L680">680</a>         }
+<a class="jxr_linenumber" name="L681" href="#L681">681</a> 
+<a class="jxr_linenumber" name="L682" href="#L682">682</a>         @EnabledOnOs(OS.OPENBSD)
+<a class="jxr_linenumber" name="L683" href="#L683">683</a>         @Test
+<a class="jxr_linenumber" name="L684" href="#L684">684</a>         <strong class="jxr_keyword">void</strong> testQueryStatsOpenBSD() {
+<a class="jxr_linenumber" name="L685" href="#L685">685</a>             TcpStats tcpStats = NetStat.queryBsdTcpStats(<strong class="jxr_keyword">true</strong>);
+<a class="jxr_linenumber" name="L686" href="#L686">686</a>             assertThat(<span class="jxr_string">"tcp connections must be nonnegative"</span>, tcpStats.getConnectionsEstablished(),
+<a class="jxr_linenumber" name="L687" href="#L687">687</a>                     greaterThanOrEqualTo(0L));
+<a class="jxr_linenumber" name="L688" href="#L688">688</a>             UdpStats udpStats = NetStat.queryBsdUdpStats(<strong class="jxr_keyword">true</strong>);
+<a class="jxr_linenumber" name="L689" href="#L689">689</a>             assertThat(<span class="jxr_string">"udp datagrams sent must be nonnegative"</span>, udpStats.getDatagramsSent(), greaterThanOrEqualTo(0L));
+<a class="jxr_linenumber" name="L690" href="#L690">690</a>         }
+<a class="jxr_linenumber" name="L691" href="#L691">691</a>     }
+<a class="jxr_linenumber" name="L692" href="#L692">692</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

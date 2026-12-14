@@ -15,80 +15,108 @@
 <a class="jxr_linenumber" name="L7" href="#L7">7</a>   <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.hamcrest.MatcherAssert.assertThat;
 <a class="jxr_linenumber" name="L8" href="#L8">8</a>   <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.hamcrest.Matchers.is;
 <a class="jxr_linenumber" name="L9" href="#L9">9</a>   
-<a class="jxr_linenumber" name="L10" href="#L10">10</a>  <strong class="jxr_keyword">import</strong> java.util.Collections;
-<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> java.util.List;
-<a class="jxr_linenumber" name="L12" href="#L12">12</a>  
-<a class="jxr_linenumber" name="L13" href="#L13">13</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.Test;
+<a class="jxr_linenumber" name="L10" href="#L10">10</a>  <strong class="jxr_keyword">import</strong> java.nio.ByteBuffer;
+<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> java.nio.charset.StandardCharsets;
+<a class="jxr_linenumber" name="L12" href="#L12">12</a>  <strong class="jxr_keyword">import</strong> java.util.Collections;
+<a class="jxr_linenumber" name="L13" href="#L13">13</a>  <strong class="jxr_keyword">import</strong> java.util.List;
 <a class="jxr_linenumber" name="L14" href="#L14">14</a>  
-<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">class</strong> <a name="SolarisOSProcessTest" href="../../../../../../oshi/software/common/os/unix/solaris/SolarisOSProcessTest.html#SolarisOSProcessTest">SolarisOSProcessTest</a> {
+<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.Test;
 <a class="jxr_linenumber" name="L16" href="#L16">16</a>  
-<a class="jxr_linenumber" name="L17" href="#L17">17</a>      @Test
-<a class="jxr_linenumber" name="L18" href="#L18">18</a>      <strong class="jxr_keyword">void</strong> testParseOpenFileLimitSoft() {
-<a class="jxr_linenumber" name="L19" href="#L19">19</a>          List&lt;String&gt; plimit = List.of(<span class="jxr_string">"1234:"</span>, <span class="jxr_string">"   coredumpsize      0           unlimited"</span>,
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>                  <span class="jxr_string">"   nofiles(descriptors)  256         65536"</span>, <span class="jxr_string">"   vmemorysize       unlimited   unlimited"</span>);
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>          assertThat(SolarisOSProcess.parseOpenFileLimit(plimit, 1), is(256L));
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>      }
-<a class="jxr_linenumber" name="L23" href="#L23">23</a>  
-<a class="jxr_linenumber" name="L24" href="#L24">24</a>      @Test
-<a class="jxr_linenumber" name="L25" href="#L25">25</a>      <strong class="jxr_keyword">void</strong> testParseOpenFileLimitHard() {
-<a class="jxr_linenumber" name="L26" href="#L26">26</a>          List&lt;String&gt; plimit = List.of(<span class="jxr_string">"1234:"</span>, <span class="jxr_string">"   nofiles(descriptors)  256         65536"</span>);
-<a class="jxr_linenumber" name="L27" href="#L27">27</a>          assertThat(SolarisOSProcess.parseOpenFileLimit(plimit, 2), is(65536L));
-<a class="jxr_linenumber" name="L28" href="#L28">28</a>      }
-<a class="jxr_linenumber" name="L29" href="#L29">29</a>  
-<a class="jxr_linenumber" name="L30" href="#L30">30</a>      @Test
-<a class="jxr_linenumber" name="L31" href="#L31">31</a>      <strong class="jxr_keyword">void</strong> testParseOpenFileLimitEmpty() {
-<a class="jxr_linenumber" name="L32" href="#L32">32</a>          assertThat(SolarisOSProcess.parseOpenFileLimit(Collections.emptyList(), 1), is(-1L));
-<a class="jxr_linenumber" name="L33" href="#L33">33</a>      }
-<a class="jxr_linenumber" name="L34" href="#L34">34</a>  
-<a class="jxr_linenumber" name="L35" href="#L35">35</a>      @Test
-<a class="jxr_linenumber" name="L36" href="#L36">36</a>      <strong class="jxr_keyword">void</strong> testParseOpenFileLimitNoNofilesLine() {
-<a class="jxr_linenumber" name="L37" href="#L37">37</a>          List&lt;String&gt; plimit = List.of(<span class="jxr_string">"1234:"</span>, <span class="jxr_string">"   coredumpsize      0           unlimited"</span>);
-<a class="jxr_linenumber" name="L38" href="#L38">38</a>          assertThat(SolarisOSProcess.parseOpenFileLimit(plimit, 1), is(-1L));
-<a class="jxr_linenumber" name="L39" href="#L39">39</a>      }
-<a class="jxr_linenumber" name="L40" href="#L40">40</a>  
-<a class="jxr_linenumber" name="L41" href="#L41">41</a>      @Test
-<a class="jxr_linenumber" name="L42" href="#L42">42</a>      <strong class="jxr_keyword">void</strong> testParseOpenFileLimitIndexOutOfBounds() {
-<a class="jxr_linenumber" name="L43" href="#L43">43</a>          List&lt;String&gt; plimit = List.of(<span class="jxr_string">"   nofiles(descriptors)  256         unlimited"</span>);
-<a class="jxr_linenumber" name="L44" href="#L44">44</a>          <em class="jxr_comment">// "unlimited" is non-numeric, so split yields only ["", "256"]</em>
-<a class="jxr_linenumber" name="L45" href="#L45">45</a>          assertThat(SolarisOSProcess.parseOpenFileLimit(plimit, 2), is(-1L));
-<a class="jxr_linenumber" name="L46" href="#L46">46</a>      }
-<a class="jxr_linenumber" name="L47" href="#L47">47</a>  
-<a class="jxr_linenumber" name="L48" href="#L48">48</a>      @Test
-<a class="jxr_linenumber" name="L49" href="#L49">49</a>      <strong class="jxr_keyword">void</strong> testParsePbindOutputBound() {
-<a class="jxr_linenumber" name="L50" href="#L50">50</a>          String cpuset = <span class="jxr_string">"pid 101048 strongly bound to processor(s) 0 1 2 3."</span>;
-<a class="jxr_linenumber" name="L51" href="#L51">51</a>          <strong class="jxr_keyword">long</strong> mask = SolarisOSProcess.parsePbindOutput(cpuset);
-<a class="jxr_linenumber" name="L52" href="#L52">52</a>          <em class="jxr_comment">// bits 0,1,2,3 set = 0b1111 = 15</em>
-<a class="jxr_linenumber" name="L53" href="#L53">53</a>          assertThat(mask, is(15L));
-<a class="jxr_linenumber" name="L54" href="#L54">54</a>      }
-<a class="jxr_linenumber" name="L55" href="#L55">55</a>  
-<a class="jxr_linenumber" name="L56" href="#L56">56</a>      @Test
-<a class="jxr_linenumber" name="L57" href="#L57">57</a>      <strong class="jxr_keyword">void</strong> testParsePbindOutputEmpty() {
-<a class="jxr_linenumber" name="L58" href="#L58">58</a>          assertThat(SolarisOSProcess.parsePbindOutput(<span class="jxr_string">""</span>), is(0L));
-<a class="jxr_linenumber" name="L59" href="#L59">59</a>      }
-<a class="jxr_linenumber" name="L60" href="#L60">60</a>  
-<a class="jxr_linenumber" name="L61" href="#L61">61</a>      @Test
-<a class="jxr_linenumber" name="L62" href="#L62">62</a>      <strong class="jxr_keyword">void</strong> testParsePbindOutputNotBound() {
-<a class="jxr_linenumber" name="L63" href="#L63">63</a>          <em class="jxr_comment">// Some unexpected format that doesn't match the pattern</em>
-<a class="jxr_linenumber" name="L64" href="#L64">64</a>          assertThat(SolarisOSProcess.parsePbindOutput(<span class="jxr_string">"pid 1234 not bound"</span>), is(0L));
-<a class="jxr_linenumber" name="L65" href="#L65">65</a>      }
-<a class="jxr_linenumber" name="L66" href="#L66">66</a>  
-<a class="jxr_linenumber" name="L67" href="#L67">67</a>      @Test
-<a class="jxr_linenumber" name="L68" href="#L68">68</a>      <strong class="jxr_keyword">void</strong> testParsePsrinfo() {
-<a class="jxr_linenumber" name="L69" href="#L69">69</a>          List&lt;String&gt; psrinfo = <span class="jxr_string">""</span><span class="jxr_string">"
-<a class="jxr_linenumber" name="L70" href="#L70">70</a>                  0       on-line   since 01/01/2020 00:00:00
-<a class="jxr_linenumber" name="L71" href="#L71">71</a>                  1       on-line   since 01/01/2020 00:00:00
-<a class="jxr_linenumber" name="L72" href="#L72">72</a>                  4       on-line   since 01/01/2020 00:00:00
-<a class="jxr_linenumber" name="L73" href="#L73">73</a>                  <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
-<a class="jxr_linenumber" name="L74" href="#L74">74</a>          <strong class="jxr_keyword">long</strong> mask = SolarisOSProcess.parsePsrinfo(psrinfo);
-<a class="jxr_linenumber" name="L75" href="#L75">75</a>          <em class="jxr_comment">// bits 0, 1, 4 set = 0b10011 = 19</em>
-<a class="jxr_linenumber" name="L76" href="#L76">76</a>          assertThat(mask, is(19L));
-<a class="jxr_linenumber" name="L77" href="#L77">77</a>      }
-<a class="jxr_linenumber" name="L78" href="#L78">78</a>  
-<a class="jxr_linenumber" name="L79" href="#L79">79</a>      @Test
-<a class="jxr_linenumber" name="L80" href="#L80">80</a>      <strong class="jxr_keyword">void</strong> testParsePsrinfoEmpty() {
-<a class="jxr_linenumber" name="L81" href="#L81">81</a>          assertThat(SolarisOSProcess.parsePsrinfo(Collections.emptyList()), is(0L));
-<a class="jxr_linenumber" name="L82" href="#L82">82</a>      }
-<a class="jxr_linenumber" name="L83" href="#L83">83</a>  }
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>  <strong class="jxr_keyword">import</strong> oshi.driver.common.unix.solaris.SolarisPsInfo;
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>  
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">class</strong> <a name="SolarisOSProcessTest" href="../../../../../../oshi/software/common/os/unix/solaris/SolarisOSProcessTest.html#SolarisOSProcessTest">SolarisOSProcessTest</a> {
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>  
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>      @Test
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>      <strong class="jxr_keyword">void</strong> testParseOpenFileLimitSoft() {
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>          List&lt;String&gt; plimit = List.of(<span class="jxr_string">"1234:"</span>, <span class="jxr_string">"   coredumpsize      0           unlimited"</span>,
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>                  <span class="jxr_string">"   nofiles(descriptors)  256         65536"</span>, <span class="jxr_string">"   vmemorysize       unlimited   unlimited"</span>);
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>          assertThat(SolarisOSProcess.parseOpenFileLimit(plimit, 1), is(256L));
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>      }
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>  
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>      @Test
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>      <strong class="jxr_keyword">void</strong> testParseOpenFileLimitHard() {
+<a class="jxr_linenumber" name="L30" href="#L30">30</a>          List&lt;String&gt; plimit = List.of(<span class="jxr_string">"1234:"</span>, <span class="jxr_string">"   nofiles(descriptors)  256         65536"</span>);
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>          assertThat(SolarisOSProcess.parseOpenFileLimit(plimit, 2), is(65536L));
+<a class="jxr_linenumber" name="L32" href="#L32">32</a>      }
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>  
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>      @Test
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>      <strong class="jxr_keyword">void</strong> testParseOpenFileLimitEmpty() {
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>          assertThat(SolarisOSProcess.parseOpenFileLimit(Collections.emptyList(), 1), is(-1L));
+<a class="jxr_linenumber" name="L37" href="#L37">37</a>      }
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>  
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>      @Test
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>      <strong class="jxr_keyword">void</strong> testParseOpenFileLimitNoNofilesLine() {
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>          List&lt;String&gt; plimit = List.of(<span class="jxr_string">"1234:"</span>, <span class="jxr_string">"   coredumpsize      0           unlimited"</span>);
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>          assertThat(SolarisOSProcess.parseOpenFileLimit(plimit, 1), is(-1L));
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>      }
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>  
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>      @Test
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>      <strong class="jxr_keyword">void</strong> testParseOpenFileLimitIndexOutOfBounds() {
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>          List&lt;String&gt; plimit = List.of(<span class="jxr_string">"   nofiles(descriptors)  256         unlimited"</span>);
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>          <em class="jxr_comment">// "unlimited" is non-numeric, so split yields only ["", "256"]</em>
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>          assertThat(SolarisOSProcess.parseOpenFileLimit(plimit, 2), is(-1L));
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>      }
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>  
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>      @Test
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>      <strong class="jxr_keyword">void</strong> testParsePbindOutputBound() {
+<a class="jxr_linenumber" name="L54" href="#L54">54</a>          String cpuset = <span class="jxr_string">"pid 101048 strongly bound to processor(s) 0 1 2 3."</span>;
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>          <strong class="jxr_keyword">long</strong> mask = SolarisOSProcess.parsePbindOutput(cpuset);
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>          <em class="jxr_comment">// bits 0,1,2,3 set = 0b1111 = 15</em>
+<a class="jxr_linenumber" name="L57" href="#L57">57</a>          assertThat(mask, is(15L));
+<a class="jxr_linenumber" name="L58" href="#L58">58</a>      }
+<a class="jxr_linenumber" name="L59" href="#L59">59</a>  
+<a class="jxr_linenumber" name="L60" href="#L60">60</a>      @Test
+<a class="jxr_linenumber" name="L61" href="#L61">61</a>      <strong class="jxr_keyword">void</strong> testParsePbindOutputEmpty() {
+<a class="jxr_linenumber" name="L62" href="#L62">62</a>          assertThat(SolarisOSProcess.parsePbindOutput(<span class="jxr_string">""</span>), is(0L));
+<a class="jxr_linenumber" name="L63" href="#L63">63</a>      }
+<a class="jxr_linenumber" name="L64" href="#L64">64</a>  
+<a class="jxr_linenumber" name="L65" href="#L65">65</a>      @Test
+<a class="jxr_linenumber" name="L66" href="#L66">66</a>      <strong class="jxr_keyword">void</strong> testParsePbindOutputNotBound() {
+<a class="jxr_linenumber" name="L67" href="#L67">67</a>          <em class="jxr_comment">// Some unexpected format that doesn't match the pattern</em>
+<a class="jxr_linenumber" name="L68" href="#L68">68</a>          assertThat(SolarisOSProcess.parsePbindOutput(<span class="jxr_string">"pid 1234 not bound"</span>), is(0L));
+<a class="jxr_linenumber" name="L69" href="#L69">69</a>      }
+<a class="jxr_linenumber" name="L70" href="#L70">70</a>  
+<a class="jxr_linenumber" name="L71" href="#L71">71</a>      @Test
+<a class="jxr_linenumber" name="L72" href="#L72">72</a>      <strong class="jxr_keyword">void</strong> testParsePsrinfo() {
+<a class="jxr_linenumber" name="L73" href="#L73">73</a>          List&lt;String&gt; psrinfo = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L74" href="#L74">74</a>                  0       on-line   since 01/01/2020 00:00:00
+<a class="jxr_linenumber" name="L75" href="#L75">75</a>                  1       on-line   since 01/01/2020 00:00:00
+<a class="jxr_linenumber" name="L76" href="#L76">76</a>                  4       on-line   since 01/01/2020 00:00:00
+<a class="jxr_linenumber" name="L77" href="#L77">77</a>                  <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L78" href="#L78">78</a>          <strong class="jxr_keyword">long</strong> mask = SolarisOSProcess.parsePsrinfo(psrinfo);
+<a class="jxr_linenumber" name="L79" href="#L79">79</a>          <em class="jxr_comment">// bits 0, 1, 4 set = 0b10011 = 19</em>
+<a class="jxr_linenumber" name="L80" href="#L80">80</a>          assertThat(mask, is(19L));
+<a class="jxr_linenumber" name="L81" href="#L81">81</a>      }
+<a class="jxr_linenumber" name="L82" href="#L82">82</a>  
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>      @Test
+<a class="jxr_linenumber" name="L84" href="#L84">84</a>      <strong class="jxr_keyword">void</strong> testParsePsrinfoEmpty() {
+<a class="jxr_linenumber" name="L85" href="#L85">85</a>          assertThat(SolarisOSProcess.parsePsrinfo(Collections.emptyList()), is(0L));
+<a class="jxr_linenumber" name="L86" href="#L86">86</a>      }
+<a class="jxr_linenumber" name="L87" href="#L87">87</a>  
+<a class="jxr_linenumber" name="L88" href="#L88">88</a>      @Test
+<a class="jxr_linenumber" name="L89" href="#L89">89</a>      <strong class="jxr_keyword">void</strong> testSameImage() {
+<a class="jxr_linenumber" name="L90" href="#L90">90</a>          SolarisPsInfo before = psinfo(<span class="jxr_string">"/bin/sh -c ls"</span>, 0x1000L);
+<a class="jxr_linenumber" name="L91" href="#L91">91</a>          assertThat(SolarisOSProcess.sameImage(before, psinfo(<span class="jxr_string">"/bin/sh -c ls"</span>, 0x1000L)), is(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L92" href="#L92">92</a>          <em class="jxr_comment">// An exec moves the tables or changes the command</em>
+<a class="jxr_linenumber" name="L93" href="#L93">93</a>          assertThat(SolarisOSProcess.sameImage(before, psinfo(<span class="jxr_string">"/bin/sh -c ls"</span>, 0x2000L)), is(false));
+<a class="jxr_linenumber" name="L94" href="#L94">94</a>          assertThat(SolarisOSProcess.sameImage(before, psinfo(<span class="jxr_string">"ls"</span>, 0x1000L)), is(false));
+<a class="jxr_linenumber" name="L95" href="#L95">95</a>          <em class="jxr_comment">// A failed later read is no evidence of an exec; a failed earlier read calls for another try with the later one</em>
+<a class="jxr_linenumber" name="L96" href="#L96">96</a>          assertThat(SolarisOSProcess.sameImage(before, <strong class="jxr_keyword">null</strong>), is(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L97" href="#L97">97</a>          assertThat(SolarisOSProcess.sameImage(<strong class="jxr_keyword">null</strong>, <strong class="jxr_keyword">null</strong>), is(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L98" href="#L98">98</a>          assertThat(SolarisOSProcess.sameImage(<strong class="jxr_keyword">null</strong>, before), is(false));
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>      }
+<a class="jxr_linenumber" name="L100" href="#L100">100</a> 
+<a class="jxr_linenumber" name="L101" href="#L101">101</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> SolarisPsInfo psinfo(String psargs, <strong class="jxr_keyword">long</strong> argv) {
+<a class="jxr_linenumber" name="L102" href="#L102">102</a>         SolarisPsInfo info = <strong class="jxr_keyword">new</strong> SolarisPsInfo(ByteBuffer.allocate(1024));
+<a class="jxr_linenumber" name="L103" href="#L103">103</a>         byte[] bytes = psargs.getBytes(StandardCharsets.UTF_8);
+<a class="jxr_linenumber" name="L104" href="#L104">104</a>         System.arraycopy(bytes, 0, info.pr_psargs, 0, bytes.length);
+<a class="jxr_linenumber" name="L105" href="#L105">105</a>         info.pr_argc = 3;
+<a class="jxr_linenumber" name="L106" href="#L106">106</a>         info.pr_argv = argv;
+<a class="jxr_linenumber" name="L107" href="#L107">107</a>         info.pr_envp = argv + 32;
+<a class="jxr_linenumber" name="L108" href="#L108">108</a>         info.pr_dmodel = 2;
+<a class="jxr_linenumber" name="L109" href="#L109">109</a>         <strong class="jxr_keyword">return</strong> info;
+<a class="jxr_linenumber" name="L110" href="#L110">110</a>     }
+<a class="jxr_linenumber" name="L111" href="#L111">111</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

@@ -40,32 +40,37 @@
 <a class="jxr_linenumber" name="L32" href="#L32">32</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> Logger LOG = LoggerFactory.getLogger(NetBsdCentralProcessorFFM.<strong class="jxr_keyword">class</strong>);
 <a class="jxr_linenumber" name="L33" href="#L33">33</a>  
 <a class="jxr_linenumber" name="L34" href="#L34">34</a>      @Override
-<a class="jxr_linenumber" name="L35" href="#L35">35</a>      <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">long</strong>[] queryCpTime(<strong class="jxr_keyword">int</strong> cpu) {
-<a class="jxr_linenumber" name="L36" href="#L36">36</a>          <strong class="jxr_keyword">if</strong> (!NetBsdSysctlUtilFFM.FFM_AVAILABLE) {
-<a class="jxr_linenumber" name="L37" href="#L37">37</a>              <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">super</strong>.queryCpTime(cpu);
-<a class="jxr_linenumber" name="L38" href="#L38">38</a>          }
-<a class="jxr_linenumber" name="L39" href="#L39">39</a>          <em class="jxr_comment">// On NetBSD, kern.cp_time with a third MIB element gives per-CPU data</em>
-<a class="jxr_linenumber" name="L40" href="#L40">40</a>          <strong class="jxr_keyword">int</strong>[] mib = cpu &lt; 0 ? <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">int</strong>[] { CTL_KERN, KERN_CP_TIME } : <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">int</strong>[] { CTL_KERN, KERN_CP_TIME, cpu };
-<a class="jxr_linenumber" name="L41" href="#L41">41</a>          MemorySegment m = NetBsdSysctlUtilFFM.sysctl(mib);
-<a class="jxr_linenumber" name="L42" href="#L42">42</a>          <strong class="jxr_keyword">return</strong> m == <strong class="jxr_keyword">null</strong> ? <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[0] : m.asSlice(0, m.byteSize() / Long.BYTES * Long.BYTES).toArray(JAVA_LONG);
-<a class="jxr_linenumber" name="L43" href="#L43">43</a>      }
-<a class="jxr_linenumber" name="L44" href="#L44">44</a>  
-<a class="jxr_linenumber" name="L45" href="#L45">45</a>      @Override
-<a class="jxr_linenumber" name="L46" href="#L46">46</a>      <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">double</strong>[] queryLoadAverage(<strong class="jxr_keyword">int</strong> nelem) {
-<a class="jxr_linenumber" name="L47" href="#L47">47</a>          <strong class="jxr_keyword">if</strong> (!NetBsdSysctlUtilFFM.FFM_AVAILABLE) {
-<a class="jxr_linenumber" name="L48" href="#L48">48</a>              <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">super</strong>.queryLoadAverage(nelem);
-<a class="jxr_linenumber" name="L49" href="#L49">49</a>          }
-<a class="jxr_linenumber" name="L50" href="#L50">50</a>          <strong class="jxr_keyword">double</strong>[] failed = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[nelem];
-<a class="jxr_linenumber" name="L51" href="#L51">51</a>          Arrays.fill(failed, -1d);
-<a class="jxr_linenumber" name="L52" href="#L52">52</a>          <strong class="jxr_keyword">return</strong> callInArenaOrDefault(arena -&gt; {
-<a class="jxr_linenumber" name="L53" href="#L53">53</a>              MemorySegment loadavg = arena.allocate(JAVA_DOUBLE, nelem);
-<a class="jxr_linenumber" name="L54" href="#L54">54</a>              <strong class="jxr_keyword">if</strong> (NetBsdLibcFunctions.getloadavg(loadavg, nelem) &lt; nelem) {
-<a class="jxr_linenumber" name="L55" href="#L55">55</a>                  <strong class="jxr_keyword">return</strong> failed;
-<a class="jxr_linenumber" name="L56" href="#L56">56</a>              }
-<a class="jxr_linenumber" name="L57" href="#L57">57</a>              <strong class="jxr_keyword">return</strong> loadavg.toArray(JAVA_DOUBLE);
-<a class="jxr_linenumber" name="L58" href="#L58">58</a>          }, LOG, WARN, <span class="jxr_string">"Failed getloadavg"</span>, failed);
-<a class="jxr_linenumber" name="L59" href="#L59">59</a>      }
-<a class="jxr_linenumber" name="L60" href="#L60">60</a>  }
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>      <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">boolean</strong> hasNativeCpTime() {
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>          <strong class="jxr_keyword">return</strong> NetBsdSysctlUtilFFM.FFM_AVAILABLE;
+<a class="jxr_linenumber" name="L37" href="#L37">37</a>      }
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>  
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>      @Override
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>      <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">long</strong>[] queryCpTime(<strong class="jxr_keyword">int</strong> cpu) {
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>          <strong class="jxr_keyword">if</strong> (!NetBsdSysctlUtilFFM.FFM_AVAILABLE) {
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>              <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">super</strong>.queryCpTime(cpu);
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>          }
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>          <em class="jxr_comment">// On NetBSD, kern.cp_time with a third MIB element gives per-CPU data</em>
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>          <strong class="jxr_keyword">int</strong>[] mib = cpu &lt; 0 ? <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">int</strong>[] { CTL_KERN, KERN_CP_TIME } : <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">int</strong>[] { CTL_KERN, KERN_CP_TIME, cpu };
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>          MemorySegment m = NetBsdSysctlUtilFFM.sysctl(mib);
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>          <strong class="jxr_keyword">return</strong> m == <strong class="jxr_keyword">null</strong> ? <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[0] : m.asSlice(0, m.byteSize() / Long.BYTES * Long.BYTES).toArray(JAVA_LONG);
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>      }
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>  
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>      @Override
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>      <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">double</strong>[] queryLoadAverage(<strong class="jxr_keyword">int</strong> nelem) {
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>          <strong class="jxr_keyword">if</strong> (!NetBsdSysctlUtilFFM.FFM_AVAILABLE) {
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>              <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">super</strong>.queryLoadAverage(nelem);
+<a class="jxr_linenumber" name="L54" href="#L54">54</a>          }
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>          <strong class="jxr_keyword">double</strong>[] failed = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[nelem];
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>          Arrays.fill(failed, -1d);
+<a class="jxr_linenumber" name="L57" href="#L57">57</a>          <strong class="jxr_keyword">return</strong> callInArenaOrDefault(arena -&gt; {
+<a class="jxr_linenumber" name="L58" href="#L58">58</a>              MemorySegment loadavg = arena.allocate(JAVA_DOUBLE, nelem);
+<a class="jxr_linenumber" name="L59" href="#L59">59</a>              <strong class="jxr_keyword">if</strong> (NetBsdLibcFunctions.getloadavg(loadavg, nelem) &lt; nelem) {
+<a class="jxr_linenumber" name="L60" href="#L60">60</a>                  <strong class="jxr_keyword">return</strong> failed;
+<a class="jxr_linenumber" name="L61" href="#L61">61</a>              }
+<a class="jxr_linenumber" name="L62" href="#L62">62</a>              <strong class="jxr_keyword">return</strong> loadavg.toArray(JAVA_DOUBLE);
+<a class="jxr_linenumber" name="L63" href="#L63">63</a>          }, LOG, WARN, <span class="jxr_string">"Failed getloadavg"</span>, failed);
+<a class="jxr_linenumber" name="L64" href="#L64">64</a>      }
+<a class="jxr_linenumber" name="L65" href="#L65">65</a>  }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

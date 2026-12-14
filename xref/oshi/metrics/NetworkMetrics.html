@@ -171,7 +171,7 @@
 <a class="jxr_linenumber" name="L163" href="#L163">163</a>             <strong class="jxr_keyword">synchronized</strong> (<strong class="jxr_keyword">this</strong>) {
 <a class="jxr_linenumber" name="L164" href="#L164">164</a>                 <strong class="jxr_keyword">long</strong> now = System.currentTimeMillis();
 <a class="jxr_linenumber" name="L165" href="#L165">165</a>                 <strong class="jxr_keyword">if</strong> (now - cacheTimestamp &gt; CACHE_TTL_MS) {
-<a class="jxr_linenumber" name="L166" href="#L166">166</a>                     List&lt;IPConnection&gt; connections = ipStats.getConnections();
+<a class="jxr_linenumber" name="L166" href="#L166">166</a>                     List&lt;IPConnection&gt; connections = ipStats.getConnections(false);
 <a class="jxr_linenumber" name="L167" href="#L167">167</a>                     Map&lt;TcpState, Long&gt; tcp = <strong class="jxr_keyword">new</strong> EnumMap&lt;&gt;(TcpState.<strong class="jxr_keyword">class</strong>);
 <a class="jxr_linenumber" name="L168" href="#L168">168</a>                     <strong class="jxr_keyword">long</strong> udp = 0;
 <a class="jxr_linenumber" name="L169" href="#L169">169</a>                     <strong class="jxr_keyword">for</strong> (IPConnection conn : connections) {

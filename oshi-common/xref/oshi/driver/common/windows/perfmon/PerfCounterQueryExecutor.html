@@ -110,25 +110,33 @@
 <a class="jxr_linenumber" name="L102" href="#L102">102</a>     <strong class="jxr_keyword">boolean</strong> isPerfDiskDisabled();
 <a class="jxr_linenumber" name="L103" href="#L103">103</a> 
 <a class="jxr_linenumber" name="L104" href="#L104">104</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L105" href="#L105">105</a> <em class="jxr_javadoccomment">     * Returns whether the OS is Windows 7 or greater.</em>
+<a class="jxr_linenumber" name="L105" href="#L105">105</a> <em class="jxr_javadoccomment">     * Opens a PDH query to hold open across reads, for {@link PreparedCounterQuery}.</em>
 <a class="jxr_linenumber" name="L106" href="#L106">106</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L107" href="#L107">107</a> <em class="jxr_javadoccomment">     * @return true if Windows 7+</em>
+<a class="jxr_linenumber" name="L107" href="#L107">107</a> <em class="jxr_javadoccomment">     * @return the open query, or {@code null} if it could not be opened</em>
 <a class="jxr_linenumber" name="L108" href="#L108">108</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L109" href="#L109">109</a>     <strong class="jxr_keyword">boolean</strong> isWin7OrGreater();
-<a class="jxr_linenumber" name="L110" href="#L110">110</a> 
-<a class="jxr_linenumber" name="L111" href="#L111">111</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L112" href="#L112">112</a> <em class="jxr_javadoccomment">     * Reads and parses a block of performance data straight from the registry, bypassing the performance counter</em>
-<a class="jxr_linenumber" name="L113" href="#L113">113</a> <em class="jxr_javadoccomment">     * subsystem.</em>
+<a class="jxr_linenumber" name="L109" href="#L109">109</a>     @Nullable
+<a class="jxr_linenumber" name="L110" href="#L110">110</a>     <a name="PdhQuerySession" href="../../../../../oshi/driver/common/windows/perfmon/PdhQuerySession.html#PdhQuerySession">PdhQuerySession</a> openSession();
+<a class="jxr_linenumber" name="L111" href="#L111">111</a> 
+<a class="jxr_linenumber" name="L112" href="#L112">112</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L113" href="#L113">113</a> <em class="jxr_javadoccomment">     * Returns whether the OS is Windows 7 or greater.</em>
 <a class="jxr_linenumber" name="L114" href="#L114">114</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L115" href="#L115">115</a> <em class="jxr_javadoccomment">     * @param &lt;T&gt;         The counter enum type. Its first constant names the instance; the rest name counters.</em>
-<a class="jxr_linenumber" name="L116" href="#L116">116</a> <em class="jxr_javadoccomment">     * @param objectName  The counter object to fetch</em>
-<a class="jxr_linenumber" name="L117" href="#L117">117</a> <em class="jxr_javadoccomment">     * @param counterEnum Which counters to return data for</em>
-<a class="jxr_linenumber" name="L118" href="#L118">118</a> <em class="jxr_javadoccomment">     * @return A triplet of the per-instance counter maps, the timestamp in 100nSec units of the Windows 1601 epoch, and</em>
-<a class="jxr_linenumber" name="L119" href="#L119">119</a> <em class="jxr_javadoccomment">     *         the same timestamp in milliseconds of the 1970 epoch; or null if the object could not be read</em>
-<a class="jxr_linenumber" name="L120" href="#L120">120</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L121" href="#L121">121</a>     &lt;T <strong class="jxr_keyword">extends</strong> Enum&lt;T&gt; &amp; PdhCounterWildcardProperty&gt; @Nullable Triplet&lt;List&lt;Map&lt;T, Object&gt;&gt;, Long, Long&gt; readPerfDataFromRegistry(
-<a class="jxr_linenumber" name="L122" href="#L122">122</a>             String objectName, Class&lt;T&gt; counterEnum);
-<a class="jxr_linenumber" name="L123" href="#L123">123</a> }
+<a class="jxr_linenumber" name="L115" href="#L115">115</a> <em class="jxr_javadoccomment">     * @return true if Windows 7+</em>
+<a class="jxr_linenumber" name="L116" href="#L116">116</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L117" href="#L117">117</a>     <strong class="jxr_keyword">boolean</strong> isWin7OrGreater();
+<a class="jxr_linenumber" name="L118" href="#L118">118</a> 
+<a class="jxr_linenumber" name="L119" href="#L119">119</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L120" href="#L120">120</a> <em class="jxr_javadoccomment">     * Reads and parses a block of performance data straight from the registry, bypassing the performance counter</em>
+<a class="jxr_linenumber" name="L121" href="#L121">121</a> <em class="jxr_javadoccomment">     * subsystem.</em>
+<a class="jxr_linenumber" name="L122" href="#L122">122</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L123" href="#L123">123</a> <em class="jxr_javadoccomment">     * @param &lt;T&gt;         The counter enum type. Its first constant names the instance; the rest name counters.</em>
+<a class="jxr_linenumber" name="L124" href="#L124">124</a> <em class="jxr_javadoccomment">     * @param objectName  The counter object to fetch</em>
+<a class="jxr_linenumber" name="L125" href="#L125">125</a> <em class="jxr_javadoccomment">     * @param counterEnum Which counters to return data for</em>
+<a class="jxr_linenumber" name="L126" href="#L126">126</a> <em class="jxr_javadoccomment">     * @return A triplet of the per-instance counter maps, the timestamp in 100nSec units of the Windows 1601 epoch, and</em>
+<a class="jxr_linenumber" name="L127" href="#L127">127</a> <em class="jxr_javadoccomment">     *         the same timestamp in milliseconds of the 1970 epoch; or null if the object could not be read</em>
+<a class="jxr_linenumber" name="L128" href="#L128">128</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L129" href="#L129">129</a>     &lt;T <strong class="jxr_keyword">extends</strong> Enum&lt;T&gt; &amp; PdhCounterWildcardProperty&gt; @Nullable Triplet&lt;List&lt;Map&lt;T, Object&gt;&gt;, Long, Long&gt; readPerfDataFromRegistry(
+<a class="jxr_linenumber" name="L130" href="#L130">130</a>             String objectName, Class&lt;T&gt; counterEnum);
+<a class="jxr_linenumber" name="L131" href="#L131">131</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

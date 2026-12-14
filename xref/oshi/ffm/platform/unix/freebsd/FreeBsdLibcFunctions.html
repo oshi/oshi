@@ -33,10 +33,10 @@
 <a class="jxr_linenumber" name="L25" href="#L25">25</a>  <em class="jxr_javadoccomment">/**</em>
 <a class="jxr_linenumber" name="L26" href="#L26">26</a>  <em class="jxr_javadoccomment"> * FFM bindings for FreeBSD libc functions used by OSHI.</em>
 <a class="jxr_linenumber" name="L27" href="#L27">27</a>  <em class="jxr_javadoccomment"> * &lt;p&gt;</em>
-<a class="jxr_linenumber" name="L28" href="#L28">28</a>  <em class="jxr_javadoccomment"> * Covers {@code sysctl} with an int MIB, {@code sysctlbyname}, {@code getloadavg}, {@code thr_self}, the {@code utmpx}</em>
-<a class="jxr_linenumber" name="L29" href="#L29">29</a>  <em class="jxr_javadoccomment"> * family, and the {@code getaddrinfo}/{@code freeaddrinfo}/{@code gai_strerror} surface used by network params. The</em>
-<a class="jxr_linenumber" name="L30" href="#L30">30</a>  <em class="jxr_javadoccomment"> * POSIX bindings ({@code getpid}, {@code getrlimit}, {@code gethostname}) are inherited from</em>
-<a class="jxr_linenumber" name="L31" href="#L31">31</a>  <em class="jxr_javadoccomment"> * {@link PosixLibcFunctions}.</em>
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>  <em class="jxr_javadoccomment"> * Covers {@code sysctl} with an int MIB, {@code sysctlbyname}, {@code sysctlnametomib}, {@code getloadavg},</em>
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>  <em class="jxr_javadoccomment"> * {@code thr_self}, the {@code utmpx} family, and the {@code getaddrinfo}/{@code freeaddrinfo}/{@code gai_strerror}</em>
+<a class="jxr_linenumber" name="L30" href="#L30">30</a>  <em class="jxr_javadoccomment"> * surface used by network params. The POSIX bindings ({@code getpid}, {@code getrlimit}, {@code gethostname}) are</em>
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>  <em class="jxr_javadoccomment"> * inherited from {@link PosixLibcFunctions}.</em>
 <a class="jxr_linenumber" name="L32" href="#L32">32</a>  <em class="jxr_javadoccomment"> */</em>
 <a class="jxr_linenumber" name="L33" href="#L33">33</a>  <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">class</strong> <a name="FreeBsdLibcFunctions" href="../../../../../oshi/ffm/platform/unix/freebsd/FreeBsdLibcFunctions.html#FreeBsdLibcFunctions">FreeBsdLibcFunctions</a> <strong class="jxr_keyword">extends</strong> <a name="PosixLibcFunctions" href="../../../../../oshi/ffm/platform/unix/PosixLibcFunctions.html#PosixLibcFunctions">PosixLibcFunctions</a> {
 <a class="jxr_linenumber" name="L34" href="#L34">34</a>  
@@ -366,7 +366,26 @@
 <a class="jxr_linenumber" name="L358" href="#L358">358</a>         <strong class="jxr_keyword">return</strong> (<strong class="jxr_keyword">int</strong>) sysctl.invokeExact(callState, name, namelen, oldp, oldlenp, newp, newlen);
 <a class="jxr_linenumber" name="L359" href="#L359">359</a>     }
 <a class="jxr_linenumber" name="L360" href="#L360">360</a> 
-<a class="jxr_linenumber" name="L361" href="#L361">361</a> }
+<a class="jxr_linenumber" name="L361" href="#L361">361</a>     <em class="jxr_comment">// int sysctlnametomib(const char *name, int *mibp, size_t *sizep);</em>
+<a class="jxr_linenumber" name="L362" href="#L362">362</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> MethodHandle sysctlnametomib = LINKER.downcallHandle(LIBC.findOrThrow(<span class="jxr_string">"sysctlnametomib"</span>),
+<a class="jxr_linenumber" name="L363" href="#L363">363</a>             FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+<a class="jxr_linenumber" name="L364" href="#L364">364</a> 
+<a class="jxr_linenumber" name="L365" href="#L365">365</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L366" href="#L366">366</a> <em class="jxr_javadoccomment">     * Calls {@code sysctlnametomib(name, mibp, sizep)}, which looks up the MIB of a sysctl name, so that a table such</em>
+<a class="jxr_linenumber" name="L367" href="#L367">367</a> <em class="jxr_javadoccomment">     * as {@code vm.swap_info} can be read entry by entry by appending the entry's index.</em>
+<a class="jxr_linenumber" name="L368" href="#L368">368</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L369" href="#L369">369</a> <em class="jxr_javadoccomment">     * @param name  sysctl name segment (null-terminated UTF-8)</em>
+<a class="jxr_linenumber" name="L370" href="#L370">370</a> <em class="jxr_javadoccomment">     * @param mibp  output array of ints for the MIB</em>
+<a class="jxr_linenumber" name="L371" href="#L371">371</a> <em class="jxr_javadoccomment">     * @param sizep pointer to a {@code size_t}: on input, the capacity of {@code mibp} in ints; on output, the MIB's</em>
+<a class="jxr_linenumber" name="L372" href="#L372">372</a> <em class="jxr_javadoccomment">     *              length</em>
+<a class="jxr_linenumber" name="L373" href="#L373">373</a> <em class="jxr_javadoccomment">     * @return 0 on success, -1 on error</em>
+<a class="jxr_linenumber" name="L374" href="#L374">374</a> <em class="jxr_javadoccomment">     * @throws Throwable on FFM invocation error</em>
+<a class="jxr_linenumber" name="L375" href="#L375">375</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L376" href="#L376">376</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> sysctlnametomib(MemorySegment name, MemorySegment mibp, MemorySegment sizep) <strong class="jxr_keyword">throws</strong> Throwable {
+<a class="jxr_linenumber" name="L377" href="#L377">377</a>         <strong class="jxr_keyword">return</strong> (<strong class="jxr_keyword">int</strong>) sysctlnametomib.invokeExact(name, mibp, sizep);
+<a class="jxr_linenumber" name="L378" href="#L378">378</a>     }
+<a class="jxr_linenumber" name="L379" href="#L379">379</a> 
+<a class="jxr_linenumber" name="L380" href="#L380">380</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

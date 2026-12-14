@@ -121,8 +121,8 @@
 <a class="jxr_linenumber" name="L113" href="#L113">113</a>         <strong class="jxr_keyword">return</strong> callInArenaOrDefault(arena -&gt; {
 <a class="jxr_linenumber" name="L114" href="#L114">114</a>             <strong class="jxr_keyword">int</strong> capacity = proc_listpids(type, typeinfo, MemorySegment.NULL, 0) / INT_SIZE + 10;
 <a class="jxr_linenumber" name="L115" href="#L115">115</a>             MemorySegment pidSegment = arena.allocate(JAVA_INT, capacity);
-<a class="jxr_linenumber" name="L116" href="#L116">116</a>             <strong class="jxr_keyword">int</strong> count = Math.max(0,
-<a class="jxr_linenumber" name="L117" href="#L117">117</a>                     Math.min(proc_listpids(type, typeinfo, pidSegment, capacity * INT_SIZE) / INT_SIZE, capacity));
+<a class="jxr_linenumber" name="L116" href="#L116">116</a>             <strong class="jxr_keyword">int</strong> count = Math.clamp(proc_listpids(type, typeinfo, pidSegment, capacity * INT_SIZE) / INT_SIZE, 0,
+<a class="jxr_linenumber" name="L117" href="#L117">117</a>                     capacity);
 <a class="jxr_linenumber" name="L118" href="#L118">118</a>             <strong class="jxr_keyword">return</strong> pidSegment.asSlice(0, (<strong class="jxr_keyword">long</strong>) count * INT_SIZE).toArray(JAVA_INT);
 <a class="jxr_linenumber" name="L119" href="#L119">119</a>         }, LOG, WARN, <span class="jxr_string">"Failed to query processes"</span>, <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">int</strong>[0]);
 <a class="jxr_linenumber" name="L120" href="#L120">120</a>     }

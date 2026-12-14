@@ -2,6 +2,7 @@ module:com.github.oshi.common
 oshi.annotation
 oshi.annotation.concurrent
 oshi.driver.common.mac
+oshi.driver.common.unix
 oshi.driver.common.unix.aix
 oshi.driver.common.unix.bsd
 oshi.driver.common.unix.bsd.disk

@@ -55,7 +55,7 @@
 <a class="jxr_linenumber" name="L47" href="#L47">47</a>  <em class="jxr_javadoccomment">     * @deprecated Use {@link HardwareAbstractionLayer#getVirtualization()}, which this method delegates to. It</em>
 <a class="jxr_linenumber" name="L48" href="#L48">48</a>  <em class="jxr_javadoccomment">     *             distinguishes "no signature found" from a detected platform without overloading the empty string.</em>
 <a class="jxr_linenumber" name="L49" href="#L49">49</a>  <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L50" href="#L50">50</a>      @Deprecated
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>      @Deprecated(since = <span class="jxr_string">"7.5.0"</span>)
 <a class="jxr_linenumber" name="L51" href="#L51">51</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> String identifyVM() {
 <a class="jxr_linenumber" name="L52" href="#L52">52</a>          HardwareAbstractionLayer hw = <strong class="jxr_keyword">new</strong> SystemInfo().getHardware();
 <a class="jxr_linenumber" name="L53" href="#L53">53</a>          Optional&lt;String&gt; virtualization = hw.getVirtualization();

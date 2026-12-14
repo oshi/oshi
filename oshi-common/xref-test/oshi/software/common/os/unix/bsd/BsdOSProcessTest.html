@@ -198,76 +198,91 @@
 <a class="jxr_linenumber" name="L190" href="#L190">190</a>     }
 <a class="jxr_linenumber" name="L191" href="#L191">191</a> 
 <a class="jxr_linenumber" name="L192" href="#L192">192</a>     @Test
-<a class="jxr_linenumber" name="L193" href="#L193">193</a>     <strong class="jxr_keyword">void</strong> testKernelTimeKeptWhenProcBecomesUnavailable() {
-<a class="jxr_linenumber" name="L194" href="#L194">194</a>         <em class="jxr_comment">// NetBSD and DragonFly split the times from /proc; ps has only their sum</em>
-<a class="jxr_linenumber" name="L195" href="#L195">195</a>         <strong class="jxr_keyword">long</strong>[][] reads = { { 3000L, 5000L }, {}, { 4000L, 5000L } };
-<a class="jxr_linenumber" name="L196" href="#L196">196</a>         <strong class="jxr_keyword">int</strong>[] call = { 0 };
-<a class="jxr_linenumber" name="L197" href="#L197">197</a>         BsdOSProcess proc = stubProcess(42, 42, <span class="jxr_string">""</span>, () -&gt; reads[Math.min(call[0]++, reads.length - 1)]);
-<a class="jxr_linenumber" name="L198" href="#L198">198</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:08.00"</span>));
-<a class="jxr_linenumber" name="L199" href="#L199">199</a>         assertThat(proc.getKernelTime(), is(3000L));
-<a class="jxr_linenumber" name="L200" href="#L200">200</a>         assertThat(proc.getUserTime(), is(5000L));
-<a class="jxr_linenumber" name="L201" href="#L201">201</a>         <em class="jxr_comment">// /proc is gone on the next update, and the ps total has grown by kernel time ps cannot attribute: keep the</em>
-<a class="jxr_linenumber" name="L202" href="#L202">202</a>         <em class="jxr_comment">// last split rather than count it as user time</em>
-<a class="jxr_linenumber" name="L203" href="#L203">203</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:09.00"</span>));
-<a class="jxr_linenumber" name="L204" href="#L204">204</a>         assertThat(proc.getKernelTime(), is(3000L));
-<a class="jxr_linenumber" name="L205" href="#L205">205</a>         assertThat(proc.getUserTime(), is(5000L));
-<a class="jxr_linenumber" name="L206" href="#L206">206</a>         <em class="jxr_comment">// /proc answers again, and the 1000 ms counts once, as kernel time</em>
-<a class="jxr_linenumber" name="L207" href="#L207">207</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:09.00"</span>));
-<a class="jxr_linenumber" name="L208" href="#L208">208</a>         assertThat(proc.getKernelTime(), is(4000L));
-<a class="jxr_linenumber" name="L209" href="#L209">209</a>         assertThat(proc.getUserTime(), is(5000L));
-<a class="jxr_linenumber" name="L210" href="#L210">210</a>     }
-<a class="jxr_linenumber" name="L211" href="#L211">211</a> 
-<a class="jxr_linenumber" name="L212" href="#L212">212</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L213" href="#L213">213</a> <em class="jxr_javadoccomment">     * A ps row missing its STATE column used to throw from charAt(0) partway through updateAttributes, leaving the</em>
-<a class="jxr_linenumber" name="L214" href="#L214">214</a> <em class="jxr_javadoccomment">     * process half-updated. An absent state now reads as OTHER and the rest of the row is still applied.</em>
-<a class="jxr_linenumber" name="L215" href="#L215">215</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L216" href="#L216">216</a>     @Test
-<a class="jxr_linenumber" name="L217" href="#L217">217</a>     <strong class="jxr_keyword">void</strong> testAbsentStateColumnYieldsOtherRatherThanThrowing() {
-<a class="jxr_linenumber" name="L218" href="#L218">218</a>         BsdOSProcess proc = stubProcess(42, 42);
-<a class="jxr_linenumber" name="L219" href="#L219">219</a>         Map&lt;BsdPsKeyword, String&gt; psMap = psRow(<span class="jxr_string">"0:09.78"</span>);
-<a class="jxr_linenumber" name="L220" href="#L220">220</a>         psMap.remove(BsdPsKeyword.STATE);
-<a class="jxr_linenumber" name="L221" href="#L221">221</a> 
-<a class="jxr_linenumber" name="L222" href="#L222">222</a>         assertThat(proc.updateAttributes(psMap), is(<strong class="jxr_keyword">true</strong>));
-<a class="jxr_linenumber" name="L223" href="#L223">223</a>         assertThat(proc.getState(), is(OSProcess.State.OTHER));
-<a class="jxr_linenumber" name="L224" href="#L224">224</a>         assertThat(proc.getParentProcessID(), is(1));
-<a class="jxr_linenumber" name="L225" href="#L225">225</a>         assertThat(proc.getUser(), is(<span class="jxr_string">"root"</span>));
-<a class="jxr_linenumber" name="L226" href="#L226">226</a>     }
-<a class="jxr_linenumber" name="L227" href="#L227">227</a> 
-<a class="jxr_linenumber" name="L228" href="#L228">228</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L229" href="#L229">229</a> <em class="jxr_javadoccomment">     * Absent string columns read as the empty string rather than null, which the OSProcess getters promise.</em>
+<a class="jxr_linenumber" name="L193" href="#L193">193</a>     <strong class="jxr_keyword">void</strong> testFirstProcSplitNeverLowersTheTotal() {
+<a class="jxr_linenumber" name="L194" href="#L194">194</a>         <em class="jxr_comment">// ps's sum and /proc's split are measured differently: on NetBSD a split totalling 8580 ms followed a ps sum of</em>
+<a class="jxr_linenumber" name="L195" href="#L195">195</a>         <em class="jxr_comment">// 8620 ms. Kernel time comes from the split; user time keeps the total from going backwards.</em>
+<a class="jxr_linenumber" name="L196" href="#L196">196</a>         <strong class="jxr_keyword">long</strong>[][] reads = { {}, { 1580L, 7000L } };
+<a class="jxr_linenumber" name="L197" href="#L197">197</a>         <strong class="jxr_keyword">int</strong>[] call = { 0 };
+<a class="jxr_linenumber" name="L198" href="#L198">198</a>         BsdOSProcess proc = stubProcess(42, 42, <span class="jxr_string">""</span>, () -&gt; reads[Math.min(call[0]++, reads.length - 1)]);
+<a class="jxr_linenumber" name="L199" href="#L199">199</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:08.62"</span>));
+<a class="jxr_linenumber" name="L200" href="#L200">200</a>         assertThat(proc.getUserTime(), is(8620L));
+<a class="jxr_linenumber" name="L201" href="#L201">201</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:08.62"</span>));
+<a class="jxr_linenumber" name="L202" href="#L202">202</a>         assertThat(proc.getKernelTime(), is(1580L));
+<a class="jxr_linenumber" name="L203" href="#L203">203</a>         assertThat(proc.getUserTime(), is(7040L));
+<a class="jxr_linenumber" name="L204" href="#L204">204</a>         assertThat(proc.getKernelTime() + proc.getUserTime(), is(8620L));
+<a class="jxr_linenumber" name="L205" href="#L205">205</a>     }
+<a class="jxr_linenumber" name="L206" href="#L206">206</a> 
+<a class="jxr_linenumber" name="L207" href="#L207">207</a>     @Test
+<a class="jxr_linenumber" name="L208" href="#L208">208</a>     <strong class="jxr_keyword">void</strong> testKernelTimeKeptWhenProcBecomesUnavailable() {
+<a class="jxr_linenumber" name="L209" href="#L209">209</a>         <em class="jxr_comment">// NetBSD and DragonFly split the times from /proc; ps has only their sum</em>
+<a class="jxr_linenumber" name="L210" href="#L210">210</a>         <strong class="jxr_keyword">long</strong>[][] reads = { { 3000L, 5000L }, {}, { 4000L, 5000L } };
+<a class="jxr_linenumber" name="L211" href="#L211">211</a>         <strong class="jxr_keyword">int</strong>[] call = { 0 };
+<a class="jxr_linenumber" name="L212" href="#L212">212</a>         BsdOSProcess proc = stubProcess(42, 42, <span class="jxr_string">""</span>, () -&gt; reads[Math.min(call[0]++, reads.length - 1)]);
+<a class="jxr_linenumber" name="L213" href="#L213">213</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:08.00"</span>));
+<a class="jxr_linenumber" name="L214" href="#L214">214</a>         assertThat(proc.getKernelTime(), is(3000L));
+<a class="jxr_linenumber" name="L215" href="#L215">215</a>         assertThat(proc.getUserTime(), is(5000L));
+<a class="jxr_linenumber" name="L216" href="#L216">216</a>         <em class="jxr_comment">// /proc is gone on the next update, and the ps total has grown by kernel time ps cannot attribute: keep the</em>
+<a class="jxr_linenumber" name="L217" href="#L217">217</a>         <em class="jxr_comment">// last split rather than count it as user time</em>
+<a class="jxr_linenumber" name="L218" href="#L218">218</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:09.00"</span>));
+<a class="jxr_linenumber" name="L219" href="#L219">219</a>         assertThat(proc.getKernelTime(), is(3000L));
+<a class="jxr_linenumber" name="L220" href="#L220">220</a>         assertThat(proc.getUserTime(), is(5000L));
+<a class="jxr_linenumber" name="L221" href="#L221">221</a>         <em class="jxr_comment">// /proc answers again, and the 1000 ms counts once, as kernel time</em>
+<a class="jxr_linenumber" name="L222" href="#L222">222</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:09.00"</span>));
+<a class="jxr_linenumber" name="L223" href="#L223">223</a>         assertThat(proc.getKernelTime(), is(4000L));
+<a class="jxr_linenumber" name="L224" href="#L224">224</a>         assertThat(proc.getUserTime(), is(5000L));
+<a class="jxr_linenumber" name="L225" href="#L225">225</a>     }
+<a class="jxr_linenumber" name="L226" href="#L226">226</a> 
+<a class="jxr_linenumber" name="L227" href="#L227">227</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L228" href="#L228">228</a> <em class="jxr_javadoccomment">     * A ps row missing its STATE column used to throw from charAt(0) partway through updateAttributes, leaving the</em>
+<a class="jxr_linenumber" name="L229" href="#L229">229</a> <em class="jxr_javadoccomment">     * process half-updated. An absent state now reads as OTHER and the rest of the row is still applied.</em>
 <a class="jxr_linenumber" name="L230" href="#L230">230</a> <em class="jxr_javadoccomment">     */</em>
 <a class="jxr_linenumber" name="L231" href="#L231">231</a>     @Test
-<a class="jxr_linenumber" name="L232" href="#L232">232</a>     <strong class="jxr_keyword">void</strong> testAbsentStringColumnsReadAsEmpty() {
+<a class="jxr_linenumber" name="L232" href="#L232">232</a>     <strong class="jxr_keyword">void</strong> testAbsentStateColumnYieldsOtherRatherThanThrowing() {
 <a class="jxr_linenumber" name="L233" href="#L233">233</a>         BsdOSProcess proc = stubProcess(42, 42);
 <a class="jxr_linenumber" name="L234" href="#L234">234</a>         Map&lt;BsdPsKeyword, String&gt; psMap = psRow(<span class="jxr_string">"0:09.78"</span>);
-<a class="jxr_linenumber" name="L235" href="#L235">235</a>         psMap.remove(BsdPsKeyword.USER);
-<a class="jxr_linenumber" name="L236" href="#L236">236</a>         psMap.remove(BsdPsKeyword.UID);
-<a class="jxr_linenumber" name="L237" href="#L237">237</a> 
-<a class="jxr_linenumber" name="L238" href="#L238">238</a>         assertThat(proc.updateAttributes(psMap), is(<strong class="jxr_keyword">true</strong>));
-<a class="jxr_linenumber" name="L239" href="#L239">239</a>         assertThat(proc.getUser(), is(<span class="jxr_string">""</span>));
-<a class="jxr_linenumber" name="L240" href="#L240">240</a>         assertThat(proc.getUserID(), is(<span class="jxr_string">""</span>));
+<a class="jxr_linenumber" name="L235" href="#L235">235</a>         psMap.remove(BsdPsKeyword.STATE);
+<a class="jxr_linenumber" name="L236" href="#L236">236</a> 
+<a class="jxr_linenumber" name="L237" href="#L237">237</a>         assertThat(proc.updateAttributes(psMap), is(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L238" href="#L238">238</a>         assertThat(proc.getState(), is(OSProcess.State.OTHER));
+<a class="jxr_linenumber" name="L239" href="#L239">239</a>         assertThat(proc.getParentProcessID(), is(1));
+<a class="jxr_linenumber" name="L240" href="#L240">240</a>         assertThat(proc.getUser(), is(<span class="jxr_string">"root"</span>));
 <a class="jxr_linenumber" name="L241" href="#L241">241</a>     }
 <a class="jxr_linenumber" name="L242" href="#L242">242</a> 
-<a class="jxr_linenumber" name="L243" href="#L243">243</a>     @Test
-<a class="jxr_linenumber" name="L244" href="#L244">244</a>     <strong class="jxr_keyword">void</strong> testPathFromKernelWithNameFromItsLastElement() {
-<a class="jxr_linenumber" name="L245" href="#L245">245</a>         BsdOSProcess proc = stubProcess(42, 42, <span class="jxr_string">"/usr/local/openjdk25/bin/java"</span>);
-<a class="jxr_linenumber" name="L246" href="#L246">246</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:09.78"</span>));
-<a class="jxr_linenumber" name="L247" href="#L247">247</a>         assertThat(proc.getPath(), is(<span class="jxr_string">"/usr/local/openjdk25/bin/java"</span>));
-<a class="jxr_linenumber" name="L248" href="#L248">248</a>         assertThat(proc.getName(), is(<span class="jxr_string">"java"</span>));
-<a class="jxr_linenumber" name="L249" href="#L249">249</a>     }
-<a class="jxr_linenumber" name="L250" href="#L250">250</a> 
-<a class="jxr_linenumber" name="L251" href="#L251">251</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L252" href="#L252">252</a> <em class="jxr_javadoccomment">     * Kernel processes have no executable, and FreeBSD reports none for one whose file was deleted; the command name</em>
-<a class="jxr_linenumber" name="L253" href="#L253">253</a> <em class="jxr_javadoccomment">     * from ps is then both the path and the name.</em>
-<a class="jxr_linenumber" name="L254" href="#L254">254</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L255" href="#L255">255</a>     @Test
-<a class="jxr_linenumber" name="L256" href="#L256">256</a>     <strong class="jxr_keyword">void</strong> testPathFallsBackToCommandName() {
-<a class="jxr_linenumber" name="L257" href="#L257">257</a>         BsdOSProcess proc = stubProcess(42, 42);
-<a class="jxr_linenumber" name="L258" href="#L258">258</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:09.78"</span>));
-<a class="jxr_linenumber" name="L259" href="#L259">259</a>         assertThat(proc.getPath(), is(<span class="jxr_string">"java"</span>));
-<a class="jxr_linenumber" name="L260" href="#L260">260</a>         assertThat(proc.getName(), is(<span class="jxr_string">"java"</span>));
-<a class="jxr_linenumber" name="L261" href="#L261">261</a>     }
-<a class="jxr_linenumber" name="L262" href="#L262">262</a> }
+<a class="jxr_linenumber" name="L243" href="#L243">243</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L244" href="#L244">244</a> <em class="jxr_javadoccomment">     * Absent string columns read as the empty string rather than null, which the OSProcess getters promise.</em>
+<a class="jxr_linenumber" name="L245" href="#L245">245</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L246" href="#L246">246</a>     @Test
+<a class="jxr_linenumber" name="L247" href="#L247">247</a>     <strong class="jxr_keyword">void</strong> testAbsentStringColumnsReadAsEmpty() {
+<a class="jxr_linenumber" name="L248" href="#L248">248</a>         BsdOSProcess proc = stubProcess(42, 42);
+<a class="jxr_linenumber" name="L249" href="#L249">249</a>         Map&lt;BsdPsKeyword, String&gt; psMap = psRow(<span class="jxr_string">"0:09.78"</span>);
+<a class="jxr_linenumber" name="L250" href="#L250">250</a>         psMap.remove(BsdPsKeyword.USER);
+<a class="jxr_linenumber" name="L251" href="#L251">251</a>         psMap.remove(BsdPsKeyword.UID);
+<a class="jxr_linenumber" name="L252" href="#L252">252</a> 
+<a class="jxr_linenumber" name="L253" href="#L253">253</a>         assertThat(proc.updateAttributes(psMap), is(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L254" href="#L254">254</a>         assertThat(proc.getUser(), is(<span class="jxr_string">""</span>));
+<a class="jxr_linenumber" name="L255" href="#L255">255</a>         assertThat(proc.getUserID(), is(<span class="jxr_string">""</span>));
+<a class="jxr_linenumber" name="L256" href="#L256">256</a>     }
+<a class="jxr_linenumber" name="L257" href="#L257">257</a> 
+<a class="jxr_linenumber" name="L258" href="#L258">258</a>     @Test
+<a class="jxr_linenumber" name="L259" href="#L259">259</a>     <strong class="jxr_keyword">void</strong> testPathFromKernelWithNameFromItsLastElement() {
+<a class="jxr_linenumber" name="L260" href="#L260">260</a>         BsdOSProcess proc = stubProcess(42, 42, <span class="jxr_string">"/usr/local/openjdk25/bin/java"</span>);
+<a class="jxr_linenumber" name="L261" href="#L261">261</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:09.78"</span>));
+<a class="jxr_linenumber" name="L262" href="#L262">262</a>         assertThat(proc.getPath(), is(<span class="jxr_string">"/usr/local/openjdk25/bin/java"</span>));
+<a class="jxr_linenumber" name="L263" href="#L263">263</a>         assertThat(proc.getName(), is(<span class="jxr_string">"java"</span>));
+<a class="jxr_linenumber" name="L264" href="#L264">264</a>     }
+<a class="jxr_linenumber" name="L265" href="#L265">265</a> 
+<a class="jxr_linenumber" name="L266" href="#L266">266</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L267" href="#L267">267</a> <em class="jxr_javadoccomment">     * Kernel processes have no executable, and FreeBSD reports none for one whose file was deleted; the command name</em>
+<a class="jxr_linenumber" name="L268" href="#L268">268</a> <em class="jxr_javadoccomment">     * from ps is then both the path and the name.</em>
+<a class="jxr_linenumber" name="L269" href="#L269">269</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L270" href="#L270">270</a>     @Test
+<a class="jxr_linenumber" name="L271" href="#L271">271</a>     <strong class="jxr_keyword">void</strong> testPathFallsBackToCommandName() {
+<a class="jxr_linenumber" name="L272" href="#L272">272</a>         BsdOSProcess proc = stubProcess(42, 42);
+<a class="jxr_linenumber" name="L273" href="#L273">273</a>         proc.updateAttributes(psRow(<span class="jxr_string">"0:09.78"</span>));
+<a class="jxr_linenumber" name="L274" href="#L274">274</a>         assertThat(proc.getPath(), is(<span class="jxr_string">"java"</span>));
+<a class="jxr_linenumber" name="L275" href="#L275">275</a>         assertThat(proc.getName(), is(<span class="jxr_string">"java"</span>));
+<a class="jxr_linenumber" name="L276" href="#L276">276</a>     }
+<a class="jxr_linenumber" name="L277" href="#L277">277</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

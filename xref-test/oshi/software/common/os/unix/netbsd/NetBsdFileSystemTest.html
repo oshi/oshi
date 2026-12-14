@@ -21,21 +21,27 @@
 <a class="jxr_linenumber" name="L13" href="#L13">13</a>  
 <a class="jxr_linenumber" name="L14" href="#L14">14</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.Test;
 <a class="jxr_linenumber" name="L15" href="#L15">15</a>  
-<a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">class</strong> <a name="NetBsdFileSystemTest" href="../../../../../../oshi/software/common/os/unix/netbsd/NetBsdFileSystemTest.html#NetBsdFileSystemTest">NetBsdFileSystemTest</a> {
+<a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">import</strong> oshi.util.tuples.Pair;
 <a class="jxr_linenumber" name="L17" href="#L17">17</a>  
-<a class="jxr_linenumber" name="L18" href="#L18">18</a>      @Test
-<a class="jxr_linenumber" name="L19" href="#L19">19</a>      <strong class="jxr_keyword">void</strong> testParsePstatTotalFiles() {
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>          <em class="jxr_comment">// Captured from pstat -T on NetBSD 10.1, run as an unprivileged user</em>
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>          List&lt;String&gt; lines = Arrays.asList(<span class="jxr_string">"1100/10000 files"</span>, <span class="jxr_string">" 747531 vnodes"</span>, <span class="jxr_string">"no swap devices configured"</span>);
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>          assertThat(NetBsdFileSystem.parsePstatTotalFiles(lines), is(1100L));
-<a class="jxr_linenumber" name="L23" href="#L23">23</a>          <em class="jxr_comment">// Each count is printed with %3d, so a small one is padded</em>
-<a class="jxr_linenumber" name="L24" href="#L24">24</a>          assertThat(NetBsdFileSystem.parsePstatTotalFiles(Arrays.asList(<span class="jxr_string">" 42/100 files"</span>)), is(42L));
-<a class="jxr_linenumber" name="L25" href="#L25">25</a>          <em class="jxr_comment">// The vnode line has no slash, and the open-files header from pstat -f is a different count</em>
-<a class="jxr_linenumber" name="L26" href="#L26">26</a>          assertThat(NetBsdFileSystem.parsePstatTotalFiles(Arrays.asList(<span class="jxr_string">" 747531 vnodes"</span>, <span class="jxr_string">"179/10000 open files"</span>)),
-<a class="jxr_linenumber" name="L27" href="#L27">27</a>                  is(0L));
-<a class="jxr_linenumber" name="L28" href="#L28">28</a>          assertThat(NetBsdFileSystem.parsePstatTotalFiles(Collections.emptyList()), is(0L));
-<a class="jxr_linenumber" name="L29" href="#L29">29</a>      }
-<a class="jxr_linenumber" name="L30" href="#L30">30</a>  }
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">class</strong> <a name="NetBsdFileSystemTest" href="../../../../../../oshi/software/common/os/unix/netbsd/NetBsdFileSystemTest.html#NetBsdFileSystemTest">NetBsdFileSystemTest</a> {
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>  
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>      @Test
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>      <strong class="jxr_keyword">void</strong> testParsePstatTotalFiles() {
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>          <em class="jxr_comment">// Captured from pstat -T on NetBSD 10.1, run as an unprivileged user</em>
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>          List&lt;String&gt; lines = Arrays.asList(<span class="jxr_string">"1100/10000 files"</span>, <span class="jxr_string">" 747531 vnodes"</span>, <span class="jxr_string">"no swap devices configured"</span>);
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>          assertCounts(NetBsdFileSystem.parsePstatFiles(lines), 1100L, 10_000L);
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>          <em class="jxr_comment">// Each count is printed with %3d, so a small one is padded</em>
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>          assertCounts(NetBsdFileSystem.parsePstatFiles(Arrays.asList(<span class="jxr_string">" 42/100 files"</span>)), 42L, 100L);
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>          <em class="jxr_comment">// The vnode line has no slash, and the open-files header from pstat -f is a different count</em>
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>          assertCounts(NetBsdFileSystem.parsePstatFiles(Arrays.asList(<span class="jxr_string">" 747531 vnodes"</span>, <span class="jxr_string">"179/10000 open files"</span>)), 0L, 0L);
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>          assertCounts(NetBsdFileSystem.parsePstatFiles(Collections.emptyList()), 0L, 0L);
+<a class="jxr_linenumber" name="L30" href="#L30">30</a>      }
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>  
+<a class="jxr_linenumber" name="L32" href="#L32">32</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> assertCounts(Pair&lt;Long, Long&gt; counts, <strong class="jxr_keyword">long</strong> open, <strong class="jxr_keyword">long</strong> max) {
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>          assertThat(counts.getA(), is(open));
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>          assertThat(counts.getB(), is(max));
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>      }
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>  }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

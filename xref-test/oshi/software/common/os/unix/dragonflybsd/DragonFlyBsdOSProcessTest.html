@@ -249,7 +249,18 @@
 <a class="jxr_linenumber" name="L241" href="#L241">241</a>                 DragonFlyBsdOSProcess.parseKernelUserTime(List.of(<span class="jxr_string">"sh 1 0 1 1 -1,-1 noflags 1,0 3 0,0 nochan"</span>)).length,
 <a class="jxr_linenumber" name="L242" href="#L242">242</a>                 is(0));
 <a class="jxr_linenumber" name="L243" href="#L243">243</a>     }
-<a class="jxr_linenumber" name="L244" href="#L244">244</a> }
+<a class="jxr_linenumber" name="L244" href="#L244">244</a> 
+<a class="jxr_linenumber" name="L245" href="#L245">245</a>     @Test
+<a class="jxr_linenumber" name="L246" href="#L246">246</a>     <strong class="jxr_keyword">void</strong> testParseStartTimeMillis() {
+<a class="jxr_linenumber" name="L247" href="#L247">247</a>         <em class="jxr_comment">// The eighth field is the start time as seconds,microseconds</em>
+<a class="jxr_linenumber" name="L248" href="#L248">248</a>         List&lt;String&gt; busy = List
+<a class="jxr_linenumber" name="L249" href="#L249">249</a>                 .of(<span class="jxr_string">"sh 670132 670131 670131 670131 -1,-1 noflags 1795723507,844877 3,977795 0,0 nochan "</span>
+<a class="jxr_linenumber" name="L250" href="#L250">250</a>                         + <span class="jxr_string">"61873 61873 61873,61873 -"</span>);
+<a class="jxr_linenumber" name="L251" href="#L251">251</a>         assertThat(DragonFlyBsdOSProcess.parseStartTimeMillis(busy), is(1795723507000L));
+<a class="jxr_linenumber" name="L252" href="#L252">252</a>         assertThat(DragonFlyBsdOSProcess.parseStartTimeMillis(Collections.emptyList()), is(-1L));
+<a class="jxr_linenumber" name="L253" href="#L253">253</a>         assertThat(DragonFlyBsdOSProcess.parseStartTimeMillis(List.of(<span class="jxr_string">"sh 1 0"</span>)), is(-1L));
+<a class="jxr_linenumber" name="L254" href="#L254">254</a>     }
+<a class="jxr_linenumber" name="L255" href="#L255">255</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

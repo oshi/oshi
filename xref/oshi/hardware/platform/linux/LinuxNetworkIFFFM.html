@@ -38,8 +38,8 @@
 <a class="jxr_linenumber" name="L30" href="#L30">30</a>  
 <a class="jxr_linenumber" name="L31" href="#L31">31</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> Logger LOG = LoggerFactory.getLogger(LinuxNetworkIFFFM.<strong class="jxr_keyword">class</strong>);
 <a class="jxr_linenumber" name="L32" href="#L32">32</a>  
-<a class="jxr_linenumber" name="L33" href="#L33">33</a>      <a name="LinuxNetworkIFFFM" href="../../../../oshi/hardware/platform/linux/LinuxNetworkIFFFM.html#LinuxNetworkIFFFM">LinuxNetworkIFFFM</a>(NetworkInterface netint) <strong class="jxr_keyword">throws</strong> InstantiationException {
-<a class="jxr_linenumber" name="L34" href="#L34">34</a>          <strong class="jxr_keyword">super</strong>(netint, queryIfModel(netint));
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>      <a name="LinuxNetworkIFFFM" href="../../../../oshi/hardware/platform/linux/LinuxNetworkIFFFM.html#LinuxNetworkIFFFM">LinuxNetworkIFFFM</a>(NetworkInterface netint, ProcNetDev procNetDev) <strong class="jxr_keyword">throws</strong> InstantiationException {
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>          <strong class="jxr_keyword">super</strong>(netint, queryIfModel(netint), procNetDev);
 <a class="jxr_linenumber" name="L35" href="#L35">35</a>      }
 <a class="jxr_linenumber" name="L36" href="#L36">36</a>  
 <a class="jxr_linenumber" name="L37" href="#L37">37</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> String queryIfModel(NetworkInterface netint) {

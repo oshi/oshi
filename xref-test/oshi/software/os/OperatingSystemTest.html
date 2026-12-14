@@ -287,29 +287,35 @@
 <a class="jxr_linenumber" name="L279" href="#L279">279</a>     }
 <a class="jxr_linenumber" name="L280" href="#L280">280</a> 
 <a class="jxr_linenumber" name="L281" href="#L281">281</a>     @Test
-<a class="jxr_linenumber" name="L282" href="#L282">282</a>     <strong class="jxr_keyword">void</strong> testOverriddenDefaults() {
-<a class="jxr_linenumber" name="L283" href="#L283">283</a>         assertThat(OVERRIDING.isElevated(), is(<strong class="jxr_keyword">true</strong>));
-<a class="jxr_linenumber" name="L284" href="#L284">284</a>         assertThat(OVERRIDING.getServices(), hasSize(1));
-<a class="jxr_linenumber" name="L285" href="#L285">285</a>         assertThat(OVERRIDING.getSessions(), hasSize(1));
-<a class="jxr_linenumber" name="L286" href="#L286">286</a>         assertThat(OVERRIDING.getDesktopWindows(<strong class="jxr_keyword">true</strong>), hasSize(1));
-<a class="jxr_linenumber" name="L287" href="#L287">287</a>         assertThat(OVERRIDING.getInstalledApplications(), hasSize(1));
-<a class="jxr_linenumber" name="L288" href="#L288">288</a>     }
-<a class="jxr_linenumber" name="L289" href="#L289">289</a> 
-<a class="jxr_linenumber" name="L290" href="#L290">290</a>     @Test
-<a class="jxr_linenumber" name="L291" href="#L291">291</a>     <strong class="jxr_keyword">void</strong> testOSVersionInfoWithCodeNameAndBuild() {
-<a class="jxr_linenumber" name="L292" href="#L292">292</a>         OSVersionInfo v = <strong class="jxr_keyword">new</strong> OSVersionInfo(<span class="jxr_string">"11"</span>, <span class="jxr_string">"Bullseye"</span>, <span class="jxr_string">"20211010"</span>);
-<a class="jxr_linenumber" name="L293" href="#L293">293</a>         assertThat(v.getVersion(), is(<span class="jxr_string">"11"</span>));
-<a class="jxr_linenumber" name="L294" href="#L294">294</a>         assertThat(v.getCodeName(), is(<span class="jxr_string">"Bullseye"</span>));
-<a class="jxr_linenumber" name="L295" href="#L295">295</a>         assertThat(v.getBuildNumber(), is(<span class="jxr_string">"20211010"</span>));
-<a class="jxr_linenumber" name="L296" href="#L296">296</a>         assertThat(v.toString(), is(<span class="jxr_string">"11 (Bullseye) build 20211010"</span>));
-<a class="jxr_linenumber" name="L297" href="#L297">297</a>     }
-<a class="jxr_linenumber" name="L298" href="#L298">298</a> 
-<a class="jxr_linenumber" name="L299" href="#L299">299</a>     @Test
-<a class="jxr_linenumber" name="L300" href="#L300">300</a>     <strong class="jxr_keyword">void</strong> testOSVersionInfoNullCodeNameAndBuild() {
-<a class="jxr_linenumber" name="L301" href="#L301">301</a>         OSVersionInfo v = <strong class="jxr_keyword">new</strong> OSVersionInfo(<span class="jxr_string">"2.0"</span>, <strong class="jxr_keyword">null</strong>, <strong class="jxr_keyword">null</strong>);
-<a class="jxr_linenumber" name="L302" href="#L302">302</a>         assertThat(v.toString(), is(<span class="jxr_string">"2.0"</span>));
+<a class="jxr_linenumber" name="L282" href="#L282">282</a>     <strong class="jxr_keyword">void</strong> testDefaultGetAvailableUpdates() {
+<a class="jxr_linenumber" name="L283" href="#L283">283</a>         assertThat(MINIMAL.getAvailableUpdates().getLastChecked(), is(0L));
+<a class="jxr_linenumber" name="L284" href="#L284">284</a>         assertThat(MINIMAL.getAvailableUpdates().getUpdates(), is(empty()));
+<a class="jxr_linenumber" name="L285" href="#L285">285</a>     }
+<a class="jxr_linenumber" name="L286" href="#L286">286</a> 
+<a class="jxr_linenumber" name="L287" href="#L287">287</a>     @Test
+<a class="jxr_linenumber" name="L288" href="#L288">288</a>     <strong class="jxr_keyword">void</strong> testOverriddenDefaults() {
+<a class="jxr_linenumber" name="L289" href="#L289">289</a>         assertThat(OVERRIDING.isElevated(), is(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L290" href="#L290">290</a>         assertThat(OVERRIDING.getServices(), hasSize(1));
+<a class="jxr_linenumber" name="L291" href="#L291">291</a>         assertThat(OVERRIDING.getSessions(), hasSize(1));
+<a class="jxr_linenumber" name="L292" href="#L292">292</a>         assertThat(OVERRIDING.getDesktopWindows(<strong class="jxr_keyword">true</strong>), hasSize(1));
+<a class="jxr_linenumber" name="L293" href="#L293">293</a>         assertThat(OVERRIDING.getInstalledApplications(), hasSize(1));
+<a class="jxr_linenumber" name="L294" href="#L294">294</a>     }
+<a class="jxr_linenumber" name="L295" href="#L295">295</a> 
+<a class="jxr_linenumber" name="L296" href="#L296">296</a>     @Test
+<a class="jxr_linenumber" name="L297" href="#L297">297</a>     <strong class="jxr_keyword">void</strong> testOSVersionInfoWithCodeNameAndBuild() {
+<a class="jxr_linenumber" name="L298" href="#L298">298</a>         OSVersionInfo v = <strong class="jxr_keyword">new</strong> OSVersionInfo(<span class="jxr_string">"11"</span>, <span class="jxr_string">"Bullseye"</span>, <span class="jxr_string">"20211010"</span>);
+<a class="jxr_linenumber" name="L299" href="#L299">299</a>         assertThat(v.getVersion(), is(<span class="jxr_string">"11"</span>));
+<a class="jxr_linenumber" name="L300" href="#L300">300</a>         assertThat(v.getCodeName(), is(<span class="jxr_string">"Bullseye"</span>));
+<a class="jxr_linenumber" name="L301" href="#L301">301</a>         assertThat(v.getBuildNumber(), is(<span class="jxr_string">"20211010"</span>));
+<a class="jxr_linenumber" name="L302" href="#L302">302</a>         assertThat(v.toString(), is(<span class="jxr_string">"11 (Bullseye) build 20211010"</span>));
 <a class="jxr_linenumber" name="L303" href="#L303">303</a>     }
-<a class="jxr_linenumber" name="L304" href="#L304">304</a> }
+<a class="jxr_linenumber" name="L304" href="#L304">304</a> 
+<a class="jxr_linenumber" name="L305" href="#L305">305</a>     @Test
+<a class="jxr_linenumber" name="L306" href="#L306">306</a>     <strong class="jxr_keyword">void</strong> testOSVersionInfoNullCodeNameAndBuild() {
+<a class="jxr_linenumber" name="L307" href="#L307">307</a>         OSVersionInfo v = <strong class="jxr_keyword">new</strong> OSVersionInfo(<span class="jxr_string">"2.0"</span>, <strong class="jxr_keyword">null</strong>, <strong class="jxr_keyword">null</strong>);
+<a class="jxr_linenumber" name="L308" href="#L308">308</a>         assertThat(v.toString(), is(<span class="jxr_string">"2.0"</span>));
+<a class="jxr_linenumber" name="L309" href="#L309">309</a>     }
+<a class="jxr_linenumber" name="L310" href="#L310">310</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

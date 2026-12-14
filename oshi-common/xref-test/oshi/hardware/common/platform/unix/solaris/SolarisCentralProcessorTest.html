@@ -99,97 +99,83 @@
 <a class="jxr_linenumber" name="L91" href="#L91">91</a>      }
 <a class="jxr_linenumber" name="L92" href="#L92">92</a>  
 <a class="jxr_linenumber" name="L93" href="#L93">93</a>      @Test
-<a class="jxr_linenumber" name="L94" href="#L94">94</a>      <strong class="jxr_keyword">void</strong> testSumKstatLong() {
-<a class="jxr_linenumber" name="L95" href="#L95">95</a>          List&lt;String&gt; kstat = List.of(<em class="jxr_comment">//</em>
-<a class="jxr_linenumber" name="L96" href="#L96">96</a>                  <span class="jxr_string">"cpu_stat:0:cpu_stat0:pswitch\t1000"</span>, <em class="jxr_comment">//</em>
-<a class="jxr_linenumber" name="L97" href="#L97">97</a>                  <span class="jxr_string">"cpu_stat:1:cpu_stat1:pswitch\t2000"</span>, <em class="jxr_comment">//</em>
-<a class="jxr_linenumber" name="L98" href="#L98">98</a>                  <span class="jxr_string">"cpu_stat:0:cpu_stat0:inv_swtch\t500"</span>);
-<a class="jxr_linenumber" name="L99" href="#L99">99</a>          assertThat(SolarisCentralProcessor.sumKstatLong(kstat), is(3500L));
-<a class="jxr_linenumber" name="L100" href="#L100">100</a>     }
-<a class="jxr_linenumber" name="L101" href="#L101">101</a> 
-<a class="jxr_linenumber" name="L102" href="#L102">102</a>     @Test
-<a class="jxr_linenumber" name="L103" href="#L103">103</a>     <strong class="jxr_keyword">void</strong> testSumKstatLongEmpty() {
-<a class="jxr_linenumber" name="L104" href="#L104">104</a>         assertThat(SolarisCentralProcessor.sumKstatLong(Collections.emptyList()), is(0L));
-<a class="jxr_linenumber" name="L105" href="#L105">105</a>     }
-<a class="jxr_linenumber" name="L106" href="#L106">106</a> 
-<a class="jxr_linenumber" name="L107" href="#L107">107</a>     @Test
-<a class="jxr_linenumber" name="L108" href="#L108">108</a>     <strong class="jxr_keyword">void</strong> testParsePiclCaches() {
-<a class="jxr_linenumber" name="L109" href="#L109">109</a>         <em class="jxr_comment">// Trimmed from prtpicl -v -c cpu on a SPARC M8 logical domain (Solaris 11.4); every CPU node repeats the set</em>
-<a class="jxr_linenumber" name="L110" href="#L110">110</a>         String node = <span class="jxr_string">""</span><span class="jxr_string">"
-<a class="jxr_linenumber" name="L111" href="#L111">111</a>                   :ID\t 64\s
-<a class="jxr_linenumber" name="L112" href="#L112">112</a>                   :dtlb-entries\t 128\s
-<a class="jxr_linenumber" name="L113" href="#L113">113</a>                   :l2-dcache-line-size\t 64\s
-<a class="jxr_linenumber" name="L114" href="#L114">114</a>                   :l2-dcache-size\t 131072\s
-<a class="jxr_linenumber" name="L115" href="#L115">115</a>                   :l2-dcache-associativity\t 8\s
-<a class="jxr_linenumber" name="L116" href="#L116">116</a>                   :l1-dcache-line-size\t 64\s
-<a class="jxr_linenumber" name="L117" href="#L117">117</a>                   :l1-dcache-size\t 16384\s
-<a class="jxr_linenumber" name="L118" href="#L118">118</a>                   :l1-dcache-associativity\t 4\s
-<a class="jxr_linenumber" name="L119" href="#L119">119</a>                   :l3-cache-line-size\t 64\s
-<a class="jxr_linenumber" name="L120" href="#L120">120</a>                   :l3-cache-size\t 33554432\s
-<a class="jxr_linenumber" name="L121" href="#L121">121</a>                   :l3-cache-associativity\t 16\s
-<a class="jxr_linenumber" name="L122" href="#L122">122</a>                   :l2-icache-line-size\t 64\s
-<a class="jxr_linenumber" name="L123" href="#L123">123</a>                   :l2-icache-size\t 262144\s
-<a class="jxr_linenumber" name="L124" href="#L124">124</a>                   :l2-icache-associativity\t 8\s
-<a class="jxr_linenumber" name="L125" href="#L125">125</a>                   :l1-icache-line-size\t 64\s
-<a class="jxr_linenumber" name="L126" href="#L126">126</a>                   :l1-icache-size\t 32768\s
-<a class="jxr_linenumber" name="L127" href="#L127">127</a>                   :l1-icache-associativity\t 4\s
-<a class="jxr_linenumber" name="L128" href="#L128">128</a>                   :compatible\t(298000001caTBL)\s
-<a class="jxr_linenumber" name="L129" href="#L129">129</a>                    | SPARC-M8 |
-<a class="jxr_linenumber" name="L130" href="#L130">130</a>                    | sun4v |
-<a class="jxr_linenumber" name="L131" href="#L131">131</a>                   :clock-frequency\t 0xffffffff\s
-<a class="jxr_linenumber" name="L132" href="#L132">132</a>                   :name\t cpu\s
-<a class="jxr_linenumber" name="L133" href="#L133">133</a>                 <span class="jxr_string">""</span><span class="jxr_string">";
-<a class="jxr_linenumber" name="L134" href="#L134">134</a>         List&lt;String&gt; prtpicl = (<span class="jxr_string">"  cpu (cpu, 298000001c1)\n"</span> + node + <span class="jxr_string">"  cpu (cpu, 298000001d1)\n"</span> + node).lines()
-<a class="jxr_linenumber" name="L135" href="#L135">135</a>                 .toList();
-<a class="jxr_linenumber" name="L136" href="#L136">136</a>         assertThat(SolarisCentralProcessor.parsePiclCaches(prtpicl),
-<a class="jxr_linenumber" name="L137" href="#L137">137</a>                 contains(<strong class="jxr_keyword">new</strong> ProcessorCache(3, 16, 64, 33554432L, ProcessorCache.Type.UNIFIED),
-<a class="jxr_linenumber" name="L138" href="#L138">138</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(2, 8, 64, 262144L, ProcessorCache.Type.INSTRUCTION),
-<a class="jxr_linenumber" name="L139" href="#L139">139</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(2, 8, 64, 131072L, ProcessorCache.Type.DATA),
-<a class="jxr_linenumber" name="L140" href="#L140">140</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(1, 4, 64, 32768L, ProcessorCache.Type.INSTRUCTION),
-<a class="jxr_linenumber" name="L141" href="#L141">141</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(1, 4, 64, 16384L, ProcessorCache.Type.DATA)));
-<a class="jxr_linenumber" name="L142" href="#L142">142</a>     }
-<a class="jxr_linenumber" name="L143" href="#L143">143</a> 
-<a class="jxr_linenumber" name="L144" href="#L144">144</a>     @Test
-<a class="jxr_linenumber" name="L145" href="#L145">145</a>     <strong class="jxr_keyword">void</strong> testParsePiclCachesHex() {
-<a class="jxr_linenumber" name="L146" href="#L146">146</a>         <em class="jxr_comment">// Trimmed from prtpicl -v -c cpu on an OpenIndiana x86 VM (AMD EPYC 9V74); x86 prints the values in hex</em>
-<a class="jxr_linenumber" name="L147" href="#L147">147</a>         List&lt;String&gt; prtpicl = <span class="jxr_string">""</span><span class="jxr_string">"
-<a class="jxr_linenumber" name="L148" href="#L148">148</a>                   cpu (cpu, 11f0000031a)
-<a class="jxr_linenumber" name="L149" href="#L149">149</a>                   :ID\t 0\s
-<a class="jxr_linenumber" name="L150" href="#L150">150</a>                   :cpu-mhz\t 0xa28\s
-<a class="jxr_linenumber" name="L151" href="#L151">151</a>                   :dtlb-2M-size\t 0xff\s
-<a class="jxr_linenumber" name="L152" href="#L152">152</a>                   :dtlb-2M-associativity\t 0x1\s
-<a class="jxr_linenumber" name="L153" href="#L153">153</a>                   :l1-dcache-associativity\t 0x2\s
-<a class="jxr_linenumber" name="L154" href="#L154">154</a>                   :l1-dcache-lines-per-tag\t 0x1\s
-<a class="jxr_linenumber" name="L155" href="#L155">155</a>                   :l1-dcache-line-size\t 0x40\s
-<a class="jxr_linenumber" name="L156" href="#L156">156</a>                   :l1-dcache-size\t 0x10000\s
-<a class="jxr_linenumber" name="L157" href="#L157">157</a>                   :l1-icache-associativity\t 0x2\s
-<a class="jxr_linenumber" name="L158" href="#L158">158</a>                   :l1-icache-lines-per-tag\t 0x1\s
-<a class="jxr_linenumber" name="L159" href="#L159">159</a>                   :l1-icache-line-size\t 0x40\s
-<a class="jxr_linenumber" name="L160" href="#L160">160</a>                   :l1-icache-size\t 0x10000\s
-<a class="jxr_linenumber" name="L161" href="#L161">161</a>                   :l2-cache-associativity\t 0x10\s
-<a class="jxr_linenumber" name="L162" href="#L162">162</a>                   :l2-cache-lines-per-tag\t 0x1\s
-<a class="jxr_linenumber" name="L163" href="#L163">163</a>                   :l2-cache-line-size\t 0x40\s
-<a class="jxr_linenumber" name="L164" href="#L164">164</a>                   :l2-cache-size\t 0x80000\s
-<a class="jxr_linenumber" name="L165" href="#L165">165</a>                   :name\t cpu\s
+<a class="jxr_linenumber" name="L94" href="#L94">94</a>      <strong class="jxr_keyword">void</strong> testParsePiclCaches() {
+<a class="jxr_linenumber" name="L95" href="#L95">95</a>          <em class="jxr_comment">// Trimmed from prtpicl -v -c cpu on a SPARC M8 logical domain (Solaris 11.4); every CPU node repeats the set</em>
+<a class="jxr_linenumber" name="L96" href="#L96">96</a>          String node = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L97" href="#L97">97</a>                    :ID\t 64\s
+<a class="jxr_linenumber" name="L98" href="#L98">98</a>                    :dtlb-entries\t 128\s
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>                    :l2-dcache-line-size\t 64\s
+<a class="jxr_linenumber" name="L100" href="#L100">100</a>                   :l2-dcache-size\t 131072\s
+<a class="jxr_linenumber" name="L101" href="#L101">101</a>                   :l2-dcache-associativity\t 8\s
+<a class="jxr_linenumber" name="L102" href="#L102">102</a>                   :l1-dcache-line-size\t 64\s
+<a class="jxr_linenumber" name="L103" href="#L103">103</a>                   :l1-dcache-size\t 16384\s
+<a class="jxr_linenumber" name="L104" href="#L104">104</a>                   :l1-dcache-associativity\t 4\s
+<a class="jxr_linenumber" name="L105" href="#L105">105</a>                   :l3-cache-line-size\t 64\s
+<a class="jxr_linenumber" name="L106" href="#L106">106</a>                   :l3-cache-size\t 33554432\s
+<a class="jxr_linenumber" name="L107" href="#L107">107</a>                   :l3-cache-associativity\t 16\s
+<a class="jxr_linenumber" name="L108" href="#L108">108</a>                   :l2-icache-line-size\t 64\s
+<a class="jxr_linenumber" name="L109" href="#L109">109</a>                   :l2-icache-size\t 262144\s
+<a class="jxr_linenumber" name="L110" href="#L110">110</a>                   :l2-icache-associativity\t 8\s
+<a class="jxr_linenumber" name="L111" href="#L111">111</a>                   :l1-icache-line-size\t 64\s
+<a class="jxr_linenumber" name="L112" href="#L112">112</a>                   :l1-icache-size\t 32768\s
+<a class="jxr_linenumber" name="L113" href="#L113">113</a>                   :l1-icache-associativity\t 4\s
+<a class="jxr_linenumber" name="L114" href="#L114">114</a>                   :compatible\t(298000001caTBL)\s
+<a class="jxr_linenumber" name="L115" href="#L115">115</a>                    | SPARC-M8 |
+<a class="jxr_linenumber" name="L116" href="#L116">116</a>                    | sun4v |
+<a class="jxr_linenumber" name="L117" href="#L117">117</a>                   :clock-frequency\t 0xffffffff\s
+<a class="jxr_linenumber" name="L118" href="#L118">118</a>                   :name\t cpu\s
+<a class="jxr_linenumber" name="L119" href="#L119">119</a>                 <span class="jxr_string">""</span><span class="jxr_string">";
+<a class="jxr_linenumber" name="L120" href="#L120">120</a>         List&lt;String&gt; prtpicl = (<span class="jxr_string">"  cpu (cpu, 298000001c1)\n"</span> + node + <span class="jxr_string">"  cpu (cpu, 298000001d1)\n"</span> + node).lines()
+<a class="jxr_linenumber" name="L121" href="#L121">121</a>                 .toList();
+<a class="jxr_linenumber" name="L122" href="#L122">122</a>         assertThat(SolarisCentralProcessor.parsePiclCaches(prtpicl),
+<a class="jxr_linenumber" name="L123" href="#L123">123</a>                 contains(<strong class="jxr_keyword">new</strong> ProcessorCache(3, 16, 64, 33554432L, ProcessorCache.Type.UNIFIED),
+<a class="jxr_linenumber" name="L124" href="#L124">124</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(2, 8, 64, 262144L, ProcessorCache.Type.INSTRUCTION),
+<a class="jxr_linenumber" name="L125" href="#L125">125</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(2, 8, 64, 131072L, ProcessorCache.Type.DATA),
+<a class="jxr_linenumber" name="L126" href="#L126">126</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(1, 4, 64, 32768L, ProcessorCache.Type.INSTRUCTION),
+<a class="jxr_linenumber" name="L127" href="#L127">127</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(1, 4, 64, 16384L, ProcessorCache.Type.DATA)));
+<a class="jxr_linenumber" name="L128" href="#L128">128</a>     }
+<a class="jxr_linenumber" name="L129" href="#L129">129</a> 
+<a class="jxr_linenumber" name="L130" href="#L130">130</a>     @Test
+<a class="jxr_linenumber" name="L131" href="#L131">131</a>     <strong class="jxr_keyword">void</strong> testParsePiclCachesHex() {
+<a class="jxr_linenumber" name="L132" href="#L132">132</a>         <em class="jxr_comment">// Trimmed from prtpicl -v -c cpu on an OpenIndiana x86 VM (AMD EPYC 9V74); x86 prints the values in hex</em>
+<a class="jxr_linenumber" name="L133" href="#L133">133</a>         List&lt;String&gt; prtpicl = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L134" href="#L134">134</a>                   cpu (cpu, 11f0000031a)
+<a class="jxr_linenumber" name="L135" href="#L135">135</a>                   :ID\t 0\s
+<a class="jxr_linenumber" name="L136" href="#L136">136</a>                   :cpu-mhz\t 0xa28\s
+<a class="jxr_linenumber" name="L137" href="#L137">137</a>                   :dtlb-2M-size\t 0xff\s
+<a class="jxr_linenumber" name="L138" href="#L138">138</a>                   :dtlb-2M-associativity\t 0x1\s
+<a class="jxr_linenumber" name="L139" href="#L139">139</a>                   :l1-dcache-associativity\t 0x2\s
+<a class="jxr_linenumber" name="L140" href="#L140">140</a>                   :l1-dcache-lines-per-tag\t 0x1\s
+<a class="jxr_linenumber" name="L141" href="#L141">141</a>                   :l1-dcache-line-size\t 0x40\s
+<a class="jxr_linenumber" name="L142" href="#L142">142</a>                   :l1-dcache-size\t 0x10000\s
+<a class="jxr_linenumber" name="L143" href="#L143">143</a>                   :l1-icache-associativity\t 0x2\s
+<a class="jxr_linenumber" name="L144" href="#L144">144</a>                   :l1-icache-lines-per-tag\t 0x1\s
+<a class="jxr_linenumber" name="L145" href="#L145">145</a>                   :l1-icache-line-size\t 0x40\s
+<a class="jxr_linenumber" name="L146" href="#L146">146</a>                   :l1-icache-size\t 0x10000\s
+<a class="jxr_linenumber" name="L147" href="#L147">147</a>                   :l2-cache-associativity\t 0x10\s
+<a class="jxr_linenumber" name="L148" href="#L148">148</a>                   :l2-cache-lines-per-tag\t 0x1\s
+<a class="jxr_linenumber" name="L149" href="#L149">149</a>                   :l2-cache-line-size\t 0x40\s
+<a class="jxr_linenumber" name="L150" href="#L150">150</a>                   :l2-cache-size\t 0x80000\s
+<a class="jxr_linenumber" name="L151" href="#L151">151</a>                   :name\t cpu\s
+<a class="jxr_linenumber" name="L152" href="#L152">152</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L153" href="#L153">153</a>         assertThat(SolarisCentralProcessor.parsePiclCaches(prtpicl),
+<a class="jxr_linenumber" name="L154" href="#L154">154</a>                 contains(<strong class="jxr_keyword">new</strong> ProcessorCache(2, 16, 64, 524288L, ProcessorCache.Type.UNIFIED),
+<a class="jxr_linenumber" name="L155" href="#L155">155</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(1, 2, 64, 65536L, ProcessorCache.Type.INSTRUCTION),
+<a class="jxr_linenumber" name="L156" href="#L156">156</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(1, 2, 64, 65536L, ProcessorCache.Type.DATA)));
+<a class="jxr_linenumber" name="L157" href="#L157">157</a>     }
+<a class="jxr_linenumber" name="L158" href="#L158">158</a> 
+<a class="jxr_linenumber" name="L159" href="#L159">159</a>     @Test
+<a class="jxr_linenumber" name="L160" href="#L160">160</a>     <strong class="jxr_keyword">void</strong> testParsePiclCachesNoCacheProperties() {
+<a class="jxr_linenumber" name="L161" href="#L161">161</a>         <em class="jxr_comment">// A VM whose CPU nodes carry no cache properties yields no caches</em>
+<a class="jxr_linenumber" name="L162" href="#L162">162</a>         List&lt;String&gt; prtpicl = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L163" href="#L163">163</a>                   cpu (cpu, 1a)
+<a class="jxr_linenumber" name="L164" href="#L164">164</a>                   :ID\t 0\s
+<a class="jxr_linenumber" name="L165" href="#L165">165</a>                   :State\t on-line\s
 <a class="jxr_linenumber" name="L166" href="#L166">166</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
-<a class="jxr_linenumber" name="L167" href="#L167">167</a>         assertThat(SolarisCentralProcessor.parsePiclCaches(prtpicl),
-<a class="jxr_linenumber" name="L168" href="#L168">168</a>                 contains(<strong class="jxr_keyword">new</strong> ProcessorCache(2, 16, 64, 524288L, ProcessorCache.Type.UNIFIED),
-<a class="jxr_linenumber" name="L169" href="#L169">169</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(1, 2, 64, 65536L, ProcessorCache.Type.INSTRUCTION),
-<a class="jxr_linenumber" name="L170" href="#L170">170</a>                         <strong class="jxr_keyword">new</strong> ProcessorCache(1, 2, 64, 65536L, ProcessorCache.Type.DATA)));
-<a class="jxr_linenumber" name="L171" href="#L171">171</a>     }
-<a class="jxr_linenumber" name="L172" href="#L172">172</a> 
-<a class="jxr_linenumber" name="L173" href="#L173">173</a>     @Test
-<a class="jxr_linenumber" name="L174" href="#L174">174</a>     <strong class="jxr_keyword">void</strong> testParsePiclCachesNoCacheProperties() {
-<a class="jxr_linenumber" name="L175" href="#L175">175</a>         <em class="jxr_comment">// A VM whose CPU nodes carry no cache properties yields no caches</em>
-<a class="jxr_linenumber" name="L176" href="#L176">176</a>         List&lt;String&gt; prtpicl = <span class="jxr_string">""</span><span class="jxr_string">"
-<a class="jxr_linenumber" name="L177" href="#L177">177</a>                   cpu (cpu, 1a)
-<a class="jxr_linenumber" name="L178" href="#L178">178</a>                   :ID\t 0\s
-<a class="jxr_linenumber" name="L179" href="#L179">179</a>                   :State\t on-line\s
-<a class="jxr_linenumber" name="L180" href="#L180">180</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
-<a class="jxr_linenumber" name="L181" href="#L181">181</a>         assertThat(SolarisCentralProcessor.parsePiclCaches(prtpicl).isEmpty(), is(<strong class="jxr_keyword">true</strong>));
-<a class="jxr_linenumber" name="L182" href="#L182">182</a>         assertThat(SolarisCentralProcessor.parsePiclCaches(Collections.emptyList()).isEmpty(), is(<strong class="jxr_keyword">true</strong>));
-<a class="jxr_linenumber" name="L183" href="#L183">183</a>     }
-<a class="jxr_linenumber" name="L184" href="#L184">184</a> }
+<a class="jxr_linenumber" name="L167" href="#L167">167</a>         assertThat(SolarisCentralProcessor.parsePiclCaches(prtpicl).isEmpty(), is(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L168" href="#L168">168</a>         assertThat(SolarisCentralProcessor.parsePiclCaches(Collections.emptyList()).isEmpty(), is(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L169" href="#L169">169</a>     }
+<a class="jxr_linenumber" name="L170" href="#L170">170</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>
