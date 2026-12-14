@@ -693,6 +693,10 @@
                              (Guide token as password). Warn-only so an OSS Index outage never fails a build. -->
                         <ossIndexServerId>ossindex</ossIndexServerId>
                         <ossIndexWarnOnlyOnRemoteErrors>true</ossIndexWarnOnlyOnRemoteErrors>
+                        <!-- Scan only what ships. Provided scope is compile-only and not transitive:
+                             oshi-metrics' micrometer-core is the user's own copy, and the JMH processor
+                             only runs at build time. -->
+                        <skipProvidedScope>true</skipProvidedScope>
                     </configuration>
                 </plugin>
                 <plugin>
