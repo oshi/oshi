@@ -23,3 +23,11 @@ coverage:
 flag_management:
   default_rules:
     carryforward: true
+  # Retired flags: no workflow uploads them any more, but the default rule would copy
+  # their last report onto every commit forever, deleted files and stale line numbers
+  # included. Deleting a flag on Codecov's Flags page does not stop that; this does.
+  individual_flags:
+    - name: dragonflybsd-ffm
+      carryforward: false
+    - name: netbsd-jna
+      carryforward: false
