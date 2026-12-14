@@ -1,4 +1,8 @@
-# 7.9.0 (in progress)
+# 7.9.1 (in progress)
+
+* Your contribution here!
+
+# 7.9.0 (2026-12-13)
 
 ##### New Features
 
@@ -17,21 +21,21 @@
 
 * [#3965](https://github.com/oshi/oshi/pull/3965): On Windows, performance counter queries over many instances (processors, disks, processes, threads, GPU engines) read each counter for every instance in one call instead of adding a counter per instance - [@dbwiddis](https://github.com/dbwiddis).
 * [#3969](https://github.com/oshi/oshi/pull/3969): Fixed `IPConnection.getTransmitQueue()` and `getReceiveQueue()` on macOS to report the bytes waiting to be sent and received, as `netstat` does, rather than the listen queue lengths. Linux `NetworkIF` counters other than `getInDrops()` are now read from `/proc/net/dev` - [@dbwiddis](https://github.com/dbwiddis).
-* [#3970](https://github.com/oshi/oshi/pull/3970): Fixed `OSProcess.getKernelTime()` plus `getUserTime()` decreasing on NetBSD, OpenBSD and DragonFly BSD when an update first splits `ps`'s total. OpenBSD process listings run one fewer `ps` command, and DragonFly BSD reads each process's `/proc` files once per update - [@dbwiddis](https://github.com/dbwiddis).
-* [#3971](https://github.com/oshi/oshi/pull/3971): Solaris and illumos processes run fewer commands: the FFM backend reads arguments and environment from the process's address space instead of running `pargs`, `getBitness()` reads `psinfo` instead of running `pflags`, the two open-file limits share one `plimit`, and `getAffinityMask()` no longer runs `psrinfo` for every process - [@dbwiddis](https://github.com/dbwiddis).
-* [#3972](https://github.com/oshi/oshi/pull/3972): AIX `getProcess(pid)` and a single process's `updateAttributes()` query only that process instead of the whole process table, and `getProcessCount()` no longer reads every process's statistics - [@dbwiddis](https://github.com/dbwiddis).
-* [#3973](https://github.com/oshi/oshi/pull/3973): On the BSDs, `getNetworkIFs()` shares its `netstat` and `ifconfig` runs among all interfaces instead of running them for each one, and on FreeBSD the disks' `updateAttributes()` share one `iostat` run - [@dbwiddis](https://github.com/dbwiddis).
-* [#3974](https://github.com/oshi/oshi/pull/3974): On OpenBSD and NetBSD, memory, swap and processor counters share one `vmstat -s` run, and TCP and UDP statistics share one `netstat -s` run; on all three of OpenBSD, NetBSD and DragonFly BSD, TCP and UDP statistics are now memoized for the default expiration, like those on other platforms - [@dbwiddis](https://github.com/dbwiddis).
-* [#3975](https://github.com/oshi/oshi/pull/3975): `getSwapUsed()` on FreeBSD and DragonFly BSD, OpenBSD's file descriptor counts, and NetBSD's `getCurrentFreq()` and file descriptor counts no longer run a command on every call; NetBSD without native access reads every processor's ticks with one `sysctl` - [@dbwiddis](https://github.com/dbwiddis).
-* [#3976](https://github.com/oshi/oshi/pull/3976): Solaris and illumos `getContextSwitches()`, `getInterrupts()`, the swap page counters and `getThreadCount()` read kstat and `psinfo` instead of running commands, TCP and UDP statistics share one `netstat -s` run, and `getTCPv4Stats().getInErrors()` now reports the count instead of 0 - [@dbwiddis](https://github.com/dbwiddis).
-* [#3977](https://github.com/oshi/oshi/pull/3977): Faster Solaris and illumos kstat queries, and `getCurrentFreq()` and `getMaxFreq()` on the FFM backend and on illumos no longer return -1 on a system whose processor IDs do not start at 0 - [@dbwiddis](https://github.com/dbwiddis).
-* [#3979](https://github.com/oshi/oshi/pull/3979): On AIX, the JNA backend reads only the `libperfstat` fields it uses for processor ticks, processes, disks, network interfaces and TCP/UDP statistics; `getProcessorCpuLoadTicks()` is about 100 times faster - [@dbwiddis](https://github.com/dbwiddis).
-* [#3980](https://github.com/oshi/oshi/pull/3980): On AIX and Solaris, `getDiskStores()` reads each disk's model, serial number and partitions once and again only when the set of disks changes, instead of running `lscfg`, `lspv`, `iostat` and `prtvtoc` on every call - [@dbwiddis](https://github.com/dbwiddis).
+* [#3970](https://github.com/oshi/oshi/pull/3970),
+  [#3973](https://github.com/oshi/oshi/pull/3973),
+  [#3974](https://github.com/oshi/oshi/pull/3974),
+  [#3975](https://github.com/oshi/oshi/pull/3975): On FreeBSD, OpenBSD, NetBSD and DragonFly BSD, process listings, network interfaces, disks, memory, swap, processor, file descriptor and TCP/UDP statistics run far fewer commands, sharing one `ps`, `netstat`, `ifconfig`, `iostat`, `vmstat -s` or `sysctl` run among the values read together, or memoizing them for the default expiration. Fixed `OSProcess.getKernelTime()` plus `getUserTime()` decreasing on NetBSD, OpenBSD and DragonFly BSD when an update first splits `ps`'s total - [@dbwiddis](https://github.com/dbwiddis).
+* [#3971](https://github.com/oshi/oshi/pull/3971),
+  [#3972](https://github.com/oshi/oshi/pull/3972),
+  [#3976](https://github.com/oshi/oshi/pull/3976),
+  [#3977](https://github.com/oshi/oshi/pull/3977),
+  [#3979](https://github.com/oshi/oshi/pull/3979),
+  [#3980](https://github.com/oshi/oshi/pull/3980): Solaris, illumos and AIX run far fewer commands. On Solaris and illumos, the FFM backend reads process arguments and environment from the process's address space instead of running `pargs`, `getBitness()`, the open-file limits and `getAffinityMask()` no longer run `pflags`, a second `plimit` or `psrinfo` for each process, and context switches, interrupts, swap pages and thread counts read kstat and `psinfo`. On AIX, `getProcess(pid)` queries only that process, `getProcessCount()` no longer reads every process's statistics, and the JNA backend reads only the `libperfstat` fields it uses, making `getProcessorCpuLoadTicks()` about 100 times faster. On both, `getDiskStores()` reads each disk's model, serial number and partitions only when the set of disks changes. Fixed Solaris `getTCPv4Stats().getInErrors()` reporting 0, and `getCurrentFreq()` and `getMaxFreq()` returning -1 on the FFM backend and on illumos when processor IDs do not start at 0 - [@dbwiddis](https://github.com/dbwiddis).
 * [#3988](https://github.com/oshi/oshi/pull/3988): A command stopped at the `oshi.util.command.timeout` no longer holds its caller for as long as a child it left behind keeps its output open, which on AIX meant a shell's background child could hold a call open long past the timeout - [@dbwiddis](https://github.com/dbwiddis).
-* [#3990](https://github.com/oshi/oshi/pull/3990): Windows process and thread performance data reads English counter names through `HKEY_PERFORMANCE_TEXT` - [@eastmadc](https://github.com/eastmadc).
+* [#3990](https://github.com/oshi/oshi/pull/3990),
+  [#3992](https://github.com/oshi/oshi/pull/3992): Windows process and thread performance data reads English counter names through `HKEY_PERFORMANCE_TEXT`, and the FFM backend's predefined registry handles match the Win32 SDK - [@eastmadc](https://github.com/eastmadc).
 * [#3991](https://github.com/oshi/oshi/pull/3991): `ParseUtil.getTextBetweenStrings()` returns an empty string instead of throwing when the after marker is present in the text only at or before the before marker - [@amalsaidov](https://github.com/amalsaidov).
-* [#3992](https://github.com/oshi/oshi/pull/3992): Aligned Windows FFM predefined registry handle values with the Win32 SDK - [@eastmadc](https://github.com/eastmadc).
-* [#3993](https://github.com/oshi/oshi/pull/3993): Improved Windows FFM `registryGetStringArray()` handling of missing terminators and malformed data - [@eastmadc](https://github.com/eastmadc).
+* [#3993](https://github.com/oshi/oshi/pull/3993): On Windows, the FFM backend reads a `REG_MULTI_SZ` registry value whose last string lacks its terminator instead of returning nothing - [@eastmadc](https://github.com/eastmadc).
 
 # 7.8.0 (2026-11-15), 7.8.1 (2026-11-27), 7.8.2 (2026-12-05)
 

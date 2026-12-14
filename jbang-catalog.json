@@ -2,31 +2,31 @@
   "catalogs": {},
   "aliases": {
     "json": {
-      "script-ref": "com.github.oshi:oshi-demo:7.8.2",
+      "script-ref": "com.github.oshi:oshi-demo:7.9.0",
       "main": "oshi.demo.Json",
       "java": "17+",
       "java-agents": []
     },
     "gui": {
-      "script-ref": "com.github.oshi:oshi-demo:7.8.2",
+      "script-ref": "com.github.oshi:oshi-demo:7.9.0",
       "main": "oshi.demo.OshiGui",
       "java": "17+",
       "java-agents": []
     },
     "detectvm": {
-      "script-ref": "com.github.oshi:oshi-demo:7.8.2",
+      "script-ref": "com.github.oshi:oshi-demo:7.9.0",
       "main": "oshi.demo.DetectVM",
       "java": "17+",
       "java-agents": []
     },
     "id": {
-      "script-ref": "com.github.oshi:oshi-demo:7.8.2",
+      "script-ref": "com.github.oshi:oshi-demo:7.9.0",
       "main": "oshi.demo.ComputerID",
       "java": "17+",
       "java-agents": []
     },
     "diskstore": {
-      "script-ref": "com.github.oshi:oshi-demo:7.8.2",
+      "script-ref": "com.github.oshi:oshi-demo:7.9.0",
       "main": "oshi.demo.DiskStoreForPath",
       "java": "17+",
       "java-agents": []
