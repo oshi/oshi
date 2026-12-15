@@ -385,6 +385,28 @@ class AbstractNetworkParamsTest {
     }
 
     @Test
+    void testParseDnsServersReadsTheFirstThreeNameServers() {
+        List<String> resolv = List.of("# Generated", "search example.com", "nameserver 192.168.1.1",
+                "nameserver\t2001:db8::1", "nameserver   10.0.0.1 # office", "nameserver 10.0.0.2");
+        assertThat(AbstractNetworkParams.parseDnsServers(resolv),
+                is(new String[] { "192.168.1.1", "2001:db8::1", "10.0.0.1" }));
+        assertThat(AbstractNetworkParams.parseDnsServers(resolv, Integer.MAX_VALUE).length, is(4));
+    }
+
+    @Test
+    void testParseDnsServersStopsAtCommentsAndSkipsLinesWithoutAnAddress() {
+        List<String> resolv = List.of("nameserver 1.1.1.1;primary", "nameserver 8.8.8.8#backup", "nameserver",
+                "nameserver   ", "nameserver # none", "nameserver ;none", "#nameserver 9.9.9.9", " nameserver 9.9.9.9");
+        assertThat(AbstractNetworkParams.parseDnsServers(resolv), is(new String[] { "1.1.1.1", "8.8.8.8" }));
+    }
+
+    @Test
+    void testParseDnsServersNeedsWhitespaceAfterTheKeyword() {
+        List<String> resolv = List.of("nameserverfoo 1.2.3.4", "nameservers 5.6.7.8", "nameserver 9.9.9.9");
+        assertThat(AbstractNetworkParams.parseDnsServers(resolv), is(new String[] { "9.9.9.9" }));
+    }
+
+    @Test
     void testSearchGatewayFound() {
         List<String> lines = List.of("  route to: default", "  gateway: 192.168.1.1%en0", "  interface: en0");
         assertThat(AbstractNetworkParams.searchGateway(lines), is("192.168.1.1"));
