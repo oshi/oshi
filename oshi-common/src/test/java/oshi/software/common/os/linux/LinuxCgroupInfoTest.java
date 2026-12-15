@@ -27,6 +27,26 @@ class LinuxCgroupInfoTest {
 
     private final LinuxCgroupInfo cgroup = new LinuxCgroupInfo();
 
+    private static final String CONTAINER_ID = "3f4b6e1c9a2d8f7e5b0c1a2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f";
+
+    @Test
+    void containerCgroupsAreRecognized() {
+        assertTrue(LinuxCgroupInfo.hasContainerMarker("0::/system.slice/docker-" + CONTAINER_ID + ".scope"));
+        assertTrue(LinuxCgroupInfo.hasContainerMarker("12:cpu,cpuacct:/docker/" + CONTAINER_ID));
+        assertTrue(LinuxCgroupInfo.hasContainerMarker(
+                "0::/kubepods.slice/kubepods-burstable.slice/cri-containerd-" + CONTAINER_ID + ".scope"));
+        assertTrue(LinuxCgroupInfo.hasContainerMarker("/machine.slice/libpod-" + CONTAINER_ID + ".scope"));
+    }
+
+    @Test
+    void hostDockerUnitsAreNotContainers() {
+        assertFalse(LinuxCgroupInfo.hasContainerMarker("0::/system.slice/docker-registry.service"));
+        assertFalse(LinuxCgroupInfo.hasContainerMarker("0::/system.slice/docker.service"));
+        assertFalse(LinuxCgroupInfo.hasContainerMarker("0::/system.slice/docker-abc123.scope"));
+        assertFalse(LinuxCgroupInfo.hasContainerMarker("0::/user.slice/user-1000.slice/session-2.scope"));
+        assertFalse(LinuxCgroupInfo.hasContainerMarker(""));
+    }
+
     @Test
     void readCpuQuotaV2WithLimit(@TempDir Path tempDir) throws IOException {
         Files.writeString(tempDir.resolve("cpu.max"), "200000 100000\n");
