@@ -102,6 +102,14 @@ class PsInfoTest {
     }
 
     @Test
+    void testBytesToString() {
+        assertThat(PsInfo.bytesToString(new byte[] { 'a', 'b', 'c', 0, 'd' }), is("abc"));
+        assertThat(PsInfo.bytesToString(new byte[] { 'a', 'b', 'c' }), is("abc"));
+        assertThat(PsInfo.bytesToString(new byte[0]), is(""));
+        assertThat(PsInfo.bytesToString(new byte[] { 0 }), is(""));
+    }
+
+    @Test
     void testQueryArgsEnv() {
         List<String> args = List.of("/usr/bin/java", "-version");
         List<String> env = List.of("HOME=/root", "LANG=C.UTF-8");
