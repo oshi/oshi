@@ -72,6 +72,18 @@ class MacInstalledAppsTest {
         assertThat(MacInstalledApps.parseItems(xml), is(empty()));
     }
 
+    @Test
+    void testParseItemsDictWithNestedDicts() {
+        String xml = "<key>_items</key><array>" + "<dict><key>_name</key><string>One</string>"
+                + "<key>a</key><dict><key>x</key><string>1</string></dict>"
+                + "<key>b</key><dict><key>y</key><string>2</string></dict></dict>"
+                + "<dict><key>_name</key><string>Two</string></dict>" + "</array>";
+        List<Map<String, String>> items = MacInstalledApps.parseItems(xml);
+        assertThat(items, hasSize(2));
+        assertThat(items.get(0), hasEntry("_name", "One"));
+        assertThat(items.get(1), hasEntry("_name", "Two"));
+    }
+
     // --- parseDict ---
 
     @Test
@@ -110,6 +122,42 @@ class MacInstalledAppsTest {
         // integer tag is skipped, string is parsed
         assertThat(result, hasEntry("name", "App"));
         assertThat(result.containsKey("count"), is(false));
+    }
+
+    @Test
+    void testParseDictSkipsNestedDict() {
+        String dictInner = "<key>_name</key><string>Outer</string>"
+                + "<key>nested</key><dict><key>_name</key><string>Inner</string></dict>"
+                + "<key>version</key><string>1.0</string>";
+        Map<String, String> result = MacInstalledApps.parseDict(dictInner);
+        assertThat(result, hasEntry("_name", "Outer"));
+        assertThat(result, hasEntry("version", "1.0"));
+        assertThat(result.containsKey("nested"), is(false));
+    }
+
+    @Test
+    void testParseDictSkipsNestedArray() {
+        String dictInner = "<key>signed_by</key><array><array><string>X</string></array>"
+                + "<dict><key>leak</key><string>L</string></dict></array>" + "<key>name</key><string>App</string>";
+        Map<String, String> result = MacInstalledApps.parseDict(dictInner);
+        assertThat(result, hasEntry("name", "App"));
+        assertThat(result.containsKey("leak"), is(false));
+    }
+
+    @Test
+    void testParseDictStopsAtUnterminatedString() {
+        String dictInner = "<key>a</key><string>x</string><key>b</key><string>oops";
+        Map<String, String> result = MacInstalledApps.parseDict(dictInner);
+        assertThat(result, hasEntry("a", "x"));
+        assertThat(result.containsKey("b"), is(false));
+    }
+
+    @Test
+    void testParseDictStopsAtUnterminatedDate() {
+        String dictInner = "<key>a</key><string>x</string><key>b</key><date>2026-01-01";
+        Map<String, String> result = MacInstalledApps.parseDict(dictInner);
+        assertThat(result, hasEntry("a", "x"));
+        assertThat(result.containsKey("b"), is(false));
     }
 
     @Test
@@ -157,6 +205,12 @@ class MacInstalledAppsTest {
     @Test
     void testUnescapeMixed() {
         assertThat(MacInstalledApps.unescape("a &amp; b &lt; c"), is("a & b < c"));
+    }
+
+    @Test
+    void testUnescapeEscapedEntityText() {
+        assertThat(MacInstalledApps.unescape("&amp;lt;"), is("&lt;"));
+        assertThat(MacInstalledApps.unescape("&amp;amp;"), is("&amp;"));
     }
 
     // --- resolveVendor ---

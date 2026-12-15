@@ -4,6 +4,7 @@
 
 * [#3998](https://github.com/oshi/oshi/pull/3998): Added the `SystemReport` demo to `oshi-demo`, printing the same full system report as the `SystemInfoTest` classes, and descriptions for the jbang aliases listed by `jbang alias list oshi/oshi` - [@dbwiddis](https://github.com/dbwiddis).
 * [#4006](https://github.com/oshi/oshi/pull/4006): Fixed `getPowerSources()` on OpenBSD reporting one battery's readings on another whose device name is a prefix of it, such as `acpibat1` and `acpibat10` ([#4002](https://github.com/oshi/oshi/issues/4002)) - [@MarioZhang420](https://github.com/MarioZhang420).
+* [#4007](https://github.com/oshi/oshi/pull/4007): Fixed `getInstalledApplications()` on macOS decoding an escaped entity such as `&amp;lt;` to `<` instead of `&lt;`, and letting a nested `<dict>` in an application's entry overwrite its fields or split it into extra entries ([#3999](https://github.com/oshi/oshi/issues/3999)) - [@PohpeDJH](https://github.com/PohpeDJH).
 * [#4013](https://github.com/oshi/oshi/pull/4013): Fixed `getDnsServers()` reading a `resolv.conf` line such as `nameserverfoo 1.2.3.4` as a name server; the keyword must be followed by a space or tab - [@ifaizk5](https://github.com/ifaizk5).
 * [#4016](https://github.com/oshi/oshi/pull/4016): Fixed `CgroupInfo.isContainerized()` on Linux reporting a host process as containerized when its systemd unit name starts with `docker-`, such as `docker-registry.service` - [@ifaizk5](https://github.com/ifaizk5).
 
