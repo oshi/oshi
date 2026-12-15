@@ -65,11 +65,30 @@ public abstract class AixGlobalMemory extends AbstractGlobalMemory {
         long capacity = 0L;
         for (String line : lscfg.get()) {
             String s = line.trim();
-            if (s.endsWith("memory-module")) {
-                isMemModule = true;
-            } else if (s.startsWith("Memory DIMM")) {
-                isMemoryDIMM = true;
-            } else if (isMemModule) {
+            if (isBlockHeader(s)) {
+                if (isMemoryDIMM) {
+                    // A DIMM block may omit "Physical Location:"; flush it before the next block starts.
+                    addDimm(pmList, locator, capacity, partNumber);
+                    locator = "";
+                    partNumber = Constants.UNKNOWN;
+                    capacity = 0L;
+                    isMemoryDIMM = false;
+                }
+                if (isMemModule) {
+                    // A module block may omit "Hardware Location Code"; drop its partial state.
+                    bankLabel = Constants.UNKNOWN;
+                    locator = "";
+                    capacity = 0L;
+                    isMemModule = false;
+                }
+                if (s.endsWith("memory-module")) {
+                    isMemModule = true;
+                } else if (s.startsWith("Memory DIMM")) {
+                    isMemoryDIMM = true;
+                }
+                continue;
+            }
+            if (isMemModule) {
                 if (s.startsWith("Node:")) {
                     bankLabel = s.substring(5).trim();
                     if (bankLabel.startsWith("IBM,")) {
@@ -99,10 +118,7 @@ public abstract class AixGlobalMemory extends AbstractGlobalMemory {
                 } else if (s.startsWith("Part Number") || s.startsWith("FRU Number")) {
                     partNumber = ParseUtil.removeLeadingDots(s.substring(11).trim());
                 } else if (s.startsWith("Physical Location:")) {
-                    if (capacity > 0) {
-                        pmList.add(new PhysicalMemory(locator, capacity, 0L, "IBM", Constants.UNKNOWN, partNumber,
-                                Constants.UNKNOWN));
-                    }
+                    addDimm(pmList, locator, capacity, partNumber);
                     partNumber = Constants.UNKNOWN;
                     locator = "";
                     capacity = 0L;
@@ -110,7 +126,21 @@ public abstract class AixGlobalMemory extends AbstractGlobalMemory {
                 }
             }
         }
+        if (isMemoryDIMM) {
+            addDimm(pmList, locator, capacity, partNumber);
+        }
         return pmList;
+    }
+
+    private static boolean isBlockHeader(String s) {
+        return s.endsWith("memory-module") || s.startsWith("Memory DIMM") || (s.endsWith(":") && !s.contains(".."));
+    }
+
+    private static void addDimm(List<PhysicalMemory> pmList, String locator, long capacity, String partNumber) {
+        if (capacity > 0) {
+            pmList.add(
+                    new PhysicalMemory(locator, capacity, 0L, "IBM", Constants.UNKNOWN, partNumber, Constants.UNKNOWN));
+        }
     }
 
     /**
