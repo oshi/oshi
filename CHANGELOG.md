@@ -10,6 +10,7 @@
 * [#4013](https://github.com/oshi/oshi/pull/4013): Fixed `getDnsServers()` reading a `resolv.conf` line such as `nameserverfoo 1.2.3.4` as a name server; the keyword must be followed by a space or tab - [@ifaizk5](https://github.com/ifaizk5).
 * [#4016](https://github.com/oshi/oshi/pull/4016): Fixed `CgroupInfo.isContainerized()` on Linux reporting a host process as containerized when its systemd unit name starts with `docker-`, such as `docker-registry.service` - [@ifaizk5](https://github.com/ifaizk5).
 * [#4017](https://github.com/oshi/oshi/pull/4017): Fixed `ParseUtil.parseStringToLongArray()` returning a negative number for a value at or above 2^63, such as an unsigned 64-bit counter read from `/proc`, instead of saturating at `Long.MAX_VALUE` ([#4005](https://github.com/oshi/oshi/issues/4005)) - [@AbsSadhu](https://github.com/AbsSadhu).
+* [#4018](https://github.com/oshi/oshi/pull/4018): `SystemInfoHelper.printProcessor()` prints a per-core cache as `(per core)` rather than labelling it the P-core's or the E-core's, which was backwards for the L1 instruction and L2 caches of a hybrid Intel CPU ([#4004](https://github.com/oshi/oshi/issues/4004)) - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.9.0 (2026-12-13)
 

@@ -275,22 +275,15 @@ public final class SystemInfoHelper {
         if (!caches.isEmpty()) {
             lines.add(" Caches:");
         }
-        for (int i = 0; i < caches.size(); i++) {
-            ProcessorCache cache = caches.get(i);
-            boolean perCore = cache.getLevel() < 3;
-            boolean pCore = perCore && i < caches.size() - 1 && cache.getLevel() == caches.get(i + 1).getLevel()
-                    && cache.getType() == caches.get(i + 1).getType();
-            boolean eCore = perCore && i > 0 && cache.getLevel() == caches.get(i - 1).getLevel()
-                    && cache.getType() == caches.get(i - 1).getType();
+        for (ProcessorCache cache : caches) {
             StringBuilder sb = new StringBuilder("  ").append(cache);
-            if (perCore) {
-                sb.append(" (per ");
-                if (pCore) {
-                    sb.append("P-");
-                } else if (eCore) {
-                    sb.append("E-");
-                }
-                sb.append("core)");
+            // L1 and L2 are per-core; L3 and above are shared. On a hybrid CPU a level appears once per core
+            // type, but which entry belongs to which type cannot be told from the cache list alone: the caches
+            // are ordered largest-first, which puts the performance core's entry first on Apple Silicon and ARM
+            // big.LITTLE, but last for the L1 instruction and L2 caches on hybrid Intel, where the efficiency
+            // core's are the larger. So the entries are printed unlabeled rather than guessed at.
+            if (cache.getLevel() < 3) {
+                sb.append(" (per core)");
             }
             lines.add(sb.toString());
         }
