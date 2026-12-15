@@ -799,7 +799,8 @@ public final class ParseUtil {
      * other sanity checks of data.
      *
      * As a special case, non-numeric fields (such as UUIDs in OpenVZ) at the end of the list are ignored. Values
-     * greater than the max long value return the max long value.
+     * greater than the max long value return the max long value, and values less than the min long value return the min
+     * long value.
      *
      * The indices parameters are referenced assuming the length as specified, and leading characters are ignored. For
      * example, if the string is "foo 12 34 5" and the length is 3, then index 0 is 12, index 1 is 34, and index 2 is 5.
@@ -831,6 +832,7 @@ public final class ParseUtil {
         boolean numeric = true;
         boolean numberFound = false; // ignore nonnumeric at end
         boolean dashSeen = false; // to flag uuids as nonnumeric
+        boolean overflow = false; // magnitude exceeds Long.MAX_VALUE; the sign is not known until the dash
         while (--charIndex >= 0 && parsedIndex >= 0) {
             c = s.charAt(charIndex);
             if (c == delimiter) {
@@ -845,6 +847,7 @@ public final class ParseUtil {
                     delimCurrent = true;
                     power = 0;
                     dashSeen = false;
+                    overflow = false;
                     numeric = true;
                 }
             } else if (indices[parsedIndex] != stringIndex || c == '+' || !numeric) {
@@ -855,17 +858,20 @@ public final class ParseUtil {
                     // Past the 19th digit only a nonzero digit changes the value, and it overflows
                     if (c != '0') {
                         parsed[parsedIndex] = Long.MAX_VALUE;
+                        overflow = true;
                     }
                 } else if (power == 18 && c == '9' && parsed[parsedIndex] > 223_372_036_854_775_807L) {
                     // 19th (most significant) digit of a value above Long.MAX_VALUE; later digits are checked above
                     parsed[parsedIndex] = Long.MAX_VALUE;
+                    overflow = true;
                     power++;
                 } else {
                     parsed[parsedIndex] += (c - '0') * ParseUtil.POWERS_OF_TEN[power++];
                 }
                 delimCurrent = false;
             } else if (c == '-') {
-                parsed[parsedIndex] *= -1L;
+                // A magnitude above Long.MAX_VALUE (2^63 included) saturates to Long.MIN_VALUE, which is exactly -2^63
+                parsed[parsedIndex] = overflow ? Long.MIN_VALUE : -parsed[parsedIndex];
                 delimCurrent = false;
                 dashSeen = true;
             } else {
