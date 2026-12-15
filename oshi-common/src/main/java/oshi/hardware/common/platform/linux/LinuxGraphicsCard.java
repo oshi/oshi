@@ -330,8 +330,8 @@ public abstract class LinuxGraphicsCard extends AbstractGraphicsCard {
                 vendor = Constants.UNKNOWN;
                 versionInfoList.clear();
             } else if (prefix.equals("Slot") && split.length > 1) {
-                // Capture PCI slot address (e.g. "01:00.0") for use with lspci -s
-                slot = split[1].trim();
+                // Capture PCI slot address (e.g. "0000:01:00.0") for use with lspci -s
+                slot = qualifyPciSlot(split[1].trim());
             }
             if (found) {
                 if (split.length < 2) {
@@ -483,11 +483,12 @@ public abstract class LinuxGraphicsCard extends AbstractGraphicsCard {
      *
      * <p>
      * When {@code pciSlot} is non-null, each card's {@code device/uevent} file is read and the {@code PCI_SLOT_NAME}
-     * key is compared against the supplied slot (e.g. {@code "0000:01:00.0"} or {@code "01:00.0"}, which means domain
-     * {@code 0000}). The first card whose slot matches is returned. If no match is found, or if {@code pciSlot} is null
-     * (lshw path), the first card with a non-empty driver symlink is returned as a best-effort fallback.
+     * key is compared against the supplied slot (e.g. {@code "0000:01:00.0"}). The first card whose slot matches is
+     * returned. If no match is found, or if {@code pciSlot} is null (lshw path), the first card with a non-empty driver
+     * symlink is returned as a best-effort fallback.
      *
-     * @param pciSlot the PCI slot address from lspci (e.g. {@code "01:00.0"}), or {@code null} to use first-match
+     * @param pciSlot the PCI slot address with its domain (e.g. {@code "0000:01:00.0"}), or {@code null} to use
+     *                first-match
      * @return triplet of (drmDevicePath, driverName, pciBusId), all empty strings if not found
      */
     private static Triplet<String, String, String> findDrmInfo(@Nullable String pciSlot) {
@@ -519,7 +520,7 @@ public abstract class LinuxGraphicsCard extends AbstractGraphicsCard {
                 firstWithDriver = new Triplet<>(devicePath, driver, slotName);
             }
             // Attempt PCI slot match via uevent
-            if (pciSlot != null && isSamePciSlot(slotName, pciSlot)) {
+            if (pciSlot != null && slotName.equalsIgnoreCase(pciSlot)) {
                 return new Triplet<>(devicePath, driver, slotName);
             }
         }
@@ -533,16 +534,14 @@ public abstract class LinuxGraphicsCard extends AbstractGraphicsCard {
     }
 
     /**
-     * Compares a sysfs PCI slot name, which always has a domain, with one from lspci, which omits the default domain
-     * {@code 0000}. A suffix match would let {@code "0001:01:00.0"} claim {@code "01:00.0"} on a multi-domain host.
+     * Adds the default domain {@code 0000} to a PCI slot from lspci, which omits it. sysfs names always carry a domain,
+     * and {@code lspci -s} reads a slot without one as any domain, so a multi-domain host needs the full name for both.
      *
-     * @param slotName the {@code PCI_SLOT_NAME} from sysfs, e.g. {@code "0000:01:00.0"}
-     * @param pciSlot  the slot from lspci or lshw, e.g. {@code "01:00.0"} or {@code "0001:01:00.0"}
-     * @return whether both name the same device
+     * @param pciSlot the slot from lspci, e.g. {@code "01:00.0"} or {@code "0001:01:00.0"}
+     * @return the slot with its domain, e.g. {@code "0000:01:00.0"}
      */
-    static boolean isSamePciSlot(String slotName, String pciSlot) {
-        boolean hasDomain = pciSlot.indexOf(':') != pciSlot.lastIndexOf(':');
-        return slotName.equalsIgnoreCase(hasDomain ? pciSlot : "0000:" + pciSlot);
+    static String qualifyPciSlot(String pciSlot) {
+        return pciSlot.indexOf(':') == pciSlot.lastIndexOf(':') ? "0000:" + pciSlot : pciSlot;
     }
 
     /**

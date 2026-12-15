@@ -102,7 +102,7 @@ class LinuxGraphicsCardTest {
 
     @Test
     void testFindDrmInfoNonexistentPath(@TempDir Path tempDir) {
-        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("01:00.0",
+        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("0000:01:00.0",
                 tempDir.resolve("does-not-exist").toString());
         assertThat(result.getA(), is(""));
         assertThat(result.getB(), is(""));
@@ -111,7 +111,7 @@ class LinuxGraphicsCardTest {
 
     @Test
     void testFindDrmInfoEmptyDir(@TempDir Path tempDir) {
-        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("01:00.0", tempDir.toString());
+        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("0000:01:00.0", tempDir.toString());
         assertThat(result.getA(), is(""));
         assertThat(result.getB(), is(""));
         assertThat(result.getC(), is(""));
@@ -121,7 +121,7 @@ class LinuxGraphicsCardTest {
     void testFindDrmInfoNoDriverSymlink(@TempDir Path tempDir) throws IOException {
         // card0/device exists but no driver symlink
         Files.createDirectories(tempDir.resolve("card0/device"));
-        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("01:00.0", tempDir.toString());
+        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("0000:01:00.0", tempDir.toString());
         assertThat(result.getA(), is(""));
         assertThat(result.getB(), is(""));
         assertThat(result.getC(), is(""));
@@ -132,7 +132,7 @@ class LinuxGraphicsCardTest {
         createCardWithDriver(tempDir, "card0", "amdgpu", "0000:01:00.0");
         createCardWithDriver(tempDir, "card1", "i915", "0000:00:02.0");
 
-        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("00:02.0", tempDir.toString());
+        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("0000:00:02.0", tempDir.toString());
         assertThat(result.getB(), is("i915"));
         assertThat(result.getC(), is("0000:00:02.0"));
     }
@@ -142,13 +142,19 @@ class LinuxGraphicsCardTest {
         createCardWithDriver(tempDir, "card0", "nvidia", "0001:01:00.0");
         createCardWithDriver(tempDir, "card1", "amdgpu", "0000:01:00.0");
 
-        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("01:00.0", tempDir.toString());
+        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("0000:01:00.0", tempDir.toString());
         assertThat(result.getB(), is("amdgpu"));
         assertThat(result.getC(), is("0000:01:00.0"));
 
         result = LinuxGraphicsCard.findDrmInfo("0001:01:00.0", tempDir.toString());
         assertThat(result.getB(), is("nvidia"));
         assertThat(result.getC(), is("0001:01:00.0"));
+    }
+
+    @Test
+    void testQualifyPciSlotAddsOnlyAMissingDomain() {
+        assertThat(LinuxGraphicsCard.qualifyPciSlot("01:00.0"), is("0000:01:00.0"));
+        assertThat(LinuxGraphicsCard.qualifyPciSlot("0001:01:00.0"), is("0001:01:00.0"));
     }
 
     @Test
@@ -166,7 +172,7 @@ class LinuxGraphicsCardTest {
         // rather than inherit card0's path, driver and metrics.
         createCardWithDriver(tempDir, "card0", "amdgpu", "0000:01:00.0");
 
-        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("99:00.0", tempDir.toString());
+        Triplet<String, String, String> result = LinuxGraphicsCard.findDrmInfo("0000:99:00.0", tempDir.toString());
         assertThat(result.getA(), is(""));
         assertThat(result.getB(), is(""));
         assertThat(result.getC(), is(""));
@@ -350,6 +356,36 @@ class LinuxGraphicsCardTest {
     }
 
     @Test
+    void testGetGraphicsCardsFromLspciLooksUpEachDomainsOwnSlot() {
+        // lspci omits domain 0000 but prints others, and "lspci -s 01:00.0" would match both cards.
+        List<String> twoDomains = """
+                Slot:\t01:00.0
+                Class:\tVGA compatible controller [0300]
+                Vendor:\tNVIDIA Corporation [10de]
+                Device:\tGA102 [GeForce RTX 3090] [2204]
+
+                Slot:\t0001:01:00.0
+                Class:\tVGA compatible controller [0300]
+                Vendor:\tNVIDIA Corporation [10de]
+                Device:\tGA102 [GeForce RTX 3090] [2204]
+
+                """.lines().toList();
+
+        List<String> drmSlots = new ArrayList<>();
+        List<String> vramSlots = new ArrayList<>();
+        LinuxGraphicsCard.getGraphicsCardsFromLspci(twoDomains, STUB_FACTORY, slot -> {
+            vramSlots.add(slot);
+            return 0L;
+        }, slot -> {
+            drmSlots.add(slot);
+            return new Triplet<>("", "", "");
+        });
+
+        assertThat(vramSlots, is(List.of("0000:01:00.0", "0001:01:00.0")));
+        assertThat(drmSlots, is(List.of("0000:01:00.0", "0001:01:00.0")));
+    }
+
+    @Test
     void testGetGraphicsCardsFromLspciTwoCards() {
         List<String> twoCards = """
                 Slot:\t01:00.0
@@ -414,10 +450,10 @@ class LinuxGraphicsCardTest {
         });
 
         // Each card must be correlated using its own PCI slot, not null and not a shared one
-        assertThat(drmSlots, is(List.of("00:02.0", "01:00.0")));
-        assertThat(vramSlots, is(List.of("00:02.0", "01:00.0")));
-        assertThat(((LinuxGraphicsCard) cards.get(0)).getPciBusId(), is("00:02.0"));
-        assertThat(((LinuxGraphicsCard) cards.get(1)).getPciBusId(), is("01:00.0"));
+        assertThat(drmSlots, is(List.of("0000:00:02.0", "0000:01:00.0")));
+        assertThat(vramSlots, is(List.of("0000:00:02.0", "0000:01:00.0")));
+        assertThat(((LinuxGraphicsCard) cards.get(0)).getPciBusId(), is("0000:00:02.0"));
+        assertThat(((LinuxGraphicsCard) cards.get(1)).getPciBusId(), is("0000:01:00.0"));
         assertThat(cards.get(0).getVRam(), is(1024L));
     }
 
@@ -452,7 +488,7 @@ class LinuxGraphicsCardTest {
         });
         assertThat(cards.size(), is(1));
         assertThat(cards.get(0).getDeviceId(), is("0x1cb3"));
-        assertThat(drmSlots, is(List.of("01:00.0")));
+        assertThat(drmSlots, is(List.of("0000:01:00.0")));
     }
 
     @Test
@@ -502,7 +538,7 @@ class LinuxGraphicsCardTest {
         assertThat(second.getDeviceId(), is("0x2000"));
         assertThat(second.getVendor(), is(Constants.UNKNOWN));
         assertThat(second.getVersionInfo(), is(Constants.UNKNOWN));
-        assertThat(drmSlots, is(List.of("01:00.0", "00:02.0")));
+        assertThat(drmSlots, is(List.of("0000:01:00.0", "0000:00:02.0")));
     }
 
     @Test
