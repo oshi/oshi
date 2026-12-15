@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.os.CgroupInfo;
@@ -38,8 +39,11 @@ public class LinuxCgroupInfo implements CgroupInfo {
     // Use a generous guard band to handle page sizes up to 64KB.
     private static final long V1_NO_LIMIT_THRESHOLD = UNLIMITED_MEMORY - 0x1_0000;
 
-    private static final String[] CONTAINER_MARKERS = { "/docker/", "docker-", "/kubepods/", "kubepods.slice", "/lxc/",
+    private static final String[] CONTAINER_MARKERS = { "/docker/", "/kubepods/", "kubepods.slice", "/lxc/",
             "/containerd/", "cri-containerd-", "/crio-", "/buildkit/", "/libpod-", "/podman-" };
+    // Docker's systemd driver names a container's scope after its 64-hex-digit ID. A bare "docker-" would also match
+    // host units such as docker-registry.service.
+    private static final Pattern DOCKER_SCOPE = Pattern.compile("docker-\\p{XDigit}{64}\\.scope");
 
     private final Supplier<Integer> versionSupplier = memoize(this::detectVersion);
     private final Supplier<String> cgroupPathSupplier = memoize(this::parseCgroupPath);
@@ -68,24 +72,31 @@ public class LinuxCgroupInfo implements CgroupInfo {
             return true;
         }
         // Check cgroup path for container-specific markers
-        String cgroupPath = cgroupPathSupplier.get();
-        if (!cgroupPath.isEmpty()) {
-            for (String marker : CONTAINER_MARKERS) {
-                if (cgroupPath.contains(marker)) {
-                    return true;
-                }
-            }
+        if (hasContainerMarker(cgroupPathSupplier.get())) {
+            return true;
         }
         // Also check v1 cgroup entries for container markers
-        List<String> selfCgroup = selfCgroupSupplier.get();
-        for (String line : selfCgroup) {
-            for (String marker : CONTAINER_MARKERS) {
-                if (line.contains(marker)) {
-                    return true;
-                }
+        for (String line : selfCgroupSupplier.get()) {
+            if (hasContainerMarker(line)) {
+                return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Whether a cgroup path, or a line of {@code /proc/self/cgroup}, names a container's cgroup.
+     *
+     * @param cgroup the cgroup path or line
+     * @return true if it carries a known container runtime's marker
+     */
+    static boolean hasContainerMarker(String cgroup) {
+        for (String marker : CONTAINER_MARKERS) {
+            if (cgroup.contains(marker)) {
+                return true;
+            }
+        }
+        return DOCKER_SCOPE.matcher(cgroup).find();
     }
 
     @Override
