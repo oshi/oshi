@@ -582,6 +582,112 @@ class ParseUtilTest {
         assertThat("result[2] should be 300 with trailing UUID ignored", result[2], is(300L));
     }
 
+    /**
+     * Test that parseStringToLongArray saturates at Long.MAX_VALUE exactly when the value exceeds it
+     */
+    @Test
+    void testParseStringToLongArraySaturatesOverflow() {
+        int[] indices = { 0, 1, 2, 3 };
+
+        // Values at or above 2^63 saturate, including 19-digit values that must not wrap negative
+        String foo = "9999999999999999999 9223372036854775808 9223372036854775807 99999999999999999999";
+        long[] result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        assertThat("19-digit value above Long.MAX_VALUE saturates", result[0], is(Long.MAX_VALUE));
+        assertThat("2^63 saturates", result[1], is(Long.MAX_VALUE));
+        assertThat("Long.MAX_VALUE stays exact", result[2], is(Long.MAX_VALUE));
+        assertThat("20-digit value saturates", result[3], is(Long.MAX_VALUE));
+
+        // Neighbors of the boundary: only values above Long.MAX_VALUE saturate
+        foo = "9223372036854775806 9223372036854775807 9223372036854775808 9223372036854775809";
+        result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        assertThat("MAX - 1 is exact", result[0], is(Long.MAX_VALUE - 1));
+        assertThat("MAX is exact", result[1], is(Long.MAX_VALUE));
+        assertThat("MAX + 1 saturates", result[2], is(Long.MAX_VALUE));
+        assertThat("MAX + 2 saturates", result[3], is(Long.MAX_VALUE));
+
+        // 19-digit values below the maximum must not saturate, whatever the leading digit
+        foo = "1000000000000000000 8999999999999999999 9000000000000000000 9223372036854775000";
+        result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        assertThat("10^18 is exact", result[0], is(1_000_000_000_000_000_000L));
+        assertThat("8999999999999999999 is exact", result[1], is(8_999_999_999_999_999_999L));
+        assertThat("9000000000000000000 is exact", result[2], is(9_000_000_000_000_000_000L));
+        assertThat("9223372036854775000 is exact", result[3], is(9_223_372_036_854_775_000L));
+
+        // A leading digit of 9 saturates only when the remaining 18 digits exceed 223372036854775807
+        foo = "9223372036854775807 9223372036854775808 9300000000000000000 9999999999999999999";
+        result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        for (int i = 0; i < result.length; i++) {
+            assertThat("value " + i + " is at most Long.MAX_VALUE", result[i], is(Long.MAX_VALUE));
+        }
+
+        // 20 or more digits always saturate, even when the extra digit is not a 9
+        foo = "10000000000000000000 19223372036854775807 18446744073709551615 123456789012345678901234";
+        result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        for (int i = 0; i < result.length; i++) {
+            assertThat("20+ digit value " + i + " saturates", result[i], is(Long.MAX_VALUE));
+        }
+
+        // Leading zeros do not change the value
+        foo = "0000000000000000001 0009223372036854775807 0009223372036854775806 0000000000000000000";
+        result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        assertThat("zero-padded 1", result[0], is(1L));
+        assertThat("zero-padded Long.MAX_VALUE", result[1], is(Long.MAX_VALUE));
+        assertThat("zero-padded MAX - 1", result[2], is(Long.MAX_VALUE - 1));
+        assertThat("zero-padded 0", result[3], is(0L));
+        foo = "0009223372036854775808";
+        result = ParseUtil.parseStringToLongArray(foo, new int[] { 0 }, 1, ' ');
+        assertThat("zero-padded 2^63 saturates", result[0], is(Long.MAX_VALUE));
+
+        // Saturation affects only the overflowing field, in any position
+        foo = "7 9223372036854775808 8 9223372036854775807 9";
+        result = ParseUtil.parseStringToLongArray(foo, new int[] { 0, 1, 2, 3, 4 }, 5, ' ');
+        assertThat("fields around an overflow are unaffected", result,
+                is(new long[] { 7L, Long.MAX_VALUE, 8L, Long.MAX_VALUE, 9L }));
+        foo = "9999999999999999999 5 9999999999999999999 6";
+        result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        assertThat("overflow does not leak into the next field", result,
+                is(new long[] { Long.MAX_VALUE, 5L, Long.MAX_VALUE, 6L }));
+
+        // Skipped fields are not parsed, so an overflow there is ignored
+        foo = "9999999999999999999 11 9999999999999999999 22";
+        result = ParseUtil.parseStringToLongArray(foo, new int[] { 1, 3 }, 4, ' ');
+        assertThat("only the requested fields are returned", result, is(new long[] { 11L, 22L }));
+
+        // Negative values: exact down to Long.MIN_VALUE (-2^63), saturating to Long.MIN_VALUE beyond it
+        foo = "-9223372036854775807 -9223372036854775808 -9223372036854775809 -9999999999999999999";
+        result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        assertThat("-Long.MAX_VALUE is exact", result[0], is(-Long.MAX_VALUE));
+        assertThat("-2^63 is Long.MIN_VALUE, exactly", result[1], is(Long.MIN_VALUE));
+        assertThat("-2^63 - 1 saturates to Long.MIN_VALUE", result[2], is(Long.MIN_VALUE));
+        assertThat("19-digit negative overflow saturates", result[3], is(Long.MIN_VALUE));
+        foo = "-99999999999999999999 -18446744073709551615 -9223372036854775806 -9223372036854775000";
+        result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        assertThat("20-digit negative overflow saturates", result[0], is(Long.MIN_VALUE));
+        assertThat("-2^64 + 1 saturates", result[1], is(Long.MIN_VALUE));
+        assertThat("-MAX + 1 is exact", result[2], is(-Long.MAX_VALUE + 1));
+        assertThat("-9223372036854775000 is exact", result[3], is(-9_223_372_036_854_775_000L));
+        foo = "-0009223372036854775808 -0009223372036854775809 -0009223372036854775807 -0000000000000000000";
+        result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        assertThat("zero-padded -2^63 is Long.MIN_VALUE", result[0], is(Long.MIN_VALUE));
+        assertThat("zero-padded -2^63 - 1 saturates", result[1], is(Long.MIN_VALUE));
+        assertThat("zero-padded -Long.MAX_VALUE is exact", result[2], is(-Long.MAX_VALUE));
+        assertThat("zero-padded negative zero", result[3], is(0L));
+        foo = "-9223372036854775808 5 -9223372036854775809 -9223372036854775808";
+        result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        assertThat("negative boundary does not leak into neighboring fields", result,
+                is(new long[] { Long.MIN_VALUE, 5L, Long.MIN_VALUE, Long.MIN_VALUE }));
+        foo = "9223372036854775808 -9223372036854775808 9223372036854775808";
+        result = ParseUtil.parseStringToLongArray(foo, new int[] { 0, 1, 2 }, 3, ' ');
+        assertThat("positive saturation and negative boundary do not interfere", result,
+                is(new long[] { Long.MAX_VALUE, Long.MIN_VALUE, Long.MAX_VALUE }));
+        foo = "-8999999999999999999 +9223372036854775807 +9223372036854775808 -1";
+        result = ParseUtil.parseStringToLongArray(foo, indices, 4, ' ');
+        assertThat("negative 19-digit below the boundary is exact", result[0], is(-8_999_999_999_999_999_999L));
+        assertThat("explicit plus sign stays exact", result[1], is(Long.MAX_VALUE));
+        assertThat("explicit plus sign saturates", result[2], is(Long.MAX_VALUE));
+        assertThat("small negative is unaffected", result[3], is(-1L));
+    }
+
     @Test
     void testTextBetween() {
         String text = "foo bar baz";
