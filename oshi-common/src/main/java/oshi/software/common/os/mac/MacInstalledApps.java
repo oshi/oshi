@@ -200,13 +200,19 @@ public final class MacInstalledApps {
 
             String val;
             if (startsWith(dictInner, vOpen, TAG_STRING_OPEN)) {
-                String inner = extractSimpleInner(dictInner, vOpen, TAG_STRING_OPEN, TAG_STRING_CLOSE);
-                val = unescape(inner);
-                pos = dictInner.indexOf(TAG_STRING_CLOSE, vOpen) + TAG_STRING_CLOSE.length();
+                int vClose = dictInner.indexOf(TAG_STRING_CLOSE, vOpen);
+                if (vClose < 0) {
+                    break;
+                }
+                val = unescape(dictInner.substring(vOpen + TAG_STRING_OPEN.length(), vClose));
+                pos = vClose + TAG_STRING_CLOSE.length();
             } else if (startsWith(dictInner, vOpen, "<date>")) {
-                String inner = extractSimpleInner(dictInner, vOpen, "<date>", "</date>");
-                val = inner.trim();
-                pos = dictInner.indexOf("</date>", vOpen) + "</date>".length();
+                int vClose = dictInner.indexOf("</date>", vOpen);
+                if (vClose < 0) {
+                    break;
+                }
+                val = dictInner.substring(vOpen + "<date>".length(), vClose).trim();
+                pos = vClose + "</date>".length();
             } else if (startsWith(dictInner, vOpen, TAG_ARRAY_OPEN)) {
                 String inner = extractBalancedInner(dictInner, vOpen, TAG_ARRAY_OPEN, TAG_ARRAY_CLOSE);
                 String parsed = inner == null ? null : parseStringArray(inner);

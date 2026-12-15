@@ -145,6 +145,22 @@ class MacInstalledAppsTest {
     }
 
     @Test
+    void testParseDictStopsAtUnterminatedString() {
+        String dictInner = "<key>a</key><string>x</string><key>b</key><string>oops";
+        Map<String, String> result = MacInstalledApps.parseDict(dictInner);
+        assertThat(result, hasEntry("a", "x"));
+        assertThat(result.containsKey("b"), is(false));
+    }
+
+    @Test
+    void testParseDictStopsAtUnterminatedDate() {
+        String dictInner = "<key>a</key><string>x</string><key>b</key><date>2026-01-01";
+        Map<String, String> result = MacInstalledApps.parseDict(dictInner);
+        assertThat(result, hasEntry("a", "x"));
+        assertThat(result.containsKey("b"), is(false));
+    }
+
+    @Test
     void testParseDictEmpty() {
         Map<String, String> result = MacInstalledApps.parseDict("");
         assertThat(result.isEmpty(), is(true));
