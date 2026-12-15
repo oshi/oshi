@@ -5,6 +5,7 @@
 package oshi.util;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.hasSize;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
@@ -55,6 +57,13 @@ class ExecutingCommandTest {
     @BeforeEach
     void setUp() {
         GlobalConfig.clear();
+        PrivilegedUtil.clearCaches();
+    }
+
+    @AfterEach
+    void tearDown() {
+        GlobalConfig.clear();
+        PrivilegedUtil.clearCaches();
     }
 
     @Test
@@ -79,15 +88,19 @@ class ExecutingCommandTest {
     @Test
     @DisabledIf("isElevated")
     @EnabledOnOs(OS.LINUX)
-    void testRunPrivilegedNativeNotInAllowlist() {
-        // Configure prefix but don't include command in allowlist
-        // Command should still run without prefix
-        GlobalConfig.set(GlobalConfig.OSHI_OS_LINUX_PRIVILEGED_PREFIX, "sudo -n");
-        GlobalConfig.set(GlobalConfig.OSHI_OS_LINUX_PRIVILEGED_ALLOWLIST, "lshw");
+    void testRunPrivilegedNativeAppliesPrefixOnlyToAllowlisted() {
+        // An "echo" prefix shows in the output whether the prefix was applied
+        GlobalConfig.set(GlobalConfig.OSHI_OS_LINUX_PRIVILEGED_PREFIX, "echo");
 
-        // echo is not in allowlist, should run without prefix
-        List<String> result = ExecutingCommand.runPrivilegedNative(ECHO);
-        assertThat("command not in allowlist should run without prefix", result, hasSize(1));
+        GlobalConfig.set(GlobalConfig.OSHI_OS_LINUX_PRIVILEGED_ALLOWLIST, "echo");
+        PrivilegedUtil.clearCaches();
+        assertThat("allowlisted command should run with prefix", ExecutingCommand.runPrivilegedNative(ECHO),
+                contains("echo Test"));
+
+        GlobalConfig.set(GlobalConfig.OSHI_OS_LINUX_PRIVILEGED_ALLOWLIST, "lshw");
+        PrivilegedUtil.clearCaches();
+        assertThat("command not in allowlist should run without prefix", ExecutingCommand.runPrivilegedNative(ECHO),
+                contains("Test"));
     }
 
     @Test
