@@ -785,13 +785,24 @@ public abstract class MacCentralProcessor extends AbstractCentralProcessor {
             logProcs.add(new LogicalProcessor(i, coreId, pkgId));
             pkgCoreKeys.add((pkgId << 16) + coreId);
         }
-        Map<Integer, Pair<@Nullable String, @Nullable String>> coreProps = queryCoreProperties();
+        Map<Integer, Pair<@Nullable String, @Nullable String>> propsByCoreNumber = queryCoreProperties();
         int perflevels = Math.max(1, sysctlIntNoWarn("hw.nperflevels", 1));
         int[] perfLevelCores = new int[perflevels];
         for (int i = 0; i < perflevels; i++) {
             perfLevelCores[i] = sysctlIntNoWarn("hw.perflevel" + i + ".physicalcpu", 0);
         }
         List<Integer> coreKeys = pkgCoreKeys.stream().sorted().collect(Collectors.toList());
+        // The IORegistry numbers its cpuN nodes across the whole machine, while a core key carries the core's package
+        // in its high bits, so the two agree only on a single-package machine. Re-keying by core number lets a core in
+        // a second package be described by its own node rather than by none, which left it with no codename, no
+        // cluster type, and an empty ID string that reads as a non-ARM core.
+        Map<Integer, Pair<@Nullable String, @Nullable String>> coreProps = new HashMap<>();
+        for (Integer k : coreKeys) {
+            Pair<@Nullable String, @Nullable String> props = propsByCoreNumber.get(k & 0xffff);
+            if (props != null) {
+                coreProps.put(k, props);
+            }
+        }
         Map<Integer, Integer> efficiencyMap = deriveEfficiencyClasses(coreKeys, coreProps, perfLevelCores);
         List<PhysicalProcessor> physProcs = new ArrayList<>(coreKeys.size());
         for (Integer k : coreKeys) {
@@ -804,7 +815,15 @@ public abstract class MacCentralProcessor extends AbstractCentralProcessor {
         return new Quartet<>(logProcs, physProcs, caches, featureFlags);
     }
 
-    private Set<ProcessorCache> getCacheValues(int perflevels) {
+    /**
+     * Builds the cache set from the per-performance-level cache size sysctls. A level reporting a size of zero
+     * publishes no cache of that kind, and two levels reporting the same size publish the same cache, which the set
+     * collapses to one entry.
+     *
+     * @param perflevels the number of performance levels to read
+     * @return the distinct caches
+     */
+    Set<ProcessorCache> getCacheValues(int perflevels) {
         int linesize = (int) sysctlLong("hw.cachelinesize", 0L);
         int l1associativity = sysctlIntNoWarn("machdep.cpu.cache.L1_associativity", 0);
         int l2associativity = sysctlIntNoWarn("machdep.cpu.cache.L2_associativity", 0);

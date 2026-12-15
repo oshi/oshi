@@ -5,21 +5,29 @@
 package oshi.hardware.common.platform.mac;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -29,11 +37,14 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import oshi.hardware.CentralProcessor;
+import oshi.hardware.CentralProcessor.LogicalProcessor;
 import oshi.hardware.CentralProcessor.PhysicalProcessor;
+import oshi.hardware.CentralProcessor.ProcessorCache;
 import oshi.hardware.CentralProcessor.TickType;
 import oshi.util.FileUtil;
 import oshi.util.ParseUtil;
 import oshi.util.tuples.Pair;
+import oshi.util.tuples.Quartet;
 
 class MacCentralProcessorTest {
 
@@ -775,6 +786,328 @@ class MacCentralProcessorTest {
         assertThat("non-Apple id string", MacCentralProcessor.deriveMicroarchitecture(intel), is(nullValue()));
     }
 
+    // -- the IOPlatformDevice walk --
+
+    /**
+     * Builds an IORegistry byte-array property the way the registry holds one: a run of null-terminated strings.
+     */
+    private static byte[] nulTerminated(String... strings) {
+        StringBuilder sb = new StringBuilder();
+        for (String s : strings) {
+            sb.append(s).append('\0');
+        }
+        return sb.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static CpuNode cpuNode(@Nullable String name, byte @Nullable [] compatible, byte @Nullable [] clusterType) {
+        Map<String, byte[]> properties = new HashMap<>();
+        if (compatible != null) {
+            properties.put("compatible", compatible);
+        }
+        if (clusterType != null) {
+            properties.put("cluster-type", clusterType);
+        }
+        return new CpuNode(name, properties);
+    }
+
+    /** A core node shaped like this M3 Pro's: a two-string {@code compatible} and a one-letter {@code cluster-type}. */
+    private static CpuNode appleCore(int number, String codename, String clusterType) {
+        return cpuNode("cpu" + number, nulTerminated("apple," + codename, "ARM,v8"), nulTerminated(clusterType));
+    }
+
+    @Test
+    void testCorePropertiesDecodeNulSeparatedStrings() {
+        // Exactly what ioreg shows on an M3 Pro: "compatible" = <"apple,sawtooth","ARM,v8">, "cluster-type" = <"E">
+        CoreNodeCentralProcessor cpu = new CoreNodeCentralProcessor(new HashMap<>(),
+                Collections.singletonList(appleCore(0, "sawtooth", "E")));
+
+        Map<Integer, Pair<@Nullable String, @Nullable String>> props = cpu.queryCoreProperties();
+        assertThat(props.keySet(), contains(0));
+        Pair<@Nullable String, @Nullable String> core = props.get(0);
+        assertNotNull(core);
+        // The nulls separate the strings and the trailing one is trimmed away
+        assertThat(core.getA(), is("apple,sawtooth ARM,v8"));
+        assertThat(core.getB(), is("E"));
+    }
+
+    @Test
+    void testCorePropertiesReadEveryCoreNode() {
+        List<IOKitProvider.RegistryEntry> nodes = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            nodes.add(appleCore(i, "sawtooth", "E"));
+        }
+        for (int i = 6; i < 12; i++) {
+            nodes.add(appleCore(i, "everest", "P"));
+        }
+        CoreNodeCentralProcessor cpu = new CoreNodeCentralProcessor(new HashMap<>(), nodes);
+
+        Map<Integer, Pair<@Nullable String, @Nullable String>> props = cpu.queryCoreProperties();
+        assertThat(props.keySet(), hasSize(12));
+        for (int i = 0; i < 12; i++) {
+            Pair<@Nullable String, @Nullable String> core = props.get(i);
+            assertNotNull(core, "core " + i);
+            assertThat("core " + i, core.getA(), is(i < 6 ? "apple,sawtooth ARM,v8" : "apple,everest ARM,v8"));
+            assertThat("core " + i, core.getB(), is(i < 6 ? "E" : "P"));
+        }
+    }
+
+    @Test
+    void testCorePropertiesSkipNodesThatAreNotCores() {
+        // The IOPlatformDevice class holds far more than the cores: only a name that is "cpu" and a number is one.
+        // "cpu" and "cpu0x" are the near misses, since the pattern is anchored at both ends rather than just the start.
+        CoreNodeCentralProcessor cpu = new CoreNodeCentralProcessor(new HashMap<>(),
+                Arrays.asList(appleCore(0, "sawtooth", "E"), cpuNode("cpus", null, null), cpuNode("cpu", null, null),
+                        cpuNode("cpu0x", null, null), cpuNode("gpu0", null, null),
+                        cpuNode("socd-trace-ram", null, null), cpuNode(null, null, null)));
+
+        assertThat(cpu.queryCoreProperties().keySet(), contains(0));
+    }
+
+    @Test
+    void testCorePropertiesMatchNameCaseInsensitivelyAndReadMultipleDigits() {
+        CoreNodeCentralProcessor cpu = new CoreNodeCentralProcessor(new HashMap<>(),
+                Arrays.asList(cpuNode("CPU10", nulTerminated("apple,everest"), nulTerminated("P")),
+                        cpuNode("Cpu7", nulTerminated("apple,sawtooth"), nulTerminated("E"))));
+
+        Map<Integer, Pair<@Nullable String, @Nullable String>> props = cpu.queryCoreProperties();
+        assertThat(props.keySet(), containsInAnyOrder(7, 10));
+        Pair<@Nullable String, @Nullable String> core = props.get(10);
+        assertNotNull(core);
+        assertThat(core.getA(), is("apple,everest"));
+    }
+
+    @Test
+    void testCorePropertiesDistinguishAnAbsentPropertyFromAnEmptyOne() {
+        CoreNodeCentralProcessor cpu = new CoreNodeCentralProcessor(new HashMap<>(),
+                Arrays.asList(cpuNode("cpu0", null, null), cpuNode("cpu1", new byte[0], new byte[0]),
+                        cpuNode("cpu2", nulTerminated("apple,everest"), null)));
+
+        Map<Integer, Pair<@Nullable String, @Nullable String>> props = cpu.queryCoreProperties();
+        Pair<@Nullable String, @Nullable String> absent = props.get(0);
+        Pair<@Nullable String, @Nullable String> empty = props.get(1);
+        Pair<@Nullable String, @Nullable String> partial = props.get(2);
+        assertNotNull(absent);
+        assertNotNull(empty);
+        assertNotNull(partial);
+        // A node that does not publish the property at all reads as null, while one publishing an empty value reads
+        // as an empty string. Both are treated as unclassified, but only the decoding keeps them apart.
+        assertThat(absent.getA(), is(nullValue()));
+        assertThat(absent.getB(), is(nullValue()));
+        assertThat(empty.getA(), is(""));
+        assertThat(empty.getB(), is(""));
+        assertThat(partial.getA(), is("apple,everest"));
+        assertThat(partial.getB(), is(nullValue()));
+    }
+
+    @Test
+    void testCorePropertiesDecodeAValueWithNoTrailingNul() {
+        CoreNodeCentralProcessor cpu = new CoreNodeCentralProcessor(new HashMap<>(),
+                Collections.singletonList(cpuNode("cpu0", "apple,everest".getBytes(StandardCharsets.UTF_8),
+                        "P".getBytes(StandardCharsets.UTF_8))));
+
+        Pair<@Nullable String, @Nullable String> core = cpu.queryCoreProperties().get(0);
+        assertNotNull(core);
+        assertThat(core.getA(), is("apple,everest"));
+        assertThat(core.getB(), is("P"));
+    }
+
+    // -- topology --
+
+    /**
+     * The sysctls that let {@link MacCentralProcessor#initProcessorCounts()} be called a second time, after
+     * construction, with a topology of its own. A feature flag is included so the call does not fall through to running
+     * {@code sysctl -a hw.optional} natively.
+     */
+    private static Map<String, String> topologyStrings() {
+        Map<String, String> strings = new HashMap<>();
+        strings.put("machdep.cpu.brand_string", "Apple M0");
+        strings.put("machdep.cpu.features", "FPU VME");
+        return strings;
+    }
+
+    private static Map<String, Integer> topologyInts(int logical, int physical, int packages) {
+        Map<String, Integer> ints = new HashMap<>();
+        ints.put("hw.logicalcpu", logical);
+        ints.put("hw.physicalcpu", physical);
+        ints.put("hw.packages", packages);
+        return ints;
+    }
+
+    @Test
+    void testTopologyOfHyperthreadedCores() {
+        StubMacCentralProcessor cpu = new StubMacCentralProcessor(topologyStrings(), topologyInts(8, 4, 1),
+                Collections.emptyMap());
+
+        Quartet<List<LogicalProcessor>, @Nullable List<PhysicalProcessor>, @Nullable List<ProcessorCache>, List<String>> counts = cpu
+                .initProcessorCounts();
+        List<LogicalProcessor> logProcs = counts.getA();
+        assertThat(logProcs, hasSize(8));
+        // Two logical processors share each core, and all four cores share the one package
+        for (int i = 0; i < 8; i++) {
+            assertThat("logical " + i, logProcs.get(i).getProcessorNumber(), is(i));
+            assertThat("logical " + i, logProcs.get(i).getPhysicalProcessorNumber(), is(i / 2));
+            assertThat("logical " + i, logProcs.get(i).getPhysicalPackageNumber(), is(0));
+        }
+        List<PhysicalProcessor> physProcs = counts.getB();
+        assertNotNull(physProcs);
+        assertThat(physProcs, hasSize(4));
+        for (int i = 0; i < 4; i++) {
+            assertThat("core " + i, physProcs.get(i).getPhysicalProcessorNumber(), is(i));
+            assertThat("core " + i, physProcs.get(i).getPhysicalPackageNumber(), is(0));
+        }
+    }
+
+    @Test
+    void testTopologyOfMultiplePackages() {
+        StubMacCentralProcessor cpu = new StubMacCentralProcessor(topologyStrings(), topologyInts(8, 8, 2),
+                Collections.emptyMap());
+
+        Quartet<List<LogicalProcessor>, @Nullable List<PhysicalProcessor>, @Nullable List<ProcessorCache>, List<String>> counts = cpu
+                .initProcessorCounts();
+        List<LogicalProcessor> logProcs = counts.getA();
+        assertThat(logProcs, hasSize(8));
+        for (int i = 0; i < 8; i++) {
+            // The core number counts across the whole machine rather than restarting in the second package
+            assertThat("logical " + i, logProcs.get(i).getPhysicalProcessorNumber(), is(i));
+            assertThat("logical " + i, logProcs.get(i).getPhysicalPackageNumber(), is(i / 4));
+        }
+        List<PhysicalProcessor> physProcs = counts.getB();
+        assertNotNull(physProcs);
+        assertThat(physProcs, hasSize(8));
+        for (int i = 0; i < 8; i++) {
+            assertThat("core " + i, physProcs.get(i).getPhysicalProcessorNumber(), is(i));
+            assertThat("core " + i, physProcs.get(i).getPhysicalPackageNumber(), is(i / 4));
+        }
+    }
+
+    @Test
+    void testCorePropertiesReachCoresInASecondPackage() {
+        // A core key packs the package number into its high bits, while the registry numbers cpuN across the whole
+        // machine, so a lookup by core key found nothing for any core outside the first package: those cores were
+        // left with no cluster type and an empty ID string, which reads as a non-ARM core.
+        List<IOKitProvider.RegistryEntry> nodes = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            nodes.add(appleCore(i, i < 4 ? "sawtooth" : "everest", i < 4 ? "E" : "P"));
+        }
+        CoreNodeCentralProcessor cpu = new CoreNodeCentralProcessor(topologyInts(8, 8, 2), nodes);
+
+        List<PhysicalProcessor> physProcs = cpu.initProcessorCounts().getB();
+        assertNotNull(physProcs);
+        assertThat(physProcs, hasSize(8));
+        for (int i = 0; i < 8; i++) {
+            assertThat("core " + i, physProcs.get(i).getPhysicalPackageNumber(), is(i / 4));
+            assertThat("core " + i, physProcs.get(i).getIdString(),
+                    is(i < 4 ? "apple,sawtooth arm,v8" : "apple,everest arm,v8"));
+            // The cluster type each core reports, which is only reachable once the properties are found at all
+            assertThat("core " + i, physProcs.get(i).getEfficiency(), is(i < 4 ? 0 : 1));
+        }
+    }
+
+    // -- per-performance-level caches --
+
+    private static final int M3_PRO_LINE_SIZE = 128;
+
+    /**
+     * This M3 Pro's cache sysctls: six performance and six efficiency cores, each level publishing its own L1
+     * instruction, L1 data and L2 size, and neither publishing an L3 or an associativity.
+     */
+    private static Map<String, Integer> m3ProCacheInts() {
+        Map<String, Integer> ints = new HashMap<>();
+        ints.put("hw.perflevel0.l1icachesize", 196608);
+        ints.put("hw.perflevel0.l1dcachesize", 131072);
+        ints.put("hw.perflevel0.l2cachesize", 16777216);
+        ints.put("hw.perflevel1.l1icachesize", 131072);
+        ints.put("hw.perflevel1.l1dcachesize", 65536);
+        ints.put("hw.perflevel1.l2cachesize", 4194304);
+        return ints;
+    }
+
+    private static StubMacCentralProcessor cacheProcessor(Map<String, Integer> ints, int lineSize) {
+        return new StubMacCentralProcessor(topologyStrings(), ints,
+                Collections.singletonMap("hw.cachelinesize", (long) lineSize));
+    }
+
+    @Test
+    void testCachesOfEachPerformanceLevel() {
+        Set<ProcessorCache> caches = cacheProcessor(m3ProCacheInts(), M3_PRO_LINE_SIZE).getCacheValues(2);
+
+        // Both levels' caches, with no L3 because neither level publishes a size for one
+        assertThat(caches,
+                containsInAnyOrder(new ProcessorCache(1, 0, M3_PRO_LINE_SIZE, 196608, ProcessorCache.Type.INSTRUCTION),
+                        new ProcessorCache(1, 0, M3_PRO_LINE_SIZE, 131072, ProcessorCache.Type.DATA),
+                        new ProcessorCache(2, 0, M3_PRO_LINE_SIZE, 16777216, ProcessorCache.Type.UNIFIED),
+                        new ProcessorCache(1, 0, M3_PRO_LINE_SIZE, 131072, ProcessorCache.Type.INSTRUCTION),
+                        new ProcessorCache(1, 0, M3_PRO_LINE_SIZE, 65536, ProcessorCache.Type.DATA),
+                        new ProcessorCache(2, 0, M3_PRO_LINE_SIZE, 4194304, ProcessorCache.Type.UNIFIED)));
+    }
+
+    @Test
+    void testOnlyTheLevelsAskedForAreRead() {
+        // hw.nperflevels is 1 before macOS 12 and on a non-hybrid chip, so the second level's sysctls are not read
+        // even where they would answer
+        Set<ProcessorCache> caches = cacheProcessor(m3ProCacheInts(), M3_PRO_LINE_SIZE).getCacheValues(1);
+
+        assertThat(caches, hasSize(3));
+        assertThat(caches,
+                hasItem(new ProcessorCache(1, 0, M3_PRO_LINE_SIZE, 196608, ProcessorCache.Type.INSTRUCTION)));
+    }
+
+    @Test
+    void testIdenticalCachesOfTwoLevelsCollapseToOne() {
+        // A hybrid chip whose two core types share an L1 instruction cache size publishes one cache, not two: the
+        // caches are a set of distinct caches rather than a list per level.
+        Map<String, Integer> ints = new HashMap<>();
+        ints.put("hw.perflevel0.l1icachesize", 131072);
+        ints.put("hw.perflevel1.l1icachesize", 131072);
+        ints.put("hw.perflevel0.l1dcachesize", 131072);
+        ints.put("hw.perflevel1.l1dcachesize", 65536);
+
+        Set<ProcessorCache> caches = cacheProcessor(ints, M3_PRO_LINE_SIZE).getCacheValues(2);
+
+        assertThat(caches,
+                containsInAnyOrder(new ProcessorCache(1, 0, M3_PRO_LINE_SIZE, 131072, ProcessorCache.Type.INSTRUCTION),
+                        new ProcessorCache(1, 0, M3_PRO_LINE_SIZE, 131072, ProcessorCache.Type.DATA),
+                        new ProcessorCache(1, 0, M3_PRO_LINE_SIZE, 65536, ProcessorCache.Type.DATA)));
+    }
+
+    @Test
+    void testCacheSizeOfZeroPublishesNoCache() {
+        Map<String, Integer> ints = new HashMap<>();
+        ints.put("hw.perflevel0.l1icachesize", 0);
+        ints.put("hw.perflevel0.l1dcachesize", 32768);
+        ints.put("hw.perflevel0.l2cachesize", 0);
+
+        Set<ProcessorCache> caches = cacheProcessor(ints, 64).getCacheValues(1);
+
+        assertThat(caches, contains(new ProcessorCache(1, 0, 64, 32768, ProcessorCache.Type.DATA)));
+    }
+
+    @Test
+    void testNoCacheSysctlsPublishNoCaches() {
+        assertThat(cacheProcessor(new HashMap<>(), 0).getCacheValues(2), is(empty()));
+    }
+
+    @Test
+    void testIntelCachesCarryTheirAssociativity() {
+        // On an Intel Mac the associativity sysctls answer, and the L3 is read from the one performance level. The
+        // L3 is built with an associativity of 0 because macOS publishes one only for the L1 and L2.
+        Map<String, Integer> ints = new HashMap<>();
+        ints.put("hw.perflevel0.l1icachesize", 32768);
+        ints.put("hw.perflevel0.l1dcachesize", 32768);
+        ints.put("hw.perflevel0.l2cachesize", 262144);
+        ints.put("hw.perflevel0.l3cachesize", 8388608);
+        ints.put("machdep.cpu.cache.L1_associativity", 8);
+        ints.put("machdep.cpu.cache.L2_associativity", 4);
+
+        Set<ProcessorCache> caches = cacheProcessor(ints, 64).getCacheValues(1);
+
+        assertThat(caches,
+                containsInAnyOrder(new ProcessorCache(1, 8, 64, 32768, ProcessorCache.Type.INSTRUCTION),
+                        new ProcessorCache(1, 8, 64, 32768, ProcessorCache.Type.DATA),
+                        new ProcessorCache(2, 4, 64, 262144, ProcessorCache.Type.UNIFIED),
+                        new ProcessorCache(3, 0, 64, 8388608, ProcessorCache.Type.UNIFIED)));
+    }
+
     /**
      * Minimal stub providing sysctl values and raw Mach CPU-tick / load-average values without native calls. The
      * abstract superclass eagerly derives processor counts during construction, so the stub reports a single logical
@@ -848,7 +1181,10 @@ class MacCentralProcessorTest {
             return sysctlStrings == null ? def : sysctlStrings.getOrDefault(name, def);
         }
 
-        /** Whether an IORegistry is available. The base stub has none; PmgrCentralProcessor supplies one. */
+        /**
+         * Whether an IORegistry is available to walk. The base stub has none; the subclasses that supply one answer
+         * from the field holding it, which is still null while this constructor runs.
+         */
         protected boolean hasIoKit() {
             return false;
         }
@@ -871,7 +1207,8 @@ class MacCentralProcessorTest {
 
         @Override
         protected Map<Integer, Pair<@Nullable String, @Nullable String>> queryCoreProperties() {
-            return new HashMap<>();
+            // With no IORegistry to walk there are no core nodes to read; CoreNodeCentralProcessor supplies them
+            return hasIoKit() ? super.queryCoreProperties() : new HashMap<>();
         }
 
         @Override
@@ -996,12 +1333,111 @@ class MacCentralProcessorTest {
 
         @Override
         protected boolean hasIoKit() {
-            return true;
+            return provider != null;
         }
 
         @Override
         protected IOKitProvider ioKitProvider() {
             return provider;
+        }
+    }
+
+    /**
+     * A stub whose IORegistry holds a given list of entries, so that the real {@code IOPlatformDevice} walk in
+     * {@link MacCentralProcessor#queryCoreProperties()} runs against them.
+     * <p>
+     * The provider is an instance field, so it is still null while the superclass constructor derives its topology.
+     * That is deliberate rather than a limitation: the tests call {@code queryCoreProperties()} and
+     * {@code initProcessorCounts()} again afterward, which is what lets each supply a topology of its own.
+     */
+    static class CoreNodeCentralProcessor extends StubMacCentralProcessor {
+
+        private final @Nullable IOKitProvider provider;
+
+        CoreNodeCentralProcessor(Map<String, Integer> extraInts, List<IOKitProvider.RegistryEntry> entries) {
+            super(topologyStrings(), extraInts, Collections.emptyMap());
+            this.provider = new CpuNodeProvider(entries);
+        }
+
+        @Override
+        protected boolean hasIoKit() {
+            return provider != null;
+        }
+
+        @Override
+        protected IOKitProvider ioKitProvider() {
+            return Objects.requireNonNull(provider, "the IORegistry is only walked after construction");
+        }
+    }
+
+    /**
+     * An {@link IOKitProvider} exposing a fixed list of registry entries.
+     */
+    static class CpuNodeProvider implements IOKitProvider {
+
+        private final List<RegistryEntry> entries;
+
+        CpuNodeProvider(List<RegistryEntry> entries) {
+            this.entries = entries;
+        }
+
+        @Override
+        public <T> @Nullable T withMatchingService(String serviceName, Function<RegistryEntry, @Nullable T> extractor) {
+            return entries.isEmpty() ? null : extractor.apply(entries.get(0));
+        }
+
+        @Override
+        public void forEachMatchingService(String serviceName, Consumer<RegistryEntry> consumer) {
+            entries.forEach(consumer);
+        }
+
+        @Override
+        public void forEachMatchingServiceUntil(String serviceName, Predicate<RegistryEntry> visitor) {
+            for (RegistryEntry entry : entries) {
+                if (visitor.test(entry)) {
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * One IORegistry entry, with a name and byte array properties. An absent property reads as null, as the providers'
+     * contract says it does, since the decoding distinguishes that from a property published empty.
+     */
+    static class CpuNode implements IOKitProvider.RegistryEntry {
+
+        private final @Nullable String name;
+        private final Map<String, byte[]> properties;
+
+        CpuNode(@Nullable String name, Map<String, byte[]> properties) {
+            this.name = name;
+            this.properties = properties;
+        }
+
+        @Override
+        public @Nullable String getName() {
+            return name;
+        }
+
+        @Override
+        public byte @Nullable [] getByteArrayProperty(String key) {
+            return properties.get(key);
+        }
+
+        @Override
+        public @Nullable String getStringProperty(String key) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Integer getIntegerProperty(String key) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Boolean getBooleanProperty(String key) {
+            return null;
         }
     }
 
