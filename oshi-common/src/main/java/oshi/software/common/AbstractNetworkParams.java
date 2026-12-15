@@ -273,7 +273,9 @@ public abstract class AbstractNetworkParams implements NetworkParams {
         List<String> servers = new ArrayList<>();
         for (int i = 0; i < resolv.size() && servers.size() < maxNameServer; i++) {
             String line = resolv.get(i);
-            if (line.startsWith(key)) {
+            // Like the resolver, require a space or tab after the keyword, so "nameserverfoo" is not a match.
+            if (line.startsWith(key) && line.length() > key.length()
+                    && (line.charAt(key.length()) == ' ' || line.charAt(key.length()) == '\t')) {
                 String value = ParseUtil.trimLeadingWhitespace(line.substring(key.length()));
                 if (!value.isEmpty() && value.charAt(0) != '#' && value.charAt(0) != ';') {
                     String val = SERVER_VALUE_DELIM.split(value, 2)[0];
