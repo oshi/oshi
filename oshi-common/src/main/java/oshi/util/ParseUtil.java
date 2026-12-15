@@ -851,8 +851,15 @@ public final class ParseUtil {
                 // Doesn't impact parsing, ignore
                 delimCurrent = false;
             } else if (c >= '0' && c <= '9' && !dashSeen) {
-                if (power > 18 || (power == 17 && c == '9' && parsed[parsedIndex] > 223_372_036_854_775_807L)) {
+                if (power > 18) {
+                    // Past the 19th digit only a nonzero digit changes the value, and it overflows
+                    if (c != '0') {
+                        parsed[parsedIndex] = Long.MAX_VALUE;
+                    }
+                } else if (power == 18 && c == '9' && parsed[parsedIndex] > 223_372_036_854_775_807L) {
+                    // 19th (most significant) digit of a value above Long.MAX_VALUE; later digits are checked above
                     parsed[parsedIndex] = Long.MAX_VALUE;
+                    power++;
                 } else {
                     parsed[parsedIndex] += (c - '0') * ParseUtil.POWERS_OF_TEN[power++];
                 }

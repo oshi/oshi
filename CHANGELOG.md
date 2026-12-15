@@ -9,6 +9,7 @@
 * [#4011](https://github.com/oshi/oshi/pull/4011): Fixed `getPhysicalMemory()` on AIX dropping a DIMM block that lacks a `Physical Location:` line ([#4001](https://github.com/oshi/oshi/issues/4001)) - [@jimi-21](https://github.com/jimi-21).
 * [#4013](https://github.com/oshi/oshi/pull/4013): Fixed `getDnsServers()` reading a `resolv.conf` line such as `nameserverfoo 1.2.3.4` as a name server; the keyword must be followed by a space or tab - [@ifaizk5](https://github.com/ifaizk5).
 * [#4016](https://github.com/oshi/oshi/pull/4016): Fixed `CgroupInfo.isContainerized()` on Linux reporting a host process as containerized when its systemd unit name starts with `docker-`, such as `docker-registry.service` - [@ifaizk5](https://github.com/ifaizk5).
+* [#4019](https://github.com/oshi/oshi/pull/4019): Fixed `ParseUtil.parseStringToLongArray()` returning a negative number for a value at or above 2^63, such as an unsigned 64-bit counter read from `/proc`, instead of saturating at `Long.MAX_VALUE` ([#4005](https://github.com/oshi/oshi/issues/4005)) - [@AbsSadhu](https://github.com/AbsSadhu).
 
 # 7.9.0 (2026-12-13)
 
