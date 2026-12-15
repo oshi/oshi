@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 import java.net.InetAddress;
 import java.util.ArrayList;
@@ -393,6 +394,22 @@ class AbstractNetworkParamsTest {
     @Test
     void testSearchGatewayNotFound() {
         assertThat(AbstractNetworkParams.searchGateway(Collections.emptyList()), is(""));
+    }
+
+    @Test
+    void testParseDnsServersRequiresWhitespaceAfterKeyword() {
+        List<String> resolv = List.of(//
+                "nameserver 8.8.8.8", //
+                "nameserver\t1.1.1.1 # comment", //
+                "nameserverfoo 2.2.2.2", //
+                "nameserver", //
+                "nameserver # only a comment", //
+                "nameserver 9.9.9.9", //
+                "nameserver 4.4.4.4", //
+                "search example.com");
+
+        assertArrayEquals(new String[] { "8.8.8.8", "1.1.1.1", "9.9.9.9" },
+                AbstractNetworkParams.parseDnsServers(resolv));
     }
 
     @Test
