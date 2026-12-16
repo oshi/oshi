@@ -9,19 +9,24 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import oshi.hardware.CentralProcessor;
 import oshi.hardware.CentralProcessor.LogicalProcessor;
 import oshi.hardware.CentralProcessor.ProcessorCache;
 import oshi.hardware.CentralProcessor.TickType;
 import oshi.hardware.common.platform.unix.freebsd.FreeBsdCentralProcessor.DmesgProcessorId;
+import oshi.util.ParseUtil;
 import oshi.util.tuples.Pair;
 
 class FreeBsdCentralProcessorTest {
@@ -348,5 +353,133 @@ class FreeBsdCentralProcessorTest {
         assertThat(numa.stream().map(LogicalProcessor::getNumaNode).toList(), is(List.of(0, 0, 1, 1)));
         assertThat(numa.stream().map(LogicalProcessor::getPhysicalPackageNumber).toList(), is(List.of(0, 0, 1, 1)));
         assertThat(numa.stream().map(LogicalProcessor::getPhysicalProcessorNumber).toList(), is(List.of(0, 1, 0, 1)));
+    }
+
+    // DragonFly BSD 6.4 on cfarm152: no kern.sched.topology_spec, eight CPUs each on its own chip, and no core_id
+    private static final Map<String, String> DRAGONFLY_8_CHIPS = IntStream.range(0, 8).boxed()
+            .collect(Collectors.toMap(i -> "hw.cpu_topology.cpu" + i + ".physical_id", String::valueOf));
+
+    @Test
+    void testDragonFlyTopologyFromCpuTopologySysctls() {
+        CentralProcessor cpu = stub(sysctls(DRAGONFLY_8_CHIPS, "hw.ncpu", "8"), new double[0]);
+        assertThat(cpu.getLogicalProcessorCount(), is(8));
+        assertThat(cpu.getPhysicalProcessorCount(), is(8));
+        assertThat(cpu.getPhysicalPackageCount(), is(8));
+        assertThat(cpu.getLogicalProcessors().stream().map(LogicalProcessor::getPhysicalPackageNumber).toList(),
+                is(List.of(0, 1, 2, 3, 4, 5, 6, 7)));
+
+        // A core_id, where DragonFly publishes one, pairs SMT siblings onto one core
+        CentralProcessor smt = stub(
+                sysctls(Map.of(), "hw.ncpu", "4", "hw.cpu_topology.cpu0.core_id", "0", "hw.cpu_topology.cpu1.core_id",
+                        "0", "hw.cpu_topology.cpu2.core_id", "1", "hw.cpu_topology.cpu3.core_id", "1"),
+                new double[0]);
+        assertThat(smt.getLogicalProcessorCount(), is(4));
+        assertThat(smt.getPhysicalProcessorCount(), is(2));
+        assertThat(smt.getPhysicalPackageCount(), is(1));
+    }
+
+    @Test
+    void testMaxFreqFromFreqLevels() {
+        // cpufreq(4) lists each level as MHz/milliwatts, highest first, with -1 for a power it does not know
+        assertThat(stub(sysctls(DRAGONFLY_8_CHIPS, "hw.ncpu", "8", "dev.cpu.0.freq_levels",
+                "2501/32000 2187/27125 2000/24000", "machdep.tsc_freq", "2200002588"), new double[0]).getMaxFreq(),
+                is(2_501_000_000L));
+        assertThat(stub(sysctls(DRAGONFLY_8_CHIPS, "hw.ncpu", "8", "dev.cpu.0.freq_levels", "1200/-1 2400/-1 1800/-1"),
+                new double[0]).getMaxFreq(), is(2_400_000_000L));
+    }
+
+    @Test
+    void testFreqFallsBackToTscFreq() {
+        // cfarm430, a FreeBSD 16 VM, has no cpufreq driver: no dev.cpu.0.freq or freq_levels, and the TSC in Hz
+        FreeBsdCentralProcessor vm = stub(sysctls(DRAGONFLY_8_CHIPS, "hw.ncpu", "8", "machdep.tsc_freq", "2200002588"),
+                new double[0]);
+        assertThat(vm.getMaxFreq(), is(2_200_002_588L));
+        assertThat(vm.queryCurrentFreq(), is(new long[] { 2_200_002_588L }));
+        // Levels that do not parse count as none
+        assertThat(stub(sysctls(DRAGONFLY_8_CHIPS, "hw.ncpu", "8", "dev.cpu.0.freq_levels", "garbage",
+                "machdep.tsc_freq", "2200002588"), new double[0]).getMaxFreq(), is(2_200_002_588L));
+        // Neither source
+        FreeBsdCentralProcessor none = stub(sysctls(DRAGONFLY_8_CHIPS, "hw.ncpu", "8"), new double[0]);
+        assertThat(none.getMaxFreq(), is(-1L));
+        assertThat(none.queryCurrentFreq(), is(new long[] { -1L }));
+    }
+
+    @Test
+    void testCurrentFreqFromDevCpuFreq() {
+        // dev.cpu.0.freq is in MHz, and is preferred to the TSC
+        assertThat(stub(
+                sysctls(DRAGONFLY_8_CHIPS, "hw.ncpu", "8", "dev.cpu.0.freq", "1800", "machdep.tsc_freq", "2200002588"),
+                new double[0]).queryCurrentFreq(), is(new long[] { 1_800_000_000L }));
+        // A frequency of 0 is no reading
+        assertThat(stub(
+                sysctls(DRAGONFLY_8_CHIPS, "hw.ncpu", "8", "dev.cpu.0.freq", "0", "machdep.tsc_freq", "2200002588"),
+                new double[0]).queryCurrentFreq(), is(new long[] { 2_200_002_588L }));
+    }
+
+    @Test
+    void testSystemLoadAverage() {
+        // vm.loadavg on cfarm430 read { 1.06 1.04 1.05 }
+        CentralProcessor cpu = stub(sysctls(DRAGONFLY_8_CHIPS, "hw.ncpu", "8"), new double[] { 1.06, 1.04, 1.05 });
+        assertThat(cpu.getSystemLoadAverage(3), is(new double[] { 1.06, 1.04, 1.05 }));
+        assertThat(cpu.getSystemLoadAverage(1), is(new double[] { 1.06 }));
+        assertThrows(IllegalArgumentException.class, () -> cpu.getSystemLoadAverage(0));
+        assertThrows(IllegalArgumentException.class, () -> cpu.getSystemLoadAverage(4));
+
+        // Fewer samples than asked for, or a failed call, reports every one as unknown
+        CentralProcessor partial = stub(sysctls(DRAGONFLY_8_CHIPS, "hw.ncpu", "8"), new double[] { 1.06 });
+        assertThat(partial.getSystemLoadAverage(3), is(new double[] { -1d, -1d, -1d }));
+        assertThat(partial.getSystemLoadAverage(1), is(new double[] { 1.06 }));
+        CentralProcessor failed = stub(sysctls(DRAGONFLY_8_CHIPS, "hw.ncpu", "8"), null);
+        assertThat(failed.getSystemLoadAverage(2), is(new double[] { -1d, -1d }));
+    }
+
+    /** Copies the base sysctls and adds name/value pairs to them. */
+    private static Map<String, String> sysctls(Map<String, String> base, String... pairs) {
+        Map<String, String> sysctls = new HashMap<>(base);
+        for (int i = 0; i < pairs.length; i += 2) {
+            sysctls.put(pairs[i], pairs[i + 1]);
+        }
+        return sysctls;
+    }
+
+    /**
+     * A processor whose sysctls are read from a map, a missing name giving the default, and whose getloadavg returns as
+     * many of the given samples as fit, or fails if they are null. An anonymous class, because the constructor reads
+     * the topology before a subclass's own fields are set, but a captured variable is already there.
+     */
+    private static FreeBsdCentralProcessor stub(Map<String, String> sysctls, double @Nullable [] loadavg) {
+        return new FreeBsdCentralProcessor() {
+            @Override
+            protected String sysctlString(String name, String def) {
+                return sysctls.getOrDefault(name, def);
+            }
+
+            @Override
+            protected long sysctlLong(String name, long def) {
+                String value = sysctls.get(name);
+                return value == null ? def : ParseUtil.parseLongOrDefault(value, def);
+            }
+
+            @Override
+            protected int sysctlInt(String name, int def) {
+                String value = sysctls.get(name);
+                return value == null ? def : ParseUtil.parseIntOrDefault(value, def);
+            }
+
+            @Override
+            protected long @Nullable [] queryCpTimes(String name) {
+                return null;
+            }
+
+            @Override
+            protected int getloadavgNative(double[] average, int nelem) {
+                if (loadavg == null) {
+                    return -1;
+                }
+                int n = Math.min(nelem, loadavg.length);
+                System.arraycopy(loadavg, 0, average, 0, n);
+                return n;
+            }
+        };
     }
 }
