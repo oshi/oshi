@@ -8,19 +8,28 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntPredicate;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import oshi.driver.common.windows.perfmon.PerfCounterQueryExecutor;
+import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorFrequencyProperty;
 import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorPerformanceProperty;
+import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorTickCountProperty;
+import oshi.driver.common.windows.perfmon.ProcessorInformation.ProcessorUtilityTickCountProperty;
+import oshi.hardware.CentralProcessor.TickType;
 import oshi.util.tuples.Pair;
+import oshi.util.tuples.Quartet;
 
 class WindowsCentralProcessorTest {
 
@@ -148,5 +157,112 @@ class WindowsCentralProcessorTest {
             List<Long> perf, List<Long> base) {
         return new Pair<>(names, Map.of(ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE, perf,
                 ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE_BASE, base));
+    }
+
+    @Test
+    void testInterruptsAreSubtractedBeforeConvertingTicksToMillis() {
+        long[][] ticks = rawTicks(List.of("1"), List.of(105_000L), List.of(34_999L), List.of(16_000L), List.of(27_000L),
+                List.of(58_888L));
+
+        assertArrayEquals(new long[TickType.values().length], ticks[0]);
+        // 105,000 - 16,000 - 27,000 = 62,000 ticks (6 ms). Truncating each counter first would give 7 ms.
+        assertEquals(6L, ticks[1][TickType.SYSTEM.getIndex()]);
+        assertEquals(3L, ticks[1][TickType.USER.getIndex()]);
+        assertEquals(1L, ticks[1][TickType.IRQ.getIndex()]);
+        assertEquals(2L, ticks[1][TickType.SOFTIRQ.getIndex()]);
+        assertEquals(5L, ticks[1][TickType.IDLE.getIndex()]);
+    }
+
+    @Test
+    void testNumaInstancesMapToLogicalProcessorsAndIgnoreTotals() {
+        List<String> instances = List.of("1,0", "0,1", "0,0", "_Total", "0,_Total", "2,0", "3");
+        List<Long> user = List.of(30_000L, 20_000L, 10_000L, 40_000L, 50_000L, 60_000L, 70_000L);
+        List<Long> zero = Collections.nCopies(instances.size(), 0L);
+        long[][] ticks = rawTicks(instances, zero, user, zero, zero, zero);
+
+        assertEquals(3, ticks.length);
+        assertEquals(1L, ticks[0][TickType.USER.getIndex()]);
+        assertEquals(2L, ticks[1][TickType.USER.getIndex()]);
+        assertEquals(3L, ticks[2][TickType.USER.getIndex()]);
+    }
+
+    @Test
+    void testIncompleteCounterListDiscardsTheWholeSample() {
+        List<Long> both = List.of(10_000L, 20_000L);
+        long[][] ticks = rawTicks(List.of("0", "1"), both, both, both, both, List.of(10_000L));
+
+        assertArrayEquals(new long[3][TickType.values().length], ticks);
+    }
+
+    private static long[][] rawTicks(List<String> instances, List<Long> system, List<Long> user, List<Long> irq,
+            List<Long> softIrq, List<Long> idle) {
+        return new StubProcessor().processTickData(instances, system, user, irq, softIrq, idle, null, null, null, null,
+                null, null, null, null, null, null);
+    }
+
+    private static final class StubProcessor extends WindowsCentralProcessor {
+        @Override
+        protected Quartet<List<LogicalProcessor>, @Nullable List<PhysicalProcessor>, @Nullable List<ProcessorCache>, List<String>> initProcessorCounts() {
+            List<LogicalProcessor> processors = List.of(new LogicalProcessor(0, 0, 0, 0),
+                    new LogicalProcessor(1, 1, 0, 0), new LogicalProcessor(2, 2, 0, 1));
+            buildNumaNodeProcMap(processors);
+            return new Quartet<>(processors, null, null, List.of());
+        }
+
+        @Override
+        protected Pair<List<String>, Map<ProcessorUtilityTickCountProperty, List<Long>>> queryProcessorCapacityCounters() {
+            // The constructor samples these when CPU utility is enabled.
+            return new Pair<>(List.of(), Map.of());
+        }
+
+        @Override
+        protected ProcessorIdentifier queryProcessorId() {
+            throw new AssertionError();
+        }
+
+        @Override
+        protected Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> queryProcessorCounters() {
+            throw new AssertionError();
+        }
+
+        @Override
+        protected Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> queryProcessorPerformanceCounters() {
+            throw new AssertionError();
+        }
+
+        @Override
+        protected Pair<List<String>, Map<ProcessorFrequencyProperty, List<Long>>> queryFrequencyCounters() {
+            throw new AssertionError();
+        }
+
+        @Override
+        protected PerfCounterQueryExecutor perfCounterQueryExecutor() {
+            throw new AssertionError();
+        }
+
+        @Override
+        protected long[] queryProcessorPowerInformation(int fieldIndex) {
+            throw new AssertionError();
+        }
+
+        @Override
+        protected long[] querySystemCpuLoadTicks() {
+            throw new AssertionError();
+        }
+
+        @Override
+        public double[] getSystemLoadAverage(int nelem) {
+            throw new AssertionError();
+        }
+
+        @Override
+        protected long queryContextSwitches() {
+            throw new AssertionError();
+        }
+
+        @Override
+        protected long queryInterrupts() {
+            throw new AssertionError();
+        }
     }
 }
