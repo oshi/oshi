@@ -194,6 +194,45 @@ class WindowsCentralProcessorTest {
         assertArrayEquals(new long[3][TickType.values().length], ticks);
     }
 
+    @Test
+    void testMultiplierIsOnlyKeptAfterFiveSeconds() {
+        StubProcessor p = new StubProcessor();
+        // 3 s of 100 ns ticks over 100,000 base ticks: the ratio is returned but not kept
+        assertEquals(300L, p.lazilyCalculateMultiplier(100_000L, 30_000_000L));
+        assertEquals(250L, p.lazilyCalculateMultiplier(200_000L, 50_000_000L));
+        // At 5 s the ratio is kept, and later samples no longer change it
+        assertEquals(250L, p.lazilyCalculateMultiplier(1L, 90_000_000L));
+        assertEquals(250L, p.lazilyCalculateMultiplier(1_000_000L, 1L));
+    }
+
+    @Test
+    void testMultiplierRoundsToNearest() {
+        StubProcessor p = new StubProcessor();
+        assertEquals(167L, p.lazilyCalculateMultiplier(300_000L, 50_000_000L));
+    }
+
+    @Test
+    void testWrappedBaseCounterIsUnwrapped() {
+        // The 32-bit base counter wrapped between samples, leaving a negative difference
+        StubProcessor p = new StubProcessor();
+        assertEquals(300L, p.lazilyCalculateMultiplier(200_000L - (1L << 32), 60_000_000L));
+        assertEquals(300L, p.lazilyCalculateMultiplier(1L, 1L));
+        // A zero difference is a full wrap
+        StubProcessor q = new StubProcessor();
+        assertEquals(1L, q.lazilyCalculateMultiplier(0L, 4_000_000_000L));
+    }
+
+    @Test
+    void testTooLongSinceTheFirstSampleReinitializesTheCounters() {
+        StubProcessor p = new StubProcessor();
+        // The 100 ns counter difference no longer fits 32 bits (about 7 minutes): start over, compute nothing
+        assertEquals(0L, p.lazilyCalculateMultiplier(100_000L, 1L << 32));
+        assertEquals(StubProcessor.UTILITY_COUNTERS, p.getInitialUtilityCounters());
+        // Nothing was kept, so the next sample calibrates
+        assertEquals(500L, p.lazilyCalculateMultiplier(100_000L, 50_000_000L));
+        assertEquals(500L, p.lazilyCalculateMultiplier(1L, 1L << 32));
+    }
+
     private static long[][] rawTicks(List<String> instances, List<Long> system, List<Long> user, List<Long> irq,
             List<Long> softIrq, List<Long> idle) {
         return new StubProcessor().processTickData(instances, system, user, irq, softIrq, idle, null, null, null, null,
@@ -201,6 +240,14 @@ class WindowsCentralProcessorTest {
     }
 
     private static final class StubProcessor extends WindowsCentralProcessor {
+        static final Map<ProcessorUtilityTickCountProperty, List<Long>> UTILITY_COUNTERS = Map
+                .of(ProcessorUtilityTickCountProperty.PERCENTPRIVILEGEDTIME, List.of(42L));
+
+        @Override
+        protected Map<ProcessorUtilityTickCountProperty, List<Long>> queryProcessorUtilityCounters() {
+            return UTILITY_COUNTERS;
+        }
+
         @Override
         protected Quartet<List<LogicalProcessor>, @Nullable List<PhysicalProcessor>, @Nullable List<ProcessorCache>, List<String>> initProcessorCounts() {
             List<LogicalProcessor> processors = List.of(new LogicalProcessor(0, 0, 0, 0),
