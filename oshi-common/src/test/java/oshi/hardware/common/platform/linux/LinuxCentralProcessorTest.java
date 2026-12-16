@@ -6,6 +6,7 @@ package oshi.hardware.common.platform.linux;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.closeTo;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -203,6 +204,48 @@ class LinuxCentralProcessorTest {
                 is(1));
     }
 
+    @Test
+    @EnabledOnOs(OS.LINUX) // constructing a LinuxCentralProcessor initializes Linux-only SysPath
+    void testCurrentFreqIgnoresDigitsAboveCpu(@TempDir Path tempDir) throws IOException {
+        List<String> syspaths = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            Path cpu = tempDir.resolve("host7/cpu" + i);
+            Files.createDirectories(cpu.resolve("cpufreq"));
+            writeFile(cpu.resolve("cpufreq/scaling_cur_freq"), String.valueOf(1000 + i));
+            syspaths.add(cpu.toString());
+        }
+        LinuxCentralProcessor cpu = new StubLinuxCentralProcessor(new double[0], 0) {
+            @Override
+            protected @Nullable List<String> enumerateCpuSyspathsViaUdev() {
+                return syspaths;
+            }
+        };
+        long[] freqs = new long[3];
+        assertThat(cpu.queryCurrentFreqFromUdev(freqs), is(true));
+        assertThat(freqs, is(new long[] { 1_000_000L, 1_001_000L, 1_002_000L }));
+    }
+
+    // -------------------------------------------------------------------------
+    // parseCurrentFreqFromCpuinfo
+    // -------------------------------------------------------------------------
+
+    @Test
+    void testParseCurrentFreqFromCpuinfoX86() {
+        long[] freqs = new long[3];
+        LinuxCentralProcessor.parseCurrentFreqFromCpuinfo(
+                List.of("processor\t: 0", "cpu MHz\t\t: 2400.125", "processor\t: 1", "cpu MHz\t\t: 800.000"), freqs);
+        assertThat("No line for the last processor", freqs, is(new long[] { 2_400_125_000L, 800_000_000L, -1L }));
+    }
+
+    @Test
+    void testParseCurrentFreqFromCpuinfoS390() {
+        long[] freqs = new long[2];
+        LinuxCentralProcessor.parseCurrentFreqFromCpuinfo(List.of("cpu number      : 0", "cpu MHz dynamic : 5504",
+                "cpu MHz static  : 5508", "cpu number      : 1", "cpu MHz dynamic : 4100", "cpu MHz static  : 5508"),
+                freqs);
+        assertThat(freqs, is(new long[] { 5_504_000_000L, 4_100_000_000L }));
+    }
+
     // -------------------------------------------------------------------------
     // cpuSyspathsFromSysfs
     // -------------------------------------------------------------------------
@@ -316,6 +359,16 @@ class LinuxCentralProcessorTest {
         Quartet<List<LogicalProcessor>, List<ProcessorCache>, Map<Integer, Integer>, Map<Integer, String>> result = LinuxCentralProcessor
                 .readTopologyFromSysfs(tempDir.toString());
         assertThat(result.getA(), hasSize(4));
+    }
+
+    @Test
+    void testProcessorNumberIgnoresDigitsAboveCpu(@TempDir Path tempDir) throws IOException {
+        Path cpuPath = tempDir.resolve("host7/sys/devices/system/cpu");
+        for (int i = 0; i < 3; i++) {
+            Files.createDirectories(cpuPath.resolve("cpu" + i));
+        }
+        assertThat(LinuxCentralProcessor.readTopologyFromSysfs(cpuPath.toString()).getA().stream()
+                .map(LogicalProcessor::getProcessorNumber).toList(), containsInAnyOrder(0, 1, 2));
     }
 
     @Test
