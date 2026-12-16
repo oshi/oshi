@@ -24,6 +24,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -147,8 +148,6 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
 
     List<OSFileStore> getFileStoreMatching(@Nullable String nameToMatch, Map<String, String> uuidMap,
             boolean localOnly) {
-        List<OSFileStore> fsList = new ArrayList<>();
-
         Map<String, String> labelMap = queryLabelMap();
 
         // Parse /proc/mounts to get fs types
@@ -157,8 +156,18 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
         // Pre-probe all unique NFS hosts in parallel before the loop. Skipped for localOnly
         // scans, which filter out network filesystems anyway, so a local-only query never
         // waits on a stale NFS mount.
-        Map<String, Boolean> nfsHostReachable = CHECK_NFS && !localOnly ? probeNfsHosts(mounts)
+        Map<String, Boolean> nfsHostReachable = isCheckNfs() && !localOnly ? probeNfsHosts(mounts)
                 : Collections.emptyMap();
+
+        return parseFileStores(mounts, nameToMatch, uuidMap, labelMap, nfsHostReachable, localOnly);
+    }
+
+    List<OSFileStore> parseFileStores(List<String> mounts, @Nullable String nameToMatch,
+            @Nullable Map<String, String> uuidMap, Map<String, String> labelMap, Map<String, Boolean> nfsHostReachable,
+            boolean localOnly) {
+        List<OSFileStore> fsList = new ArrayList<>();
+        List<String> networkFsTypes = networkFsTypes();
+        List<String> pseudoFsTypes = pseudoFsTypes();
 
         for (String mount : mounts) {
             String[] split = mount.split(" ", -1);
@@ -183,10 +192,9 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
             String type = split[2];
 
             // Skip non-local drives if requested, and exclude pseudo file systems
-            boolean isLocal = !NETWORK_FS_TYPES.contains(type);
+            boolean isLocal = !networkFsTypes.contains(type);
             if ((localOnly && !isLocal)
-                    || (!path.equals("/") && (PSEUDO_FS_TYPES.contains(type) || FileSystemUtil.isFileStoreExcluded(path,
-                            volume, FS_PATH_INCLUDES, FS_PATH_EXCLUDES, FS_VOLUME_INCLUDES, FS_VOLUME_EXCLUDES)))) {
+                    || (!path.equals("/") && (pseudoFsTypes.contains(type) || isExcluded(path, volume)))) {
                 continue;
             }
 
@@ -204,7 +212,7 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
                 description = "Local Disk";
             } else if (volume.equals("tmpfs")) {
                 description = "Ram Disk";
-            } else if (NETWORK_FS_TYPES.contains(type)) {
+            } else if (networkFsTypes.contains(type)) {
                 description = "Network Disk";
             } else {
                 description = "Mount Point";
@@ -212,19 +220,7 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
 
             // Add in logical volume found at /dev/mapper, useful when linking
             // file system with drive.
-            String logicalVolume = "";
-            Path link = Paths.get(DevPath.toFilePath(volume));
-            if (link.toFile().exists() && Files.isSymbolicLink(link)) {
-                try {
-                    Path slink = Files.readSymbolicLink(link);
-                    Path full = Paths.get(DevPath.toFilePath(DevPath.MAPPER) + slink.toString()).normalize();
-                    if (full.toFile().exists()) {
-                        logicalVolume = DevPath.toNodeName(full.toString());
-                    }
-                } catch (IOException e) {
-                    LOG.debug("Couldn't access symbolic path {}", link, e);
-                }
-            }
+            String logicalVolume = resolveLogicalVolume(volume);
 
             long totalInodes = 0L;
             long freeInodes = 0L;
@@ -235,7 +231,7 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
             // For NFS mounts, skip statvfs if the server was found unreachable during
             // the parallel pre-probe above. Scoped to nfs/nfs4 only so non-NFS network
             // filesystems (cifs, fuse, ...) are not probed on port 2049.
-            if (CHECK_NFS && isNfsType(type)) {
+            if (isCheckNfs() && isNfsType(type)) {
                 String host = parseNfsAddr(options);
                 if (host != null && Boolean.FALSE.equals(nfsHostReachable.get(host))) {
                     description = "Network Disk [unreachable]";
@@ -266,6 +262,39 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
                     totalInodes, this));
         }
         return fsList;
+    }
+
+    boolean isCheckNfs() {
+        return CHECK_NFS;
+    }
+
+    List<String> networkFsTypes() {
+        return NETWORK_FS_TYPES;
+    }
+
+    List<String> pseudoFsTypes() {
+        return PSEUDO_FS_TYPES;
+    }
+
+    boolean isExcluded(String path, String volume) {
+        return FileSystemUtil.isFileStoreExcluded(path, volume, FS_PATH_INCLUDES, FS_PATH_EXCLUDES, FS_VOLUME_INCLUDES,
+                FS_VOLUME_EXCLUDES);
+    }
+
+    String resolveLogicalVolume(String volume) {
+        Path link = Paths.get(DevPath.toFilePath(volume));
+        if (link.toFile().exists() && Files.isSymbolicLink(link)) {
+            try {
+                Path slink = Files.readSymbolicLink(link);
+                Path full = Paths.get(DevPath.toFilePath(DevPath.MAPPER) + slink.toString()).normalize();
+                if (full.toFile().exists()) {
+                    return DevPath.toNodeName(full.toString());
+                }
+            } catch (IOException e) {
+                LOG.debug("Couldn't access symbolic path {}", link, e);
+            }
+        }
+        return "";
     }
 
     /**
@@ -327,6 +356,10 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
      * @return a map of NFS server address to reachability ({@code true} if reachable, {@code false} otherwise)
      */
     private static Map<String, Boolean> probeNfsHosts(List<String> mounts) {
+        return probeNfsHosts(mounts, h -> tcpReachable(h, 2049, 2_000));
+    }
+
+    static Map<String, Boolean> probeNfsHosts(List<String> mounts, Predicate<String> reachabilityCheck) {
         Set<String> hosts = new HashSet<>();
         for (String mount : mounts) {
             String[] split = mount.split(" ", -1);
@@ -344,7 +377,7 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
         ExecutorService pool = Executors.newFixedThreadPool(Math.min(hosts.size(), NFS_PROBE_MAX_THREADS));
         try {
             CompletableFuture<?>[] futures = hosts.stream()
-                    .map(h -> CompletableFuture.runAsync(() -> reachable.put(h, tcpReachable(h, 2049, 2_000)), pool))
+                    .map(h -> CompletableFuture.runAsync(() -> reachable.put(h, reachabilityCheck.test(h)), pool))
                     .toArray(CompletableFuture[]::new);
             CompletableFuture.allOf(futures).join();
         } finally {
