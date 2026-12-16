@@ -8,12 +8,18 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+import oshi.util.tuples.Pair;
 
 @EnabledOnOs(OS.LINUX)
 class LinuxOSProcessTest {
@@ -96,5 +102,66 @@ class LinuxOSProcessTest {
         assertThat(LinuxOSProcess.parseCpusAllowed("ff,ffffffff,ffffffff"), is(-1L));
         assertThat(LinuxOSProcess.parseCpusAllowed(""), is(0L));
         assertThat(LinuxOSProcess.parseCpusAllowed("zz"), is(0L));
+    }
+
+    @Test
+    void testReadBitness(@TempDir Path tempDir) throws IOException {
+        Path elf = tempDir.resolve("elf");
+        // The magic number, then the class: 1 for 32-bit, 2 for 64-bit
+        Files.write(elf, new byte[] { 0x7f, 'E', 'L', 'F', 1, 1 });
+        assertThat(LinuxOSProcess.readBitness(elf.toString()), is(32));
+        Files.write(elf, new byte[] { 0x7f, 'E', 'L', 'F', 2, 1 });
+        assertThat(LinuxOSProcess.readBitness(elf.toString()), is(64));
+    }
+
+    @Test
+    void testReadBitnessUnknown(@TempDir Path tempDir) throws IOException {
+        Path tooShort = tempDir.resolve("short");
+        Files.write(tooShort, new byte[] { 0x7f, 'E', 'L', 'F' });
+        assertThat(LinuxOSProcess.readBitness(tooShort.toString()), is(0));
+        assertThat(LinuxOSProcess.readBitness(tempDir.resolve("missing").toString()), is(0));
+        assertThat(LinuxOSProcess.readBitness(""), is(0));
+    }
+
+    @Test
+    void testStripDeletedSuffix() {
+        assertThat(LinuxOSProcess.stripDeletedSuffix("/usr/bin/java"), is("/usr/bin/java"));
+        assertThat(LinuxOSProcess.stripDeletedSuffix("/usr/bin/java (deleted)"), is("/usr/bin/java"));
+    }
+
+    @Test
+    void testStripDeletedSuffixOnlyAtTheEnd() {
+        assertThat(LinuxOSProcess.stripDeletedSuffix("/opt/app (deleted) copy/java"),
+                is("/opt/app (deleted) copy/java"));
+        assertThat(LinuxOSProcess.stripDeletedSuffix("/opt/app (deleted) copy/java (deleted)"),
+                is("/opt/app (deleted) copy/java"));
+    }
+
+    @Test
+    void testCalculateStartTime() {
+        // Booted at 1000 s, started 2.5 s later at 100 Hz
+        assertThat(LinuxOSProcess.calculateStartTime(1000L, 250L, 100L, 2_000_000L), is(1_002_500L));
+    }
+
+    @Test
+    void testCalculateStartTimeIsBeforeNow() {
+        assertThat(LinuxOSProcess.calculateStartTime(1000L, 250L, 100L, 1_002_500L), is(1_002_499L));
+        assertThat(LinuxOSProcess.calculateStartTime(1000L, 250L, 100L, 1_002_100L), is(1_002_099L));
+    }
+
+    @Test
+    void testParseResidentPages() {
+        Pair<Long, Long> pages = LinuxOSProcess.parseResidentPages("5000 300 120 10 0 400 0", 999L);
+        assertThat(pages.getA(), is(300L));
+        assertThat(pages.getB(), is(180L));
+    }
+
+    @Test
+    void testParseResidentPagesFallsBackToStat() {
+        for (String statm : new String[] { "", "5000 300" }) {
+            Pair<Long, Long> pages = LinuxOSProcess.parseResidentPages(statm, 999L);
+            assertThat(pages.getA(), is(999L));
+            assertThat(pages.getB(), is(999L));
+        }
     }
 }

@@ -42,6 +42,7 @@ import oshi.util.Util;
 import oshi.util.driver.linux.proc.ProcessStat;
 import oshi.util.driver.unix.ProcLimits;
 import oshi.util.linux.ProcPath;
+import oshi.util.tuples.Pair;
 
 /**
  * OSProcess implementation
@@ -68,6 +69,8 @@ public abstract class LinuxOSProcess extends AbstractOSProcess {
         }
         return orders;
     }
+
+    private static final String DELETED_SUFFIX = " (deleted)";
 
     private final LinuxOperatingSystem os;
 
@@ -252,6 +255,16 @@ public abstract class LinuxOSProcess extends AbstractOSProcess {
     }
 
     private int queryBitness() {
+        return readBitness(path);
+    }
+
+    /**
+     * Reads the bitness of an executable from its ELF header.
+     *
+     * @param path path of the executable, may be empty
+     * @return 32 or 64, or 0 if the file can't be read or is too short
+     */
+    static int readBitness(String path) {
         // get 5th byte of file for 64-bit check
         // https://en.wikipedia.org/wiki/Executable_and_Linkable_Format#File_header
         byte[] buffer = new byte[5];
@@ -347,14 +360,7 @@ public abstract class LinuxOSProcess extends AbstractOSProcess {
         String procPidExe = String.format(Locale.ROOT, ProcPath.PID_EXE, getProcessID());
         try {
             Path link = Paths.get(procPidExe);
-            String exePath = Files.readSymbolicLink(link).toString();
-            // For some services the symbolic link process has terminated
-            int index = exePath.indexOf(" (deleted)");
-            if (index != -1) {
-                exePath = exePath.substring(0, index);
-            }
-            // Assign the volatile field once, after the value is fully computed
-            this.path = exePath;
+            this.path = stripDeletedSuffix(Files.readSymbolicLink(link).toString());
         } catch (InvalidPathException | IOException | UnsupportedOperationException | SecurityException e) {
             LOG.debug("Unable to open symbolic link {}", procPidExe);
         }
@@ -382,34 +388,15 @@ public abstract class LinuxOSProcess extends AbstractOSProcess {
         long[] statArray = ParseUtil.parseStringToLongArray(stat, PROC_PID_STAT_ORDERS,
                 ProcessStat.PROC_PID_STAT_LENGTH, ' ');
 
-        // BOOTTIME is in seconds and start time from proc/pid/stat is in jiffies.
-        // Combine units to jiffies and convert to millijiffies before hz division to
-        // avoid precision loss without having to cast
-        this.startTime = (LinuxOperatingSystem.getBootTime() * getOs().getHz()
-                + statArray[ProcPidStat.START_TIME.ordinal()]) * 1000L / getOs().getHz();
-        // BOOT_TIME could be up to 500ms off and start time up to 5ms off. A process
-        // that has started within last 505ms could produce a future start time/negative
-        // up time, so insert a sanity check.
-        if (startTime >= now) {
-            startTime = now - 1;
-        }
+        this.startTime = calculateStartTime(LinuxOperatingSystem.getBootTime(),
+                statArray[ProcPidStat.START_TIME.ordinal()], getOs().getHz(), now);
         this.parentProcessID = (int) statArray[ProcPidStat.PPID.ordinal()];
         this.threadCount = (int) statArray[ProcPidStat.THREAD_COUNT.ordinal()];
         this.priority = (int) statArray[ProcPidStat.PRIORITY.ordinal()];
         this.virtualSize = statArray[ProcPidStat.VSZ.ordinal()];
-        // Parse /proc/[pid]/statm for resident and shared pages (all in pages)
-        // Fields: size resident shared text lib data dt
-        String[] statmFields = ParseUtil.whitespaces.split(statm, -1);
-        if (statmFields.length > 2) {
-            long resident = ParseUtil.parseLongOrDefault(statmFields[1], 0L);
-            long shared = ParseUtil.parseLongOrDefault(statmFields[2], 0L);
-            long pageSize = getOs().getPageSize();
-            this.residentSetSize = resident * pageSize;
-            this.privateResidentMemory = (resident - shared) * pageSize;
-        } else {
-            this.residentSetSize = statArray[ProcPidStat.RSS.ordinal()] * getOs().getPageSize();
-            this.privateResidentMemory = this.residentSetSize;
-        }
+        Pair<Long, Long> residentPages = parseResidentPages(statm, statArray[ProcPidStat.RSS.ordinal()]);
+        this.residentSetSize = residentPages.getA() * getOs().getPageSize();
+        this.privateResidentMemory = residentPages.getB() * getOs().getPageSize();
         this.kernelTime = statArray[ProcPidStat.KERNEL_TIME.ordinal()] * 1000L / getOs().getHz();
         this.userTime = statArray[ProcPidStat.USER_TIME.ordinal()] * 1000L / getOs().getHz();
         this.minorFaults = statArray[ProcPidStat.MINOR_FAULTS.ordinal()];
@@ -432,6 +419,55 @@ public abstract class LinuxOSProcess extends AbstractOSProcess {
         this.name = status.getOrDefault("Name", "");
         this.state = ProcessStat.getState(status.getOrDefault("State", "U").charAt(0));
         return true;
+    }
+
+    /**
+     * Removes the suffix the kernel appends to the {@code /proc/[pid]/exe} target once the executable is deleted or
+     * replaced, as a package upgrade does.
+     *
+     * @param exePath the link target
+     * @return the path the process was started from
+     */
+    static String stripDeletedSuffix(String exePath) {
+        return exePath.endsWith(DELETED_SUFFIX) ? exePath.substring(0, exePath.length() - DELETED_SUFFIX.length())
+                : exePath;
+    }
+
+    /**
+     * Calculates a process start time, which is always before the current time.
+     *
+     * @param bootTime     boot time in seconds since the epoch
+     * @param startJiffies start time after boot from {@code /proc/[pid]/stat}, in jiffies
+     * @param hz           jiffies per second
+     * @param now          the current time in milliseconds since the epoch
+     * @return the start time in milliseconds since the epoch
+     */
+    static long calculateStartTime(long bootTime, long startJiffies, long hz, long now) {
+        // Combine units to jiffies and convert to millijiffies before hz division to
+        // avoid precision loss without having to cast
+        long startTime = (bootTime * hz + startJiffies) * 1000L / hz;
+        // BOOT_TIME could be up to 500ms off and start time up to 5ms off. A process
+        // that has started within last 505ms could produce a future start time/negative
+        // up time, so insert a sanity check.
+        return startTime >= now ? now - 1 : startTime;
+    }
+
+    /**
+     * Parses the resident memory of a process from {@code /proc/[pid]/statm}.
+     *
+     * @param statm        contents of {@code /proc/[pid]/statm}: size resident shared text lib data dt, all in pages
+     * @param statRssPages resident pages from {@code /proc/[pid]/stat}, used for both values if {@code statm} has too
+     *                     few fields
+     * @return the resident pages, and the part of them that is not shared
+     */
+    static Pair<Long, Long> parseResidentPages(String statm, long statRssPages) {
+        String[] statmFields = ParseUtil.whitespaces.split(statm, -1);
+        if (statmFields.length > 2) {
+            long resident = ParseUtil.parseLongOrDefault(statmFields[1], 0L);
+            long shared = ParseUtil.parseLongOrDefault(statmFields[2], 0L);
+            return new Pair<>(resident, resident - shared);
+        }
+        return new Pair<>(statRssPages, statRssPages);
     }
 
     /**
