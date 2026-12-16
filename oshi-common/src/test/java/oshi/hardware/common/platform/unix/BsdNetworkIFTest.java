@@ -14,12 +14,17 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.SocketException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import oshi.hardware.NetworkIF;
 import oshi.hardware.NetworkIF.IfOperStatus;
 import oshi.util.driver.unix.Ifconfig;
 
@@ -418,5 +423,122 @@ class BsdNetworkIFTest {
     private static IfOperStatus statusOf(String status) {
         return Ifconfig.parseOperStatus(
                 List.of("gif0: flags=0x8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1280", "\tstatus: " + status));
+    }
+
+    @Test
+    void testSnapshotAppliesFreeBsdColumns() throws InstantiationException, SocketException {
+        // FreeBSD's -b prints every counter, Idrop included, so no second netstat runs. The counter values differ from
+        // one another so that a column read into the wrong field shows.
+        NetworkInterface netint = loopback();
+        String name = netint.getName();
+        NetworkIF nif = new BsdNetworkIF(netint,
+                new BsdNetworkIF.Snapshot(netstat(name,
+                        "Mtu Network   Address            Ipkts Ierrs Idrop     Ibytes   Opkts Oerrs     Obytes Coll",
+                        "1500 <Link#1> 00:15:5d:c4:00:30 15029012   7     3 1610916560 1018784   1 1718869087    2",
+                        "1500 192.168.0.0/16 192.168.4.30 336987  -     -   23723765  260196   -   46815572    -"),
+                        Collections.emptyList(),
+                        ifconfig(name, "1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP>",
+                                "description: uplink", "media: Ethernet autoselect (10Gbase-T <full-duplex>)",
+                                "status: active"),
+                        1234L));
+        assertThat(nif.getBytesRecv(), is(1_610_916_560L));
+        assertThat(nif.getBytesSent(), is(1_718_869_087L));
+        assertThat(nif.getPacketsRecv(), is(15_029_012L));
+        assertThat(nif.getPacketsSent(), is(1_018_784L));
+        assertThat(nif.getInErrors(), is(7L));
+        assertThat(nif.getOutErrors(), is(1L));
+        assertThat(nif.getCollisions(), is(2L));
+        assertThat(nif.getInDrops(), is(3L));
+        assertThat(nif.getSpeed(), is(10_000_000_000L));
+        assertThat(nif.getIfAlias(), is("uplink"));
+        assertThat(nif.getIfOperStatus(), is(IfOperStatus.UP));
+        assertThat(nif.getTimeStamp(), is(1234L));
+    }
+
+    @Test
+    void testSnapshotAppliesOpenBsdColumns() throws InstantiationException, SocketException {
+        // OpenBSD's -b prints only the byte counts; the packet counts come from the second netstat, whose error and
+        // collision columns are Ifail, Ofail and Colls, and which has no Idrop
+        NetworkInterface netint = loopback();
+        String name = netint.getName();
+        NetworkIF nif = new BsdNetworkIF(netint,
+                new BsdNetworkIF.Snapshot(
+                        netstat(name, "Mtu Network Address               Ibytes    Obytes",
+                                "1500 <Link>  74:86:7a:d0:13:c0  386813736 849298713",
+                                "1500 46.23.83.68 46.23.83.68    386813736 849298713"),
+                        netstat(name, "Mtu Network Address              Ipkts Ifail   Opkts Ofail Colls",
+                                "1500 <Link>  74:86:7a:d0:13:c0 2025726     4 1065503     1     5"),
+                        ifconfig(name, "8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST>", "description: uplink",
+                                "media: Ethernet autoselect (1000baseT full-duplex,rxpause,txpause)", "status: active"),
+                        1234L));
+        assertThat(nif.getBytesRecv(), is(386_813_736L));
+        assertThat(nif.getBytesSent(), is(849_298_713L));
+        assertThat(nif.getPacketsRecv(), is(2_025_726L));
+        assertThat(nif.getPacketsSent(), is(1_065_503L));
+        assertThat(nif.getInErrors(), is(4L));
+        assertThat(nif.getOutErrors(), is(1L));
+        assertThat(nif.getCollisions(), is(5L));
+        assertThat(nif.getInDrops(), is(0L));
+        assertThat(nif.getSpeed(), is(1_000_000_000L));
+        assertThat(nif.getIfAlias(), is("uplink"));
+        assertThat(nif.getIfOperStatus(), is(IfOperStatus.UP));
+    }
+
+    @Test
+    void testSnapshotAppliesNetBsdColumns() throws InstantiationException, SocketException {
+        // NetBSD's second netstat names the error columns as FreeBSD does, but the collision column as OpenBSD does
+        NetworkInterface netint = loopback();
+        String name = netint.getName();
+        NetworkIF nif = new BsdNetworkIF(netint,
+                new BsdNetworkIF.Snapshot(
+                        netstat(name, "Mtu Network Address               Ibytes     Obytes",
+                                "1500 <Link>  00:15:5d:c4:00:28 41805596427 2776794699"),
+                        netstat(name, "Mtu Network Address              Ipkts Ierrs    Opkts Oerrs Colls",
+                                "1500 <Link>  00:15:5d:c4:00:28 382985910   255 14159555     6     8"),
+                        ifconfig(name, "0x8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST>", "description: \"uplink\"",
+                                "status: active"),
+                        1234L));
+        assertThat(nif.getBytesRecv(), is(41_805_596_427L));
+        assertThat(nif.getPacketsRecv(), is(382_985_910L));
+        assertThat(nif.getPacketsSent(), is(14_159_555L));
+        assertThat(nif.getInErrors(), is(255L));
+        assertThat(nif.getOutErrors(), is(6L));
+        assertThat(nif.getCollisions(), is(8L));
+        assertThat(nif.getInDrops(), is(0L));
+        // A virtio interface prints no media line
+        assertThat(nif.getSpeed(), is(0L));
+        assertThat(nif.getIfAlias(), is("uplink"));
+        assertThat(nif.getIfOperStatus(), is(IfOperStatus.UP));
+    }
+
+    /** The test host's loopback interface, standing in for a BSD interface of the same name. */
+    private static NetworkInterface loopback() throws SocketException {
+        NetworkInterface netint = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress());
+        assertNotNull(netint);
+        return netint;
+    }
+
+    /**
+     * Builds {@code netstat -i} output for one interface. The Name column is padded wider than the name, so the name
+     * reads as printed whole, whatever the test host calls its loopback.
+     */
+    private static List<String> netstat(String name, String header, String... rows) {
+        int width = Math.max(name.length(), "Name".length()) + 2;
+        List<String> lines = new ArrayList<>();
+        lines.add("Name" + " ".repeat(width - "Name".length()) + header);
+        for (String row : rows) {
+            lines.add(name + "  " + row);
+        }
+        return lines;
+    }
+
+    /** Builds {@code ifconfig -a} output for one interface. */
+    private static List<String> ifconfig(String name, String flags, String... lines) {
+        List<String> ifconfig = new ArrayList<>();
+        ifconfig.add(name + ": flags=" + flags + " mtu 1500");
+        for (String line : lines) {
+            ifconfig.add("\t" + line);
+        }
+        return ifconfig;
     }
 }
