@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
@@ -305,6 +306,39 @@ class LinuxGraphicsCardTest {
         assertThat(cards.get(1).getName(), is("brcm,bcm2711-vc5"));
         assertThat(LinuxGraphicsCard.getGraphicsCardsFromDrm(STUB_FACTORY, tempDir.resolve("absent") + "/", ""),
                 is(empty()));
+    }
+
+    @Test
+    void testGraphicsCardsFromDrmSkipsCardWithoutDriver(@TempDir Path tempDir) throws IOException {
+        Files.createDirectories(tempDir.resolve("card0/device"));
+        createCardWithDriver(tempDir, "card1", "v3d", "");
+
+        assertThat(drmDriverNames(tempDir), is(List.of("v3d")));
+    }
+
+    @Test
+    void testGraphicsCardsFromDrmInNumericOrder(@TempDir Path tempDir) throws IOException {
+        createCardWithDriver(tempDir, "card10", "v3d", "");
+        createCardWithDriver(tempDir, "card2", "vc4-drm", "");
+
+        assertThat(drmDriverNames(tempDir), is(List.of("vc4-drm", "v3d")));
+    }
+
+    private static List<String> drmDriverNames(Path drm) {
+        return LinuxGraphicsCard.getGraphicsCardsFromDrm(STUB_FACTORY, drm + "/", drm.resolve("none") + "/").stream()
+                .map(card -> ((LinuxGraphicsCard) card).getDriverName()).toList();
+    }
+
+    @Test
+    // Reads a udev record whose name has a colon, as testGraphicsCardsFromDrmPci does
+    @DisabledOnOs(OS.WINDOWS)
+    void testGraphicsCardsFromDrmRevisionWithoutHexPrefix(@TempDir Path tempDir) throws IOException {
+        createCardWithDriver(tempDir, "card0", "amdgpu", "0000:03:00.0");
+        writeFile(tempDir.resolve("card0/device/revision"), "c8");
+
+        GraphicsCard card = LinuxGraphicsCard
+                .getGraphicsCardsFromDrm(STUB_FACTORY, tempDir + "/", tempDir.resolve("none") + "/").get(0);
+        assertThat(card.getVersionInfo(), is(Constants.UNKNOWN));
     }
 
     // -------------------------------------------------------------------------
@@ -656,6 +690,17 @@ class LinuxGraphicsCardTest {
         // No version line -> UNKNOWN version info; single 16 MiB memory range
         assertThat(intel.getVersionInfo(), is(Constants.UNKNOWN));
         assertThat(intel.getVRam(), is(16L * 1024 * 1024));
+    }
+
+    @Test
+    void testGetGraphicsCardsFromLshwLooksUpEachCardsOwnSlot() {
+        List<@Nullable String> slots = new ArrayList<>();
+        LinuxGraphicsCard.getGraphicsCardsFromLshw(LSHW, STUB_FACTORY, slot -> {
+            slots.add(slot);
+            return noDrm(slot);
+        });
+        // The pci@ prefix is gone, and the second card doesn't inherit the first one's slot
+        assertThat(slots, is(Arrays.asList("0000:01:00.0", null)));
     }
 
     @Test
