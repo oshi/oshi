@@ -165,7 +165,7 @@ public class LinuxCgroupInfo implements CgroupInfo {
      * Detect the cgroup version from {@code /proc/filesystems} and {@code /proc/self/cgroup} lines.
      *
      * @param filesystems lines of {@code /proc/filesystems}
-     * @param selfCgroup lines of {@code /proc/self/cgroup} (format {@code hierarchy-id:controllers:path})
+     * @param selfCgroup  lines of {@code /proc/self/cgroup} (format {@code hierarchy-id:controllers:path})
      * @return 2 for a unified v2 hierarchy, 1 for v1 or hybrid mode, or 0 if there is no cgroup entry
      */
     static int detectVersion(List<String> filesystems, List<String> selfCgroup) {
@@ -191,7 +191,7 @@ public class LinuxCgroupInfo implements CgroupInfo {
     /**
      * Parse the cgroup path from {@code /proc/self/cgroup} lines.
      *
-     * @param version the detected cgroup version
+     * @param version    the detected cgroup version
      * @param selfCgroup lines of {@code /proc/self/cgroup} (format {@code hierarchy-id:controllers:path})
      * @return the v2 cgroup path, or empty for v1 (which uses controller-specific paths) and no entry
      */
