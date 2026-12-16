@@ -119,6 +119,27 @@ class LinuxAvailableUpdatesTest {
     }
 
     @Test
+    void testParseDnfWrappedNameWithoutContinuation() {
+        // A wrapped name whose next line is not a version/repository continuation must not swallow that line:
+        // a following ordinary entry, and a following wrapped entry, are still read.
+        List<String> all = """
+                python3-very-long-package-name-for-wrapping.noarch
+                expat.aarch64                       2.5.0-9.el9_9.8                       baseos
+                curl-minimal.aarch64
+                python3-very-long-package-name-for-wrapping.noarch
+                                                    1.1-1.el9                             appstream
+                kernel.aarch64
+                """.lines().toList();
+
+        List<SoftwareUpdate> updates = LinuxAvailableUpdates.parseDnf(all, Collections.emptyList(), RPM_INSTALLED);
+
+        assertThat(updates, hasSize(2));
+        assertUpdate(updates.get(0), "expat", "2.5.0-2.el9_4", "2.5.0-9.el9_9.8", Classification.OTHER, "aarch64");
+        assertUpdate(updates.get(1), "python3-very-long-package-name-for-wrapping", "1.0-1.el9", "1.1-1.el9",
+                Classification.OTHER, "noarch");
+    }
+
+    @Test
     void testParseDnf5() {
         List<String> all = """
                 Updating and loading repositories:
