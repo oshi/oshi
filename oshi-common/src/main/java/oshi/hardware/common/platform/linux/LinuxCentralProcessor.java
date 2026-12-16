@@ -585,6 +585,17 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
     }
 
     /**
+     * Reads the processor number from the last element of a CPU syspath. The directories above it may contain digits
+     * too, when {@code oshi.util.sys.path} points elsewhere than {@code /sys}.
+     *
+     * @param syspath the CPU syspath (e.g. {@code /sys/devices/system/cpu/cpuN})
+     * @return the processor number
+     */
+    private static int processorNumber(String syspath) {
+        return ParseUtil.getFirstIntValue(FileUtil.getFileName(syspath));
+    }
+
+    /**
      * getLogicalProcessorFromSyspath.
      *
      * @param syspath           the syspath
@@ -596,7 +607,7 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
      */
     protected static LogicalProcessor getLogicalProcessorFromSyspath(String syspath, Set<ProcessorCache> caches,
             @Nullable String modAlias, Map<Integer, Integer> coreEfficiencyMap, Map<Integer, String> modAliasMap) {
-        int processor = ParseUtil.getFirstIntValue(syspath);
+        int processor = processorNumber(syspath);
         int coreId = FileUtil.getIntFromFile(syspath + "/topology/core_id");
         int pkgId = FileUtil.getIntFromFile(syspath + "/topology/physical_package_id");
         int pkgCoreKey = (pkgId << 16) + coreId;
@@ -850,18 +861,30 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
             return freqs;
         }
         // Fall back to /proc/cpuinfo
+        parseCurrentFreqFromCpuinfo(FileUtil.readFile(CPUINFO), freqs);
+        return freqs;
+    }
+
+    /**
+     * Fills the freqs array from the {@code cpu MHz} lines of {@code /proc/cpuinfo}, one per logical processor.
+     * Package-private for testing.
+     *
+     * @param cpuInfo the lines of {@code /proc/cpuinfo}
+     * @param freqs   array to fill with per-logical-processor frequencies in Hz, -1 for those without a line
+     */
+    static void parseCurrentFreqFromCpuinfo(List<String> cpuInfo, long[] freqs) {
         Arrays.fill(freqs, -1);
-        List<String> cpuInfo = FileUtil.readFile(CPUINFO);
         int proc = 0;
         for (String s : cpuInfo) {
-            if (s.toLowerCase(Locale.ROOT).contains("cpu mhz")) {
+            String line = s.toLowerCase(Locale.ROOT);
+            // s390 prints a rated "cpu MHz static" for each processor after its current "cpu MHz dynamic"
+            if (line.contains("cpu mhz") && !line.contains("cpu mhz static")) {
                 freqs[proc] = Math.round(ParseUtil.parseLastDouble(s, 0d) * 1_000_000d);
                 if (++proc >= freqs.length) {
                     break;
                 }
             }
         }
-        return freqs;
     }
 
     /**
@@ -874,7 +897,7 @@ public abstract class LinuxCentralProcessor extends AbstractCentralProcessor {
     protected boolean queryCurrentFreqFromUdev(long[] freqs) {
         long max = 0L;
         for (String syspath : cpuFreqSyspaths.get()) {
-            int cpuIdx = ParseUtil.getFirstIntValue(syspath);
+            int cpuIdx = processorNumber(syspath);
             if (cpuIdx >= 0 && cpuIdx < freqs.length) {
                 freqs[cpuIdx] = FileUtil.getLongFromFile(syspath + "/cpufreq/scaling_cur_freq");
                 if (freqs[cpuIdx] == 0) {
