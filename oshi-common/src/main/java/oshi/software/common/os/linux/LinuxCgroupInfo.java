@@ -158,10 +158,19 @@ public class LinuxCgroupInfo implements CgroupInfo {
     }
 
     private int detectVersion() {
-        List<String> filesystems = FileUtil.readFile(ProcPath.FILESYSTEMS);
+        return detectVersion(FileUtil.readFile(ProcPath.FILESYSTEMS), selfCgroupSupplier.get());
+    }
+
+    /**
+     * Detect the cgroup version from {@code /proc/filesystems} and {@code /proc/self/cgroup} lines.
+     *
+     * @param filesystems lines of {@code /proc/filesystems}
+     * @param selfCgroup lines of {@code /proc/self/cgroup} (format {@code hierarchy-id:controllers:path})
+     * @return 2 for a unified v2 hierarchy, 1 for v1 or hybrid mode, or 0 if there is no cgroup entry
+     */
+    static int detectVersion(List<String> filesystems, List<String> selfCgroup) {
         boolean hasCgroup2 = filesystems.stream().anyMatch(line -> line.contains("cgroup2"));
 
-        List<String> selfCgroup = selfCgroupSupplier.get();
         if (selfCgroup.isEmpty()) {
             return 0;
         }
@@ -176,12 +185,21 @@ public class LinuxCgroupInfo implements CgroupInfo {
     }
 
     private String parseCgroupPath() {
-        List<String> selfCgroup = selfCgroupSupplier.get();
+        return parseCgroupPath(getVersion(), selfCgroupSupplier.get());
+    }
+
+    /**
+     * Parse the cgroup path from {@code /proc/self/cgroup} lines.
+     *
+     * @param version the detected cgroup version
+     * @param selfCgroup lines of {@code /proc/self/cgroup} (format {@code hierarchy-id:controllers:path})
+     * @return the v2 cgroup path, or empty for v1 (which uses controller-specific paths) and no entry
+     */
+    static String parseCgroupPath(int version, List<String> selfCgroup) {
         if (selfCgroup.isEmpty()) {
             return "";
         }
 
-        int version = getVersion();
         if (version == 2) {
             // v2 format: "0::/{path}"
             String line = selfCgroup.get(0);

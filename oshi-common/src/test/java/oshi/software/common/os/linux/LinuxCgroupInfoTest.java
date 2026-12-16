@@ -15,6 +15,9 @@ import static oshi.software.os.CgroupInfo.UNLIMITED_MEMORY;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -36,6 +39,53 @@ class LinuxCgroupInfoTest {
         assertTrue(LinuxCgroupInfo.hasContainerMarker(
                 "0::/kubepods.slice/kubepods-burstable.slice/cri-containerd-" + CONTAINER_ID + ".scope"));
         assertTrue(LinuxCgroupInfo.hasContainerMarker("/machine.slice/libpod-" + CONTAINER_ID + ".scope"));
+    }
+
+    private static final List<String> FILESYSTEMS_V2 = Arrays.asList("nodev\tsysfs", "nodev\tcgroup2", "nodev\tcgroup");
+    private static final List<String> FILESYSTEMS_V1 = Arrays.asList("nodev\tsysfs", "nodev\tcgroup");
+
+    @Test
+    void detectVersionUnifiedV2() {
+        assertEquals(2, LinuxCgroupInfo.detectVersion(FILESYSTEMS_V2,
+                Collections.singletonList("0::/user.slice/user-1000.slice/session-2.scope")));
+        assertEquals(2, LinuxCgroupInfo.detectVersion(FILESYSTEMS_V2, Collections.singletonList("0::/")));
+    }
+
+    @Test
+    void detectVersionV1AndHybrid() {
+        // v1: one entry per controller hierarchy
+        assertEquals(1, LinuxCgroupInfo.detectVersion(FILESYSTEMS_V1,
+                Arrays.asList("12:cpu,cpuacct:/docker/abc", "11:memory:/docker/abc", "10:pids:/docker/abc")));
+        // Hybrid: a unified v2 entry alongside v1 controller entries falls back to v1
+        assertEquals(1, LinuxCgroupInfo.detectVersion(FILESYSTEMS_V2,
+                Arrays.asList("0::/user.slice", "12:cpu,cpuacct:/user.slice", "11:memory:/user.slice")));
+        // A single v2-shaped entry without cgroup2 in /proc/filesystems is not treated as v2
+        assertEquals(1, LinuxCgroupInfo.detectVersion(FILESYSTEMS_V1, Collections.singletonList("0::/")));
+    }
+
+    @Test
+    void detectVersionNoCgroup() {
+        assertEquals(0, LinuxCgroupInfo.detectVersion(FILESYSTEMS_V2, Collections.emptyList()));
+        assertEquals(0, LinuxCgroupInfo.detectVersion(Collections.emptyList(), Collections.emptyList()));
+    }
+
+    @Test
+    void parseCgroupPathV2() {
+        assertEquals("/user.slice/user-1000.slice",
+                LinuxCgroupInfo.parseCgroupPath(2, Collections.singletonList("0::/user.slice/user-1000.slice")));
+        assertEquals("/", LinuxCgroupInfo.parseCgroupPath(2, Collections.singletonList("0::/")));
+        assertEquals("/", LinuxCgroupInfo.parseCgroupPath(2, Collections.singletonList("0::")));
+    }
+
+    @Test
+    void parseCgroupPathV1AndMissing() {
+        // v1 uses controller-specific paths, so no single path is reported
+        assertEquals("", LinuxCgroupInfo.parseCgroupPath(1,
+                Arrays.asList("12:cpu,cpuacct:/docker/abc", "11:memory:/docker/abc")));
+        assertEquals("", LinuxCgroupInfo.parseCgroupPath(0, Collections.emptyList()));
+        assertEquals("", LinuxCgroupInfo.parseCgroupPath(2, Collections.emptyList()));
+        // A v2 version with a malformed entry yields no path rather than guessing
+        assertEquals("", LinuxCgroupInfo.parseCgroupPath(2, Collections.singletonList("12:cpu:/docker/abc")));
     }
 
     @Test
