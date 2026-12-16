@@ -8,7 +8,7 @@ import java.io.File;
 import java.io.FileFilter;
 import java.io.IOException;
 import java.nio.file.Paths;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import java.util.function.UnaryOperator;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -64,6 +65,7 @@ class LinuxSensors extends AbstractSensors {
     // Compile pattern for "temp<digits>_input"
     private static final String INPUT_SUFFIX = "_input";
     private static final Pattern TEMP_INPUT_PATTERN = Pattern.compile("^" + TEMP + "\\d+" + INPUT_SUFFIX + "$");
+    private static final Pattern FAN_INPUT_PATTERN = Pattern.compile("^" + FAN + "(\\d+)" + INPUT_SUFFIX + "$");
 
     // Base path constants
     private static final String HWMON = "hwmon";
@@ -169,9 +171,26 @@ class LinuxSensors extends AbstractSensors {
      */
     private void populateSensorsMapFromThermalZone() {
         getSensorFilesFromPath(thermalZonePath, TEMP, f -> f.getName().equals(TYPE) || f.getName().equals(TEMP),
-                files -> Stream.of(files).filter(f -> TYPE.equals(f.getName())).findFirst().map(File::getPath)
-                        .map(FileUtil::getStringFromFile).map(THERMAL_ZONE_TYPE_PRIORITY::indexOf)
-                        .filter(index -> index >= 0).orElse(THERMAL_ZONE_TYPE_PRIORITY.size()));
+                LinuxSensors::thermalZonePriority);
+    }
+
+    /*
+     * A zone with no reading above zero ranks after every zone that has one, so a preferred type that reads 0 does not
+     * hide another zone with a temperature. It is still chosen when no zone has a reading, to be read again later.
+     */
+    private static int thermalZonePriority(File[] files) {
+        String type = "";
+        long millidegrees = 0;
+        for (File f : files) {
+            if (TYPE.equals(f.getName())) {
+                type = FileUtil.getStringFromFile(f.getPath());
+            } else if (TEMP.equals(f.getName())) {
+                millidegrees = FileUtil.getLongFromFile(f.getPath());
+            }
+        }
+        int index = THERMAL_ZONE_TYPE_PRIORITY.indexOf(type);
+        int priority = index >= 0 ? index : THERMAL_ZONE_TYPE_PRIORITY.size();
+        return millidegrees > 0 ? priority : priority + THERMAL_ZONE_TYPE_PRIORITY.size() + 1;
     }
 
     /**
@@ -285,36 +304,34 @@ class LinuxSensors extends AbstractSensors {
     public int[] queryFanSpeeds() {
         String fanStr = this.sensorsMap.get(FAN);
         if (fanStr != null) {
-            List<Integer> speeds = new ArrayList<>();
-            int fan = 1;
-            for (;;) {
-                String fanPath = String.format(Locale.ROOT, "%s%d%s", fanStr, fan, INPUT_SUFFIX);
-                if (!new File(fanPath).exists()) {
-                    // No file found, we've reached max fans
-                    break;
-                }
-                // Should return a single line of RPM
-                speeds.add(FileUtil.getIntFromFile(fanPath));
-                // Done reading data for current fan, read next fan
-                fan++;
+            // Drivers such as nct6775 leave out the files of fans that are not present, so the numbers can have gaps
+            File[] fanInputs = new File(fanStr).getParentFile()
+                    .listFiles((d, name) -> FAN_INPUT_PATTERN.matcher(name).matches());
+            if (fanInputs != null) {
+                // Each should return a single line of RPM
+                return Stream.of(fanInputs).sorted(Comparator.comparingInt(LinuxSensors::fanNumber))
+                        .mapToInt(f -> FileUtil.getIntFromFile(f.getPath())).toArray();
             }
-            int[] fanSpeeds = new int[speeds.size()];
-            for (int i = 0; i < speeds.size(); i++) {
-                fanSpeeds[i] = speeds.get(i);
-            }
-            return fanSpeeds;
         }
         return new int[0];
+    }
+
+    private static int fanNumber(File fanInput) {
+        Matcher m = FAN_INPUT_PATTERN.matcher(fanInput.getName());
+        return m.matches() ? ParseUtil.parseIntOrDefault(m.group(1), 0) : 0;
     }
 
     @Override
     public double queryCpuVoltage() {
         String voltageStr = this.sensorsMap.get(VOLTAGE);
         if (voltageStr != null) {
-            // Should return a single line of millivolt
-            double volts = FileUtil.getIntFromFile(voltageStr + "1" + INPUT_SUFFIX) / 1000d;
-            if (volts > 0) {
-                return volts;
+            // Each should return a single line of millivolt. Chips such as the lm85 report Vcore on in1, others such as
+            // the nct6775 and w83627ehf families on in0, so read in0 when in1 has no reading
+            for (String index : new String[] { "1", "0" }) {
+                double volts = FileUtil.getIntFromFile(voltageStr + index + INPUT_SUFFIX) / 1000d;
+                if (volts > 0) {
+                    return volts;
+                }
             }
         }
         // A Raspberry Pi has no core voltage in hwmon; its firmware reports one

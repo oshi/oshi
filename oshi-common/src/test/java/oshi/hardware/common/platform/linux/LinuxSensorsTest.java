@@ -187,6 +187,39 @@ class LinuxSensorsTest {
     }
 
     @Test
+    void testThermalZoneWithoutReadingIsSkipped(@TempDir Path tempDir) throws IOException {
+        // The preferred type reads 0, another zone of an unlisted type has a temperature
+        Path tz0 = Files.createDirectories(tempDir.resolve("thermal_zone0"));
+        writeFile(tz0.resolve("type"), "cpu-thermal");
+        writeFile(tz0.resolve("temp"), "0");
+        Path tz1 = Files.createDirectories(tempDir.resolve("thermal_zone1"));
+        writeFile(tz1.resolve("type"), "soc-thermal");
+        writeFile(tz1.resolve("temp"), "47000");
+
+        LinuxSensors sensors = new LinuxSensors(tempDir.resolve("hwmon").toString(),
+                tempDir.resolve("thermal_zone").toString(), LinuxSensorsTest::noVcgencmd);
+        assertThat(sensors.queryCpuTemperature(), closeTo(47.0, EPS));
+    }
+
+    @Test
+    void testThermalZoneWithoutReadingIsReadLater(@TempDir Path tempDir) throws IOException {
+        // No zone has a reading yet, so the preferred one is kept and read again on each query
+        Path tz0 = Files.createDirectories(tempDir.resolve("thermal_zone0"));
+        writeFile(tz0.resolve("type"), "soc-thermal");
+        writeFile(tz0.resolve("temp"), "0");
+        Path tz1 = Files.createDirectories(tempDir.resolve("thermal_zone1"));
+        writeFile(tz1.resolve("type"), "cpu-thermal");
+        writeFile(tz1.resolve("temp"), "0");
+
+        LinuxSensors sensors = new LinuxSensors(tempDir.resolve("hwmon").toString(),
+                tempDir.resolve("thermal_zone").toString(), LinuxSensorsTest::noVcgencmd);
+        assertThat(sensors.queryCpuTemperature(), closeTo(0d, EPS));
+        writeFile(tz0.resolve("temp"), "41000");
+        writeFile(tz1.resolve("temp"), "43000");
+        assertThat(sensors.queryCpuTemperature(), closeTo(43.0, EPS));
+    }
+
+    @Test
     void testFanSpeeds(@TempDir Path tempDir) throws IOException {
         Path hwmon0 = createHwmonDir(tempDir, 0, "nct6775");
         writeFile(hwmon0.resolve("fan1_input"), "1200");
@@ -201,6 +234,20 @@ class LinuxSensorsTest {
     }
 
     @Test
+    void testFanSpeedsWithGaps(@TempDir Path tempDir) throws IOException {
+        // The driver leaves out the files of absent fans, so there is no fan1_input
+        Path hwmon0 = createHwmonDir(tempDir, 0, "nct6683");
+        writeFile(hwmon0.resolve("fan2_input"), "900");
+        writeFile(hwmon0.resolve("fan3_input"), "0");
+        writeFile(hwmon0.resolve("fan11_input"), "1500");
+
+        LinuxSensors sensors = new LinuxSensors(tempDir.resolve("hwmon").toString(),
+                tempDir.resolve("thermal_zone").toString(), LinuxSensorsTest::noVcgencmd);
+        // In fan number order, with the stopped fan included
+        assertThat(sensors.queryFanSpeeds(), is(new int[] { 900, 0, 1500 }));
+    }
+
+    @Test
     void testVoltage(@TempDir Path tempDir) throws IOException {
         Path hwmon0 = createHwmonDir(tempDir, 0, "nct6775");
         writeFile(hwmon0.resolve("in1_input"), "1200");
@@ -208,6 +255,30 @@ class LinuxSensorsTest {
         LinuxSensors sensors = new LinuxSensors(tempDir.resolve("hwmon").toString(),
                 tempDir.resolve("thermal_zone").toString(), LinuxSensorsTest::noVcgencmd);
         // 1200 millivolts = 1.2 V
+        assertThat(sensors.queryCpuVoltage(), closeTo(1.2, EPS));
+    }
+
+    @Test
+    void testVoltageOnIn0(@TempDir Path tempDir) throws IOException {
+        Path hwmon0 = createHwmonDir(tempDir, 0, "nct6775");
+        writeFile(hwmon0.resolve("in0_input"), "1104");
+        writeFile(hwmon0.resolve("in2_input"), "3312");
+
+        LinuxSensors sensors = new LinuxSensors(tempDir.resolve("hwmon").toString(),
+                tempDir.resolve("thermal_zone").toString(), LinuxSensorsTest::noVcgencmd);
+        // No in1_input, so in0 is read rather than a supply rail such as in2
+        assertThat(sensors.queryCpuVoltage(), closeTo(1.104, EPS));
+    }
+
+    @Test
+    void testVoltagePrefersIn1(@TempDir Path tempDir) throws IOException {
+        // Vcore is in1 on this chip, in0 is another supply
+        Path hwmon0 = createHwmonDir(tempDir, 0, "lm85");
+        writeFile(hwmon0.resolve("in0_input"), "1490");
+        writeFile(hwmon0.resolve("in1_input"), "1200");
+
+        LinuxSensors sensors = new LinuxSensors(tempDir.resolve("hwmon").toString(),
+                tempDir.resolve("thermal_zone").toString(), LinuxSensorsTest::noVcgencmd);
         assertThat(sensors.queryCpuVoltage(), closeTo(1.2, EPS));
     }
 
