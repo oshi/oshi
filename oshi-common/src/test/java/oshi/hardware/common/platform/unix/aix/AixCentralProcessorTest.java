@@ -159,4 +159,30 @@ class AixCentralProcessorTest {
 
         assertThat(AixCentralProcessor.timebaseHz(new AixCentralProcessor.CpuTotalRow()), is(512_000_000L));
     }
+
+    @Test
+    void testTimebaseHzRejectsImplausibleValues() {
+        AixCentralProcessor.CpuTotalRow total = new AixCentralProcessor.CpuTotalRow();
+        // A 32-bit build reads lbolt as a 32-bit time_t, which goes negative after 2^31 ticks: 2_636_791_580 ticks
+        // (305 days at HZ = 100) on the AIX 7.3 box reads as -1_658_175_716
+        total.tbLast = 13_501_316_808_320_601L;
+        total.lbolt = -1_658_175_716L;
+        assertThat(AixCentralProcessor.timebaseHz(total), is(512_000_000L));
+        // A timebase counter past 2^63 reads as negative
+        total.tbLast = -1L;
+        total.lbolt = 2_636_791_580L;
+        assertThat(AixCentralProcessor.timebaseHz(total), is(512_000_000L));
+
+        // Under 1000 Hz, the conversion of stolen PURR cycles to milliseconds would divide by zero
+        total.lbolt = AixCentralProcessor.USER_HZ;
+        total.tbLast = 999L;
+        assertThat(AixCentralProcessor.timebaseHz(total), is(512_000_000L));
+        total.tbLast = 1000L;
+        assertThat(AixCentralProcessor.timebaseHz(total), is(1000L));
+        AixCentralProcessor.CpuTickRow row = new AixCentralProcessor.CpuTickRow();
+        row.idle_stolen_purr = 5000L;
+        assertThat(
+                AixCentralProcessor.ticksFromRow(row, AixCentralProcessor.timebaseHz(total))[TickType.STEAL.getIndex()],
+                is(5000L));
+    }
 }
