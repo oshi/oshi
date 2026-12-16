@@ -368,10 +368,20 @@ public class NetBsdCentralProcessor extends BsdCentralProcessor {
      * @return the load averages for 1, 5, and 15 minutes, truncated to {@code nelem}; -1 for any not available
      */
     protected double[] queryLoadAverage(int nelem) {
+        return parseLoadAverage(ExecutingCommand.getFirstAnswer("sysctl -n vm.loadavg"), nelem);
+    }
+
+    /**
+     * Parses the output of {@code sysctl -n vm.loadavg}, the three load averages separated by spaces, such as
+     * {@code 0.07 0.11 0.08}. Package-private for testing.
+     *
+     * @param loadavg the output
+     * @param nelem   Number of elements to return
+     * @return the load averages for 1, 5, and 15 minutes, truncated to {@code nelem}; -1 for any not available
+     */
+    static double[] parseLoadAverage(String loadavg, int nelem) {
         double[] average = new double[nelem];
         Arrays.fill(average, -1d);
-        // Parse "vm.loadavg: 1.59 0.47 0.18"
-        String loadavg = ExecutingCommand.getFirstAnswer("sysctl -n vm.loadavg");
         if (!loadavg.isEmpty()) {
             String[] loads = ParseUtil.whitespaces.split(loadavg.trim(), -1);
             for (int i = 0; i < nelem && i < loads.length; i++) {
