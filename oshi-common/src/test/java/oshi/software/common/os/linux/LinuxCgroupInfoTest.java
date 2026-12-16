@@ -32,6 +32,10 @@ class LinuxCgroupInfoTest {
 
     private static final String CONTAINER_ID = "3f4b6e1c9a2d8f7e5b0c1a2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f";
 
+    private static final List<String> FILESYSTEMS_V2 = Arrays.asList("nodev\tsysfs", "nodev\tcgroup2",
+            "nodev\tcgroup");
+    private static final List<String> FILESYSTEMS_V1 = Arrays.asList("nodev\tsysfs", "nodev\tcgroup");
+
     @Test
     void containerCgroupsAreRecognized() {
         assertTrue(LinuxCgroupInfo.hasContainerMarker("0::/system.slice/docker-" + CONTAINER_ID + ".scope"));
@@ -40,9 +44,6 @@ class LinuxCgroupInfoTest {
                 "0::/kubepods.slice/kubepods-burstable.slice/cri-containerd-" + CONTAINER_ID + ".scope"));
         assertTrue(LinuxCgroupInfo.hasContainerMarker("/machine.slice/libpod-" + CONTAINER_ID + ".scope"));
     }
-
-    private static final List<String> FILESYSTEMS_V2 = Arrays.asList("nodev\tsysfs", "nodev\tcgroup2", "nodev\tcgroup");
-    private static final List<String> FILESYSTEMS_V1 = Arrays.asList("nodev\tsysfs", "nodev\tcgroup");
 
     @Test
     void detectVersionUnifiedV2() {
