@@ -12,6 +12,7 @@
 * [#4017](https://github.com/oshi/oshi/pull/4017): Fixed `ParseUtil.parseStringToLongArray()` returning a negative number for a value at or above 2^63, such as an unsigned 64-bit counter read from `/proc`, instead of saturating at `Long.MAX_VALUE` ([#4005](https://github.com/oshi/oshi/issues/4005)) - [@AbsSadhu](https://github.com/AbsSadhu).
 * [#4018](https://github.com/oshi/oshi/pull/4018): `SystemInfoHelper.printProcessor()` prints a per-core cache as `(per core)` rather than labelling it the P-core's or the E-core's, which was backwards for the L1 instruction and L2 caches of a hybrid Intel CPU ([#4004](https://github.com/oshi/oshi/issues/4004)) - [@dbwiddis](https://github.com/dbwiddis).
 * [#4021](https://github.com/oshi/oshi/pull/4021): On Linux, fixed every logical processor getting the same number when `oshi.util.sys.path` contains a digit, and `getCurrentFreq()` on s390 reporting one processor's rated frequency as the next one's current frequency - [@ifaizk5](https://github.com/ifaizk5).
+* [#4026](https://github.com/oshi/oshi/pull/4026): Fixed `getAvailableUpdates()` on Linux dropping a dnf update that follows a wrapped package name whose continuation line is missing, such as the next ordinary entry or the next wrapped entry ([#4004](https://github.com/oshi/oshi/issues/4004)) - [@baimocn](https://github.com/baimocn).
 
 # 7.9.0 (2026-12-13)
 

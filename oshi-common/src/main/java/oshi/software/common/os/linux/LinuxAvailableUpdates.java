@@ -249,15 +249,18 @@ public final class LinuxAvailableUpdates {
                 break;
             }
             String[] fields = ParseUtil.whitespaces.split(line.trim(), -1);
-            if (pending != null) {
-                if (fields.length == 2) {
-                    entries.add(new String[] { pending, fields[0], fields[1] });
-                }
+            if (pending != null && fields.length == 2) {
+                entries.add(new String[] { pending, fields[0], fields[1] });
                 pending = null;
             } else if (fields.length == 1 && fields[0].lastIndexOf('.') > 0 && !line.startsWith(" ")) {
+                // A lone name replaces any earlier one that never got its continuation, rather than swallowing
+                // this line; the same applies to an ordinary entry following a lone name.
                 pending = fields[0];
-            } else if (fields.length == 3 && fields[0].lastIndexOf('.') > 0 && !line.startsWith(" ")) {
-                entries.add(fields);
+            } else {
+                pending = null;
+                if (fields.length == 3 && fields[0].lastIndexOf('.') > 0 && !line.startsWith(" ")) {
+                    entries.add(fields);
+                }
             }
         }
         return entries;
