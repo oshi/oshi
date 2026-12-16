@@ -202,6 +202,24 @@ class LinuxSensorsTest {
     }
 
     @Test
+    void testThermalZoneWithoutReadingIsReadLater(@TempDir Path tempDir) throws IOException {
+        // No zone has a reading yet, so the preferred one is kept and read again on each query
+        Path tz0 = Files.createDirectories(tempDir.resolve("thermal_zone0"));
+        writeFile(tz0.resolve("type"), "soc-thermal");
+        writeFile(tz0.resolve("temp"), "0");
+        Path tz1 = Files.createDirectories(tempDir.resolve("thermal_zone1"));
+        writeFile(tz1.resolve("type"), "cpu-thermal");
+        writeFile(tz1.resolve("temp"), "0");
+
+        LinuxSensors sensors = new LinuxSensors(tempDir.resolve("hwmon").toString(),
+                tempDir.resolve("thermal_zone").toString(), LinuxSensorsTest::noVcgencmd);
+        assertThat(sensors.queryCpuTemperature(), closeTo(0d, EPS));
+        writeFile(tz0.resolve("temp"), "41000");
+        writeFile(tz1.resolve("temp"), "43000");
+        assertThat(sensors.queryCpuTemperature(), closeTo(43.0, EPS));
+    }
+
+    @Test
     void testFanSpeeds(@TempDir Path tempDir) throws IOException {
         Path hwmon0 = createHwmonDir(tempDir, 0, "nct6775");
         writeFile(hwmon0.resolve("fan1_input"), "1200");

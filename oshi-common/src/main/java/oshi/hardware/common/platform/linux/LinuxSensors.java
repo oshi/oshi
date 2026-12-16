@@ -175,8 +175,8 @@ class LinuxSensors extends AbstractSensors {
     }
 
     /*
-     * A zone with no reading above zero is never chosen, as for hwmon, so a preferred type that reads 0 does not hide
-     * another zone that has a temperature
+     * A zone with no reading above zero ranks after every zone that has one, so a preferred type that reads 0 does not
+     * hide another zone with a temperature. It is still chosen when no zone has a reading, to be read again later.
      */
     private static int thermalZonePriority(File[] files) {
         String type = "";
@@ -188,11 +188,9 @@ class LinuxSensors extends AbstractSensors {
                 millidegrees = FileUtil.getLongFromFile(f.getPath());
             }
         }
-        if (millidegrees <= 0) {
-            return Integer.MAX_VALUE;
-        }
         int index = THERMAL_ZONE_TYPE_PRIORITY.indexOf(type);
-        return index >= 0 ? index : THERMAL_ZONE_TYPE_PRIORITY.size();
+        int priority = index >= 0 ? index : THERMAL_ZONE_TYPE_PRIORITY.size();
+        return millidegrees > 0 ? priority : priority + THERMAL_ZONE_TYPE_PRIORITY.size() + 1;
     }
 
     /**
