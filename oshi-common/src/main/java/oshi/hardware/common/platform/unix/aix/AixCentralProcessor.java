@@ -351,6 +351,11 @@ public abstract class AixCentralProcessor extends AbstractCentralProcessor {
     /**
      * Measures the timebase frequency from the timebase counter and the clock ticks since boot, falling back to the
      * POWER6 and later frequency when either counter is unavailable.
+     * <p>
+     * The tick count is a {@code time_t}, which a 32-bit JVM reads as 32 bits. At 100 ticks a second it goes negative
+     * after about 248 days of uptime, when the fallback frequency is used, and wraps back to a small positive count
+     * after about 497 days, when the measured frequency is far too high and stolen time is undercounted. A 64-bit JVM
+     * reads all 64 bits and is unaffected.
      *
      * @param total the perfstat totals
      * @return the timebase frequency in Hz
