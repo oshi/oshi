@@ -436,7 +436,7 @@ class FreeBsdCentralProcessorTest {
     /** Copies the base sysctls and adds name/value pairs to them. */
     private static Map<String, String> sysctls(Map<String, String> base, String... pairs) {
         Map<String, String> sysctls = new HashMap<>(base);
-        for (int i = 0; i < pairs.length; i += 2) {
+        for (int i = 0; i + 1 < pairs.length; i += 2) {
             sysctls.put(pairs[i], pairs[i + 1]);
         }
         return sysctls;
