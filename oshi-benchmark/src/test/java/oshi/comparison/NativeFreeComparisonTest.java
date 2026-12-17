@@ -90,7 +90,10 @@ class NativeFreeComparisonTest {
         assertThat(nfOs.getBitness()).isEqualTo(jnaOs.getBitness());
         assertThat(nfOs.getVersionInfo()).usingRecursiveComparison().isEqualTo(jnaOs.getVersionInfo());
         assertThat(nfOs.getSystemBootTime()).isEqualTo(jnaOs.getSystemBootTime());
-        assertThat(nfOs.getSystemUptime()).isGreaterThanOrEqualTo(jnaOs.getSystemUptime());
+        // Read JNA first: uptime only grows, so the later native-free read is never smaller, even when a second
+        // ticks over between the two
+        long jnaUptime = jnaOs.getSystemUptime();
+        assertThat(nfOs.getSystemUptime()).isGreaterThanOrEqualTo(jnaUptime);
         assertThat(nfOs.getProcessId()).isEqualTo(jnaOs.getProcessId());
         assertWithinRatio(nfOs.getThreadCount(), jnaOs.getThreadCount(), 0.1, "threadCount");
         if (isNetBsd()) {
