@@ -45,6 +45,7 @@ class LinuxFileSystemTest {
     private static final class FixtureLinuxFileSystem extends LinuxFileSystem {
         private static final List<String> TEST_NETWORK_FS = List.of("nfs", "nfs4", "cifs");
         private static final List<String> TEST_PSEUDO_FS = List.of("proc", "sysfs");
+        private static final String EXCLUDED_MOUNT = "/run/excluded";
 
         private final List<String> statvfsPaths = new ArrayList<>();
         private final long @Nullable [] statvfsResult;
@@ -80,9 +81,11 @@ class LinuxFileSystemTest {
             return TEST_PSEUDO_FS;
         }
 
+        // An exact path rather than a prefix: java.io.tmpdir can be under /run (such as /run/user/1000), and a prefix
+        // would exclude the temporary directory testParseFileStoresFallsBackToFileWhenStatvfsReturnsNull mounts
         @Override
         boolean isExcluded(String path, String volume) {
-            return path.startsWith("/run");
+            return path.equals(EXCLUDED_MOUNT);
         }
 
         @Override
@@ -217,7 +220,7 @@ class LinuxFileSystemTest {
     @Test
     void testParseFileStoresSkipsShortPseudoAndExcludedLines() {
         List<String> mounts = List.of("", "incomplete /mnt ext4 rw 0", "proc /proc proc rw,nosuid 0 0",
-                "sysfs /sys sysfs rw 0 0", "tmpfs /run/user/1000 tmpfs rw 0 0", "/dev/sda1 / ext4 rw,relatime 0 0",
+                "sysfs /sys sysfs rw 0 0", "tmpfs /run/excluded tmpfs rw 0 0", "/dev/sda1 / ext4 rw,relatime 0 0",
                 "/dev/sdb1 /mnt/my\\040drive xfs rw 0 0");
 
         FixtureLinuxFileSystem fs = new FixtureLinuxFileSystem(new long[] { 1000L, 800L, 4096L, 2048L, 3072L });
