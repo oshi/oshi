@@ -246,6 +246,28 @@ class LinuxOperatingSystemTest {
         assertThat(LinuxOperatingSystem.filenameToFamily("mylinux"), is("Mylinux"));
     }
 
+    @Test
+    void testReleaseFilenameToFamily() {
+        // A table entry, every suffix, and a name with no entry
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/redhat-release"), is("Red Hat Linux"));
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/debian_version"), is("Debian"));
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/slackware-version"), is("Slackware"));
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/pld_release"), is("PLD"));
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/release"), is("Solaris"));
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/issue"), is("Unknown"));
+    }
+
+    @Test
+    void testReleaseFilenameToFamilyMatchesTableKeysAfterStripping() {
+        // The lookup lower-cases the name and strips hyphens, so these rows have to be keyed that way
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/SuSE-release"), is("SUSE Linux"));
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/e-smith-release"), is("SME Server"));
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/mandrakelinux-release"), is("Mandrake"));
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/UnitedLinux-release"), is("UnitedLinux"));
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/openwrt_release"), is("OpenWrt"));
+        assertThat(LinuxOperatingSystem.releaseFilenameToFamily("/etc/amazon-linux-release"), is("Amazon Linux"));
+    }
+
     // -------------------------------------------------------------------------
     // readOsRelease — additional branch coverage
     // -------------------------------------------------------------------------
@@ -411,6 +433,74 @@ class LinuxOperatingSystemTest {
     }
 
     // -------------------------------------------------------------------------
+    // lsb_release -a and /etc/lsb-release — a Description with " release " overrides the family in either order
+    // -------------------------------------------------------------------------
+
+    @Test
+    void testExecLsbReleaseDescriptionAfterDistributorIdOverridesFamily() {
+        // lsb_release -a on RHEL 7 prints Distributor ID before Description
+        List<String> lines = """
+                LSB Version:\t:core-4.1-amd64:core-4.1-noarch
+                Distributor ID:\tRedHatEnterpriseServer
+                Description:\tRed Hat Enterprise Linux Server release 7.9 (Maipo)
+                Release:\t7.9
+                Codename:\tMaipo
+                """.lines().toList();
+        Triplet<String, String, String> result = LinuxOperatingSystem.execLsbRelease(lines);
+        assertNotNull(result);
+        assertThat(result.getA(), is("Red Hat Enterprise Linux Server"));
+        assertThat(result.getB(), is("7.9"));
+        assertThat(result.getC(), is("Maipo"));
+    }
+
+    @Test
+    void testExecLsbReleaseDescriptionBeforeDistributorIdKeepsFamily() {
+        List<String> lines = """
+                Description:\tRed Hat Enterprise Linux Server release 7.9 (Maipo)
+                Distributor ID:\tRedHatEnterpriseServer
+                Release:\t7.9
+                Codename:\tMaipo
+                """.lines().toList();
+        Triplet<String, String, String> result = LinuxOperatingSystem.execLsbRelease(lines);
+        assertNotNull(result);
+        assertThat(result.getA(), is("Red Hat Enterprise Linux Server"));
+        assertThat(result.getB(), is("7.9"));
+        assertThat(result.getC(), is("Maipo"));
+    }
+
+    @Test
+    void testReadLsbReleaseDescriptionAfterOtherFieldsOverridesFamily() {
+        // /etc/lsb-release lists DISTRIB_DESCRIPTION last. The explicit release and codename still win, and only the
+        // family comes from the description
+        List<String> lines = """
+                DISTRIB_ID=CentOS
+                DISTRIB_RELEASE=7.9.2009
+                DISTRIB_CODENAME=Core
+                DISTRIB_DESCRIPTION="CentOS Linux release 7 (Seven)"
+                """.lines().toList();
+        Triplet<String, String, String> result = LinuxOperatingSystem.readLsbRelease(lines);
+        assertNotNull(result);
+        assertThat(result.getA(), is("CentOS Linux"));
+        assertThat(result.getB(), is("7.9.2009"));
+        assertThat(result.getC(), is("Core"));
+    }
+
+    @Test
+    void testReadLsbReleaseDescriptionFirstIgnoresLaterFields() {
+        List<String> lines = """
+                DISTRIB_DESCRIPTION="CentOS Linux release 7.9.2009 (Core)"
+                DISTRIB_ID=CentOS
+                DISTRIB_RELEASE=7
+                DISTRIB_CODENAME=Seven
+                """.lines().toList();
+        Triplet<String, String, String> result = LinuxOperatingSystem.readLsbRelease(lines);
+        assertNotNull(result);
+        assertThat(result.getA(), is("CentOS Linux"));
+        assertThat(result.getB(), is("7.9.2009"));
+        assertThat(result.getC(), is("Core"));
+    }
+
+    // -------------------------------------------------------------------------
     // getReleaseFilename — /etc scan for *-release / *-version files
     // -------------------------------------------------------------------------
 
@@ -435,5 +525,33 @@ class LinuxOperatingSystemTest {
     void testGetReleaseFilenameIssueFallback(@TempDir Path etc) {
         // No matching *-release files and no "release" file -> fall back to the "issue" path
         assertThat(LinuxOperatingSystem.getReleaseFilename(etc.toString()), is(etc.resolve("issue").toString()));
+    }
+
+    @Test
+    void testGetReleaseFilenameMatchesEverySuffix(@TempDir Path tempDir) throws IOException {
+        for (String name : List.of("arch-release", "slackware-version", "pld_release", "debian_version")) {
+            Path etc = Files.createDirectory(tempDir.resolve(name + ".d"));
+            Files.writeString(etc.resolve(name), "x\n");
+            assertThat(name, LinuxOperatingSystem.getReleaseFilename(etc.toString()), is(etc.resolve(name).toString()));
+        }
+    }
+
+    @Test
+    void testGetReleaseFilenameIgnoresOtherNames(@TempDir Path etc) throws IOException {
+        // Neither the suffix in the middle of a name nor a different separator counts
+        for (String name : List.of("release-notes", "hostname", "os-release.bak", "redhatrelease")) {
+            Files.writeString(etc.resolve(name), "x\n");
+        }
+        assertThat(LinuxOperatingSystem.getReleaseFilename(etc.toString()), is(etc.resolve("issue").toString()));
+    }
+
+    @Test
+    void testGetReleaseFilenameOnlyExcludesExactNames(@TempDir Path tempDir) throws IOException {
+        // centos-release ends in "os-release" but is a distribution file
+        Path etc = Files.createDirectory(tempDir.resolve("etc"));
+        Files.writeString(etc.resolve("os-release"), "NAME=x\n");
+        Files.writeString(etc.resolve("centos-release"), "x\n");
+        assertThat(LinuxOperatingSystem.getReleaseFilename(etc.toString()),
+                is(etc.resolve("centos-release").toString()));
     }
 }
