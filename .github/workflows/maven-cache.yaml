@@ -9,6 +9,15 @@
 # Keys are maven-<os>-<arch>-<yyyymm>-<hash of the poms and .mvn>. A pom change saves a new key,
 # starting from the newest cache of the same month, so it downloads only what changed. The first run
 # of a month starts empty, which drops artifacts the build no longer uses.
+#
+# Readers only ever restore the newest key of their prefix, so after a save this deletes the older
+# keys of the same runner; otherwise each pom change left a superseded ~1 GB set for 7 days.
+#
+# The project's own artifacts, which `install` puts under com/github/oshi, are left out: they
+# would be stale SNAPSHOTs to any job that resolved them instead of building them.
+#
+# The path list is part of the cache version: keep it identical in
+# .github/actions/restore-maven-cache and dist-release.yaml, or they never match.
 name: Maven Cache Warmer
 
 on:
@@ -42,6 +51,10 @@ jobs:
       fail-fast: false
     runs-on: ${{ matrix.os }}
     name: Warm ${{ matrix.os }}
+    permissions:
+      contents: read
+      # Deleting the superseded caches
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -64,6 +77,7 @@ jobs:
         with:
           path: |
             ~/.m2/repository
+            !~/.m2/repository/com/github/oshi
             ~/.m2/wrapper
           key: ${{ steps.key.outputs.key }}
           lookup-only: true
@@ -73,6 +87,7 @@ jobs:
         with:
           path: |
             ~/.m2/repository
+            !~/.m2/repository/com/github/oshi
             ~/.m2/wrapper
           key: ${{ steps.key.outputs.key }}
           restore-keys: ${{ steps.key.outputs.prefix }}
@@ -129,5 +144,20 @@ jobs:
         with:
           path: |
             ~/.m2/repository
+            !~/.m2/repository/com/github/oshi
             ~/.m2/wrapper
           key: ${{ steps.key.outputs.key }}
+
+      # Every month's older keys for this runner, on this ref only
+      - name: Delete superseded caches
+        if: steps.existing.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ steps.key.outputs.key }}
+        run: |
+          gh cache list -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "maven-${RUNNER_OS}-${RUNNER_ARCH}-" \
+              -L 100 --json key --jq '.[].key' | { grep -vxF "$KEY" || true; } | while read -r old; do
+            echo "Deleting $old"
+            gh cache delete "$old" -R "$GITHUB_REPOSITORY"
+          done

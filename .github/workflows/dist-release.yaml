@@ -38,6 +38,7 @@ jobs:
         with:
           path: |
             ~/.m2/repository
+            !~/.m2/repository/com/github/oshi
             ~/.m2/wrapper
           key: maven-${{ runner.os }}-${{ runner.arch }}
           restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-

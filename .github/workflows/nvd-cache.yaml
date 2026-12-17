@@ -28,6 +28,10 @@ jobs:
     # Generous ceiling only ever reached by the first (cold) seed at the gentle NVD
     # pace; warm runs finish in minutes.
     timeout-minutes: 210
+    permissions:
+      contents: read
+      # Deleting the superseded snapshots
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -43,7 +47,7 @@ jobs:
       # because GitHub caches are immutable per key -- a static key could never be
       # refreshed -- so each run reads the latest via restore-keys and writes a new
       # snapshot. Default-branch caches are readable from every branch, so the Site
-      # build restores this one too; superseded snapshots evict after 7 idle days.
+      # build restores this one too; the superseded snapshots are deleted once this one is saved.
       - name: Restore NVD database cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -61,6 +65,17 @@ jobs:
         with:
           path: ~/.m2/repository/org/owasp/dependency-check-data
           key: nvd-db-${{ github.run_id }}
+      # Readers take the newest snapshot by prefix, so the older ones are never read again
+      - name: Delete superseded NVD snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: nvd-db-${{ github.run_id }}
+        run: |
+          gh cache list -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key nvd-db- -L 100 --json key --jq '.[].key' \
+              | { grep -vxF "$KEY" || true; } | while read -r old; do
+            echo "Deleting $old"
+            gh cache delete "$old" -R "$GITHUB_REPOSITORY"
+          done
       # Alert: scan against the just-updated DB (fresh, so no network) and fail on a
       # CVE at or above the threshold. Runs after the save, so a CVE never blocks the
       # cache refresh. Tune the threshold to taste (11 disables it).
