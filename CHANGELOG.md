@@ -15,6 +15,7 @@
 * [#4026](https://github.com/oshi/oshi/pull/4026): Fixed `getAvailableUpdates()` on Linux dropping a dnf update that follows a wrapped package name whose continuation line is missing, such as the next ordinary entry or the next wrapped entry ([#4004](https://github.com/oshi/oshi/issues/4004)) - [@baimocn](https://github.com/baimocn).
 * [#4028](https://github.com/oshi/oshi/pull/4028): Fixed `OSProcess.getPath()` on Linux cutting a path short when a directory or file name in it contains ` (deleted)` - [@ifaizk5](https://github.com/ifaizk5).
 * [#4031](https://github.com/oshi/oshi/pull/4031): On Linux, fixed `getFanSpeeds()` returning no fans when the driver leaves out the first fan's file, `getCpuVoltage()` returning 0 on chips that report Vcore on `in0` rather than `in1`, and `getCpuTemperature()` returning 0 when the preferred thermal zone has no reading but another zone does ([#4004](https://github.com/oshi/oshi/issues/4004)) - [@emreekiziltoprak](https://github.com/emreekiziltoprak).
+* [#4034](https://github.com/oshi/oshi/pull/4034): On Linux distributions without `os-release` or `lsb-release`, `getFamily()` reads `centos-release` and names the family for SUSE, SME Server, Mandrake and several more release files correctly ([#4004](https://github.com/oshi/oshi/issues/4004)) - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.9.0 (2026-12-13)
 

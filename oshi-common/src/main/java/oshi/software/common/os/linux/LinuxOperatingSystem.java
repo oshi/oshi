@@ -285,9 +285,7 @@ public abstract class LinuxOperatingSystem extends AbstractOperatingSystem {
         if ((familyVersionCodename = readDistribRelease(etcDistribRelease)) != null) {
             return familyVersionCodename;
         }
-        String family = filenameToFamily(etcDistribRelease.replace("/etc/", "").replace("release", "")
-                .replace("version", "").replace("-", "").replace("_", ""));
-        return new Triplet<>(family, Constants.UNKNOWN, Constants.UNKNOWN);
+        return new Triplet<>(releaseFilenameToFamily(etcDistribRelease), Constants.UNKNOWN, Constants.UNKNOWN);
     }
 
     /**
@@ -519,9 +517,10 @@ public abstract class LinuxOperatingSystem extends AbstractOperatingSystem {
                         f.getName().endsWith("-version") || //
                         f.getName().endsWith("_release") || //
                         f.getName().endsWith("_version")) //
-                        && !(f.getName().endsWith("os-release") || //
-                                f.getName().endsWith("lsb-release") || //
-                                f.getName().endsWith("system-release")));
+                        // Exact names, as a suffix would also skip centos-release
+                        && !(f.getName().equals("os-release") || //
+                                f.getName().equals("lsb-release") || //
+                                f.getName().equals("system-release")));
         if (matchingFiles != null && matchingFiles.length > 0) {
             return matchingFiles[0].getPath();
         }
@@ -530,6 +529,18 @@ public abstract class LinuxOperatingSystem extends AbstractOperatingSystem {
             return release.getPath();
         }
         return new File(etc, "issue").getPath();
+    }
+
+    /**
+     * Converts a distrib-release path (e.g. /etc/redhat-release) to a mixed case string representing the family (e.g.,
+     * Red Hat Linux)
+     *
+     * @param path The path {@link #getReleaseFilename()} returned
+     * @return Mixed case family
+     */
+    static String releaseFilenameToFamily(String path) {
+        return filenameToFamily(path.replace("/etc/", "").replace("release", "").replace("version", "").replace("-", "")
+                .replace("_", ""));
     }
 
     /**
