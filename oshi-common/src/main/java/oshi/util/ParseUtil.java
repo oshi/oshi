@@ -461,7 +461,7 @@ public final class ParseUtil {
      *         fpBits; with the remaining bits used as a decimal
      */
     public static float byteArrayToFloat(byte[] bytes, int size, int fpBits) {
-        return byteArrayToLong(bytes, size) / (float) (1 << fpBits);
+        return Math.scalb((float) byteArrayToLong(bytes, size), -fpBits);
     }
 
     /**

@@ -263,6 +263,12 @@ class ParseUtilTest {
         assertEquals(f, ParseUtil.byteArrayToFloat(temp, 3, 4), Float.MIN_VALUE);
         f = 0x123 + (float) 0x4 / 0x10;
         assertEquals(f, ParseUtil.byteArrayToFloat(temp, 2, 4), Float.MIN_VALUE);
+
+        assertEquals(0.5f, ParseUtil.byteArrayToFloat(new byte[] { 0x40, 0, 0, 0 }, 4, 31), Float.MIN_VALUE);
+        assertEquals(1.0f, ParseUtil.byteArrayToFloat(new byte[] { 1, 0, 0, 0, 0 }, 5, 32), Float.MIN_VALUE);
+        assertEquals(0x1234, ParseUtil.byteArrayToFloat(new byte[] { 0x12, 0x34 }, 2, 0), Float.MIN_VALUE);
+        assertEquals(0.5f, ParseUtil.byteArrayToFloat(new byte[] { 0x40, 0, 0, 0, 0, 0, 0, 0 }, 8, 63),
+                Float.MIN_VALUE);
     }
 
     /**
