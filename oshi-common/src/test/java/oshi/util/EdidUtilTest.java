@@ -103,6 +103,18 @@ class EdidUtilTest {
     }
 
     @Test
+    void testTimingDescriptorUnsignedPixelClock() {
+        byte[] desc = new byte[18];
+        desc[0] = 0x08;
+        desc[1] = (byte) 0xE8;
+        desc[4] = (byte) 0xF0;
+        desc[5] = 0x70;
+        desc[7] = (byte) 0x80;
+
+        assertThat(EdidUtil.getTimingDescriptor(desc), is("Clock 594MHz, Active Pixels 3840x2160 "));
+    }
+
+    @Test
     void testToString() {
         assertThat("edid toString", EdidUtil.toString(EDID).split("\\n"), is(arrayWithSize(6)));
         assertThat("edid2 toString", EdidUtil.toString(ParseUtil.hexStringToByteArray(EDID_STR2)).split("\\n"),
