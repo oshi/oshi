@@ -762,7 +762,7 @@ public abstract class MacCentralProcessor extends AbstractCentralProcessor {
             cpuFamily = i < 0 ? "" : Integer.toString(i);
             long processorIdBits = 0L;
             processorIdBits |= sysctlInt("machdep.cpu.signature", 0);
-            processorIdBits |= (sysctlLong("machdep.cpu.feature_bits", 0L) & 0xffffffff) << 32;
+            processorIdBits |= (sysctlLong("machdep.cpu.feature_bits", 0L) & 0xffffffffL) << 32;
             processorID = String.format(Locale.ROOT, "%016x", processorIdBits);
         }
         long cpuFreq = isArmCpu ? getPerformanceCoreFrequency() : sysctlLong("hw.cpufrequency", 0L);

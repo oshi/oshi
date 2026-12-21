@@ -105,6 +105,10 @@ class AixCentralProcessorTest {
         assertThat(p9, hasSize(4));
         ProcessorCache l3 = p9.stream().filter(c -> c.getLevel() == 3).findFirst().orElseThrow(AssertionError::new);
         assertThat(l3.getCacheSize(), is((4 * 10) << 20));
+        // 205 cores is 2050 MiB, past the int range: computed in long, then held at the int maximum
+        ProcessorCache bigL3 = AixCentralProcessor.cachesForPowerVersion(9, 205).stream().filter(c -> c.getLevel() == 3)
+                .findFirst().orElseThrow(AssertionError::new);
+        assertThat(bigL3.getCacheSize(), is(Integer.MAX_VALUE));
         // unknown version yields no caches
         assertThat(AixCentralProcessor.cachesForPowerVersion(99, 4), is(empty()));
     }
