@@ -78,13 +78,13 @@ class EdidUtilTest {
                     assertThat("desc 0 type", type, is(0x565E00A0));
                     assertThat("desc 0 timing", timing, is("Clock 241MHz, Active Pixels 2560x1440 "));
                     assertThat("desc 0 range", range,
-                            is("Field Rate -96-41 Hz vertical, 80-48 Hz horizontal, Max clock: 320 MHz"));
+                            is("Field Rate 160-41 Hz vertical, 80-48 kHz horizontal, Max clock: 320 MHz"));
                 }
                 case 1 -> {
                     assertThat("desc 1 type", type, is(0x1A1D0080));
                     assertThat("desc 1 timing", timing, is("Clock 74MHz, Active Pixels 1280x720 "));
                     assertThat("desc 1 range", range,
-                            is("Field Rate -48-28 Hz vertical, 32-64 Hz horizontal, Max clock: -1280 MHz"));
+                            is("Field Rate 208-28 Hz vertical, 32-64 kHz horizontal, Max clock: 1280 MHz"));
                 }
                 case 2 -> {
                     assertThat("desc 2 type", type, is(0xFF));
@@ -112,6 +112,20 @@ class EdidUtilTest {
         desc[7] = (byte) 0x80;
 
         assertThat(EdidUtil.getTimingDescriptor(desc), is("Clock 594MHz, Active Pixels 3840x2160 "));
+    }
+
+    @Test
+    void testDescriptorRangeLimitsUnsigned() {
+        byte[] desc = new byte[18];
+        desc[3] = (byte) 0xFD;
+        desc[5] = 48;
+        desc[6] = (byte) 144;
+        desc[7] = 30;
+        desc[8] = (byte) 160;
+        desc[9] = (byte) 129;
+
+        assertThat(EdidUtil.getDescriptorRangeLimits(desc),
+                is("Field Rate 48-144 Hz vertical, 30-160 kHz horizontal, Max clock: 1290 MHz"));
     }
 
     @Test
