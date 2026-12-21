@@ -17,6 +17,7 @@
 * [#4031](https://github.com/oshi/oshi/pull/4031): On Linux, fixed `getFanSpeeds()` returning no fans when the driver leaves out the first fan's file, `getCpuVoltage()` returning 0 on chips that report Vcore on `in0` rather than `in1`, and `getCpuTemperature()` returning 0 when the preferred thermal zone has no reading but another zone does ([#4004](https://github.com/oshi/oshi/issues/4004)) - [@emreekiziltoprak](https://github.com/emreekiziltoprak).
 * [#4034](https://github.com/oshi/oshi/pull/4034): On Linux distributions without `os-release` or `lsb-release`, `getFamily()` reads `centos-release` and names the family for SUSE, SME Server, Mandrake and several more release files correctly ([#4004](https://github.com/oshi/oshi/issues/4004)) - [@dbwiddis](https://github.com/dbwiddis).
 * [#4038](https://github.com/oshi/oshi/pull/4038): Fixed `ParseUtil.byteArrayToFloat()` returning a wrong sign or magnitude when `fpBits` is 31 or more - [@vutientrinh](https://github.com/vutientrinh).
+* [#4041](https://github.com/oshi/oshi/pull/4041): Fixed `EdidUtil.getTimingDescriptor()` and `EdidUtil.getDescriptorRangeLimits()` reporting negative values, such as `-61MHz` for a 594 MHz pixel clock and `-112` for a 144 Hz maximum vertical rate, because unsigned EDID fields were read as signed; the range limits now give the horizontal rates in kHz - [@vutientrinh](https://github.com/vutientrinh).
 
 # 7.9.0 (2026-12-13)
 

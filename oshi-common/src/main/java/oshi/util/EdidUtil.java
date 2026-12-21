@@ -219,7 +219,8 @@ public final class EdidUtil {
      * @return A string describing part of the detailed timing descriptor
      */
     public static String getTimingDescriptor(byte[] desc) {
-        int clock = ByteBuffer.wrap(Arrays.copyOfRange(desc, 0, 2)).order(ByteOrder.LITTLE_ENDIAN).getShort() / 100;
+        int clock = (ByteBuffer.wrap(Arrays.copyOfRange(desc, 0, 2)).order(ByteOrder.LITTLE_ENDIAN).getShort() & 0xffff)
+                / 100;
         int hActive = (desc[2] & 0xff) + ((desc[4] & 0xf0) << 4);
         int vActive = (desc[5] & 0xff) + ((desc[7] & 0xf0) << 4);
         return String.format(Locale.ROOT, "Clock %dMHz, Active Pixels %dx%d ", clock, hActive, vActive);
@@ -232,8 +233,8 @@ public final class EdidUtil {
      * @return A string describing some of the range limits
      */
     public static String getDescriptorRangeLimits(byte[] desc) {
-        return String.format(Locale.ROOT, "Field Rate %d-%d Hz vertical, %d-%d Hz horizontal, Max clock: %d MHz",
-                desc[5], desc[6], desc[7], desc[8], desc[9] * 10);
+        return String.format(Locale.ROOT, "Field Rate %d-%d Hz vertical, %d-%d kHz horizontal, Max clock: %d MHz",
+                desc[5] & 0xff, desc[6] & 0xff, desc[7] & 0xff, desc[8] & 0xff, (desc[9] & 0xff) * 10);
     }
 
     /**
