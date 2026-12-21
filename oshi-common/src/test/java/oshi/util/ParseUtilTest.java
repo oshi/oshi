@@ -118,6 +118,9 @@ class ParseUtilTest {
         assertThat("parse 1GHz", ParseUtil.parseHertz("1GHz"), is(1_000_000_000L));
         assertThat("parse 1.5GHz", ParseUtil.parseHertz("1.5GHz"), is(1_500_000_000L));
         assertThat("parse 1THz", ParseUtil.parseHertz("1THz"), is(1_000_000_000_000L));
+        // the double products are 4099999999.9999995 and 8199999.999999999
+        assertThat("parse 4.10GHz", ParseUtil.parseHertz("CPU @ 4.10GHz"), is(4_100_000_000L));
+        assertThat("parse 8.2MHz", ParseUtil.parseHertz("8.2MHz"), is(8_200_000L));
         // GHz exceeds max double
     }
 
@@ -1063,6 +1066,7 @@ class ParseUtilTest {
         assertThat(ParseUtil.parseMultipliedToLongs("1.2"), is(1L));
         assertThat(ParseUtil.parseMultipliedToLongs("1 k"), is(1_000L));
         assertThat(ParseUtil.parseMultipliedToLongs("1 M"), is(1_000_000L));
+        assertThat(ParseUtil.parseMultipliedToLongs("4.1M"), is(4_100_000L));
         assertThat(ParseUtil.parseMultipliedToLongs("1MB"), is(1_000_000L));
         assertThat(ParseUtil.parseMultipliedToLongs("1MC"), is(1_000_000L));
         assertThat(ParseUtil.parseMultipliedToLongs("1 T"), is(1_000_000_000_000L));

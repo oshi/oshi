@@ -227,7 +227,8 @@ public final class ParseUtil {
             double value = parseDoubleOrDefault(matcher.group(1), -1d);
             long multiplier = multipliers.getOrDefault(matcher.group(3), -1L);
             if (value >= 0d && multiplier > 0L) {
-                return (long) (value * multiplier);
+                // Round, as the product can be just below the exact value: 4.1 * 1e9 is 4099999999.9999995
+                return Math.round(value * multiplier);
             }
         }
         return -1L;
@@ -1169,7 +1170,7 @@ public final class ParseUtil {
                 default:
             }
         }
-        return (long) number;
+        return Math.round(number);
     }
 
     /**
