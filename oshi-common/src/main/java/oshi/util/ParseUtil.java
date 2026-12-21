@@ -131,6 +131,8 @@ public final class ParseUtil {
     // CHECKSTYLE:OFF ConstantName - lowercase names on these are public API and cannot be renamed
     private static final Map<String, Long> multipliers;
 
+    private static final BigDecimal LONG_MAX = BigDecimal.valueOf(Long.MAX_VALUE);
+
     // Shared "no address" return for the address parsers. A zero-length array has no state to mutate, so one
     // instance is safe to hand out repeatedly.
     private static final byte[] EMPTY_BYTE_ARRAY = new byte[0];
@@ -1174,29 +1176,31 @@ public final class ParseUtil {
     }
 
     /**
-     * Multiplies a decimal string by a multiplier in exact decimal arithmetic, rounding half up.
+     * Multiplies a plain decimal string by a multiplier in exact decimal arithmetic, rounding half up.
      *
-     * @param decimal      the decimal string
-     * @param multiplier   the multiplier
-     * @param defaultValue the value to return if the string is not a decimal number
-     * @return the rounded product, saturated at {@link Long#MAX_VALUE} and {@link Long#MIN_VALUE}
+     * @param decimal      the decimal string: ASCII digits with an optional decimal point
+     * @param multiplier   the multiplier, which must be positive
+     * @param defaultValue the value to return if the string is not a plain decimal number
+     * @return the rounded product, saturated at {@link Long#MAX_VALUE}
      */
     private static long multiplyDecimal(String decimal, long multiplier, long defaultValue) {
+        // Accept only ASCII digits and a decimal point. BigDecimal would also take a sign, an exponent or any Unicode
+        // digit, and the callers' patterns can pass all three through their unescaped separator or no-match fallback.
+        for (int i = 0; i < decimal.length(); i++) {
+            char c = decimal.charAt(i);
+            if (c != '.' && (c < '0' || c > '9')) {
+                return defaultValue;
+            }
+        }
         BigDecimal product;
         try {
-            product = new BigDecimal(decimal).multiply(BigDecimal.valueOf(multiplier)).setScale(0,
-                    RoundingMode.HALF_UP);
+            product = new BigDecimal(decimal).multiply(BigDecimal.valueOf(multiplier));
         } catch (NumberFormatException e) {
             LOG.trace(DEFAULT_LOG_MSG, decimal, e);
             return defaultValue;
         }
-        if (product.compareTo(BigDecimal.valueOf(Long.MAX_VALUE)) > 0) {
-            return Long.MAX_VALUE;
-        }
-        if (product.compareTo(BigDecimal.valueOf(Long.MIN_VALUE)) < 0) {
-            return Long.MIN_VALUE;
-        }
-        return product.longValue();
+        // Saturate first: longValue() silently wraps a product beyond Long.MAX_VALUE
+        return product.compareTo(LONG_MAX) > 0 ? Long.MAX_VALUE : product.setScale(0, RoundingMode.HALF_UP).longValue();
     }
 
     /**

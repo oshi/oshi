@@ -123,6 +123,11 @@ class ParseUtilTest {
         assertThat("parse 8.2MHz", ParseUtil.parseHertz("8.2MHz"), is(8_200_000L));
         assertThat("parse 4438.0757THz", ParseUtil.parseHertz("4438.0757THz"), is(4_438_075_700_000_000L));
         assertThat("parse 0.5005kHz", ParseUtil.parseHertz("0.5005kHz"), is(501L));
+        // the pattern's separator admits an exponent, which is not a plain decimal and so is not parseable
+        assertThat("parse 1e5Hz", ParseUtil.parseHertz("1e5Hz"), is(-1L));
+        assertThat("parse 1e2147483647Hz", ParseUtil.parseHertz("1e2147483647Hz"), is(-1L));
+        // a non-ASCII digit, here a fullwidth 5 (U+FF15), is not parseable
+        assertThat("parse fullwidth digit", ParseUtil.parseHertz("1５5 Hz"), is(-1L));
         // GHz exceeds max double
     }
 
@@ -1071,6 +1076,15 @@ class ParseUtilTest {
         assertThat(ParseUtil.parseMultipliedToLongs("4.1M"), is(4_100_000L));
         assertThat(ParseUtil.parseMultipliedToLongs("4438.0757T"), is(4_438_075_700_000_000L));
         assertThat(ParseUtil.parseMultipliedToLongs("0.5005k"), is(501L));
+        assertThat(ParseUtil.parseMultipliedToLongs("1e5"), is(0L));
+        assertThat(ParseUtil.parseMultipliedToLongs("1e2147483647"), is(0L));
+        // just above Long.MAX_VALUE, which rounding would carry past the maximum
+        assertThat(ParseUtil.parseMultipliedToLongs("9223372036854775807.6"), is(Long.MAX_VALUE));
+        // non-ASCII digits (fullwidth, U+FF10 to U+FF19) are not parseable, including a signed string of them that the
+        // pattern does not match
+        assertThat(ParseUtil.parseMultipliedToLongs("1５5"), is(0L));
+        assertThat(ParseUtil.parseMultipliedToLongs("-９２２３３７２０３６８５４７７５８０９"), is(0L));
+        assertThat(ParseUtil.parseMultipliedToLongs("-１e２１４７４８３６４７"), is(0L));
         assertThat(ParseUtil.parseMultipliedToLongs("1MB"), is(1_000_000L));
         assertThat(ParseUtil.parseMultipliedToLongs("1MC"), is(1_000_000L));
         assertThat(ParseUtil.parseMultipliedToLongs("1 T"), is(1_000_000_000_000L));
