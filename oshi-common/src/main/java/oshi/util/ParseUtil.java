@@ -4,7 +4,9 @@
  */
 package oshi.util;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
@@ -129,6 +131,8 @@ public final class ParseUtil {
     // CHECKSTYLE:OFF ConstantName - lowercase names on these are public API and cannot be renamed
     private static final Map<String, Long> multipliers;
 
+    private static final BigDecimal LONG_MAX = BigDecimal.valueOf(Long.MAX_VALUE);
+
     // Shared "no address" return for the address parsers. A zero-length array has no state to mutate, so one
     // instance is safe to hand out repeatedly.
     private static final byte[] EMPTY_BYTE_ARRAY = new byte[0];
@@ -224,10 +228,9 @@ public final class ParseUtil {
     public static long parseHertz(String hertz) {
         Matcher matcher = HERTZ_PATTERN.matcher(hertz.trim());
         if (matcher.find()) {
-            double value = parseDoubleOrDefault(matcher.group(1), -1d);
             long multiplier = multipliers.getOrDefault(matcher.group(3), -1L);
-            if (value >= 0d && multiplier > 0L) {
-                return (long) (value * multiplier);
+            if (multiplier > 0L) {
+                return multiplyDecimal(matcher.group(1), multiplier, -1L);
             }
         }
         return -1L;
@@ -1150,26 +1153,54 @@ public final class ParseUtil {
             mem = new String[] { count };
         }
 
-        double number = ParseUtil.parseDoubleOrDefault(mem[0], 0L);
+        long multiplier = 1L;
         if (mem.length == 2 && mem[1] != null && !mem[1].isEmpty()) {
             switch (mem[1].charAt(0)) {
                 case 'T':
-                    number *= 1_000_000_000_000L;
+                    multiplier = 1_000_000_000_000L;
                     break;
                 case 'G':
-                    number *= 1_000_000_000L;
+                    multiplier = 1_000_000_000L;
                     break;
                 case 'M':
-                    number *= 1_000_000L;
+                    multiplier = 1_000_000L;
                     break;
                 case 'K':
                 case 'k':
-                    number *= 1_000L;
+                    multiplier = 1_000L;
                     break;
                 default:
             }
         }
-        return (long) number;
+        return multiplyDecimal(mem[0], multiplier, 0L);
+    }
+
+    /**
+     * Multiplies a plain decimal string by a multiplier in exact decimal arithmetic, rounding half up.
+     *
+     * @param decimal      the decimal string: ASCII digits with an optional decimal point
+     * @param multiplier   the multiplier, which must be positive
+     * @param defaultValue the value to return if the string is not a plain decimal number
+     * @return the rounded product, saturated at {@link Long#MAX_VALUE}
+     */
+    private static long multiplyDecimal(String decimal, long multiplier, long defaultValue) {
+        // Accept only ASCII digits and a decimal point. BigDecimal would also take a sign, an exponent or any Unicode
+        // digit, and the callers' patterns can pass all three through their unescaped separator or no-match fallback.
+        for (int i = 0; i < decimal.length(); i++) {
+            char c = decimal.charAt(i);
+            if (c != '.' && (c < '0' || c > '9')) {
+                return defaultValue;
+            }
+        }
+        BigDecimal product;
+        try {
+            product = new BigDecimal(decimal).multiply(BigDecimal.valueOf(multiplier));
+        } catch (NumberFormatException e) {
+            LOG.trace(DEFAULT_LOG_MSG, decimal, e);
+            return defaultValue;
+        }
+        // Saturate first: longValue() silently wraps a product beyond Long.MAX_VALUE
+        return product.compareTo(LONG_MAX) > 0 ? Long.MAX_VALUE : product.setScale(0, RoundingMode.HALF_UP).longValue();
     }
 
     /**
