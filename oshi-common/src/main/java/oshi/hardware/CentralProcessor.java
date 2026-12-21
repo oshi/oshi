@@ -763,7 +763,8 @@ public interface CentralProcessor {
         }
 
         /**
-         * Creates a ProcessorCache with the given parameters, casting to appropriate types.
+         * Creates a ProcessorCache with the given parameters, casting to appropriate types. A cache size too large for
+         * an {@code int} is stored as {@link Integer#MAX_VALUE}.
          *
          * @param level         the cache level (1, 2, 3, or 4)
          * @param associativity the cache associativity
@@ -772,7 +773,8 @@ public interface CentralProcessor {
          * @param type          the cache type
          */
         public ProcessorCache(int level, int associativity, int lineSize, long cacheSize, Type type) {
-            this((byte) level, (byte) associativity, (short) lineSize, (int) cacheSize, type);
+            this((byte) level, (byte) associativity, (short) lineSize, (int) Math.min(cacheSize, Integer.MAX_VALUE),
+                    type);
         }
 
         /**

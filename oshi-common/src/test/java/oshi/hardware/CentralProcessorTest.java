@@ -86,6 +86,16 @@ class CentralProcessorTest {
     }
 
     @Test
+    void testProcessorCacheSizeClampsToIntRange() {
+        // A long size past the int range is held at the maximum rather than wrapping, which would make 4 GiB + 32 KiB
+        // read as 32 KiB
+        ProcessorCache huge = new ProcessorCache(3, 16, 64, (4L << 30) + 32768, ProcessorCache.Type.UNIFIED);
+        assertThat(huge.getCacheSize(), is(Integer.MAX_VALUE));
+        ProcessorCache edge = new ProcessorCache(3, 16, 64, (long) Integer.MAX_VALUE, ProcessorCache.Type.UNIFIED);
+        assertThat(edge.getCacheSize(), is(Integer.MAX_VALUE));
+    }
+
+    @Test
     void testProcessorCacheEqualsAndHashCode() {
         ProcessorCache a = new ProcessorCache(1, 4, 64, 32768, ProcessorCache.Type.DATA);
         ProcessorCache b = new ProcessorCache(1, 4, 64, 32768, ProcessorCache.Type.DATA);

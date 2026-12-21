@@ -209,7 +209,7 @@ public abstract class AixCentralProcessor extends AbstractCentralProcessor {
                 caches.add(new ProcessorCache(1, 8, 128, 32 << 10, ProcessorCache.Type.INSTRUCTION));
                 break;
             case 9:
-                caches.add(new ProcessorCache(3, 20, 128, (cores * 10) << 20, ProcessorCache.Type.UNIFIED));
+                caches.add(new ProcessorCache(3, 20, 128, (cores * 10L) << 20, ProcessorCache.Type.UNIFIED));
                 caches.add(new ProcessorCache(2, 8, 128, 512 << 10, ProcessorCache.Type.UNIFIED));
                 caches.add(new ProcessorCache(1, 8, 128, 32 << 10, ProcessorCache.Type.DATA));
                 caches.add(new ProcessorCache(1, 8, 128, 32 << 10, ProcessorCache.Type.INSTRUCTION));
