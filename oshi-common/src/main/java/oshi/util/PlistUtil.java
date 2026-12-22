@@ -29,8 +29,13 @@ import oshi.annotation.concurrent.ThreadSafe;
  * <p>
  * Line breaks are read as XML specifies: a CRLF or a lone CR becomes LF, while a character reference to CR is kept.
  * <p>
- * Parsing is all or nothing: text that is not a complete, well-formed property list, including one cut off part way
- * through, yields an empty map rather than a partial tree.
+ * Parsing is all or nothing: text whose elements cannot all be read as one property list, such as an unknown or
+ * unclosed element, a dictionary entry without its value, or a document cut off part way through, yields an empty map
+ * rather than a partial tree.
+ * <p>
+ * It reads property lists; it does not validate XML. The XML declaration, the document type and the {@code <plist>}
+ * element's attributes are skipped once their end is found, without checking their syntax, and an entity or character
+ * reference that it cannot decode is kept as written.
  */
 @ThreadSafe
 public final class PlistUtil {
@@ -62,13 +67,13 @@ public final class PlistUtil {
      *
      * @param xml the property list, with or without its XML declaration, document type and {@code <plist>} element
      * @return the root value: a {@code Map<String, Object>}, a {@code List<Object>} or a {@code String}; or an empty
-     *         map if the text is not a well-formed property list
+     *         map if the text cannot be read as a property list
      */
     public static Object parse(String xml) {
         try {
             return new Parser(xml).document();
         } catch (MalformedPlistException e) {
-            LOG.trace("Not a well-formed property list", e);
+            LOG.trace("Not a readable property list", e);
             return Collections.emptyMap();
         }
     }
@@ -491,8 +496,8 @@ public final class PlistUtil {
     }
 
     /**
-     * Thrown inside the parser when the text is not a well-formed property list. It carries no stack trace: it is
-     * caught at once, and real command output reaches it whenever a command is cut off.
+     * Thrown inside the parser when the text cannot be read as a property list. It carries no stack trace: it is caught
+     * at once, and real command output reaches it whenever a command is cut off.
      */
     private static final class MalformedPlistException extends Exception {
         private static final long serialVersionUID = 1L;
