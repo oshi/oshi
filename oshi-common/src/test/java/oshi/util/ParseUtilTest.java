@@ -1160,6 +1160,12 @@ class ParseUtilTest {
         bytes = "foo".getBytes(StandardCharsets.US_ASCII);
         map = ParseUtil.parseByteArrayToStringMap(bytes);
         assertThat(map, anEmptyMap());
+
+        // Nor is an entry with nothing before '='
+        bytes = "=foo\0bar=1".getBytes(StandardCharsets.US_ASCII);
+        map = ParseUtil.parseByteArrayToStringMap(bytes);
+        assertThat(map.keySet(), contains("bar"));
+        assertThat(map.values(), contains("1"));
     }
 
     @Test
@@ -1204,6 +1210,12 @@ class ParseUtilTest {
         chars = "foo".toCharArray();
         map = ParseUtil.parseCharArrayToStringMap(chars);
         assertThat(map, anEmptyMap());
+
+        // Nor is an entry with nothing before '=', such as the hidden "=C:=C:\\Users" entries on Windows
+        chars = "=C:=C:\\Users\0bar=1".toCharArray();
+        map = ParseUtil.parseCharArrayToStringMap(chars);
+        assertThat(map.keySet(), contains("bar"));
+        assertThat(map.values(), contains("1"));
     }
 
     @Test

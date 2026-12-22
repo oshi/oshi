@@ -233,8 +233,6 @@ public class WindowsOSProcessJNA extends WindowsOSProcess {
                                 if (nRead.getValue() > 0) {
                                     char[] env = buffer.getCharArray(0, envSize / 2);
                                     Map<String, String> envMap = ParseUtil.parseCharArrayToStringMap(env);
-                                    // First entry in Environment is "=::=::\"
-                                    envMap.remove("");
                                     return new Triplet<>(cwd, cl, Collections.unmodifiableMap(envMap));
                                 }
                             }

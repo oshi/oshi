@@ -303,7 +303,6 @@ public class WindowsOSProcessFFM extends WindowsOSProcess {
                                     env[i] = envBuffer.get(JAVA_CHAR, (long) i * 2);
                                 }
                                 Map<String, String> envMap = ParseUtil.parseCharArrayToStringMap(env);
-                                envMap.remove("");
                                 return new Triplet<>(cwd, cl, Collections.unmodifiableMap(envMap));
                             }
                         }
