@@ -39,6 +39,7 @@ import com.sun.jna.platform.win32.WinNT.LUID;
 import com.sun.jna.platform.win32.Winsvc;
 
 import oshi.annotation.concurrent.ThreadSafe;
+import oshi.driver.common.windows.BootEventSelector;
 import oshi.driver.common.windows.registry.ProcessPerfCounterBlock;
 import oshi.driver.common.windows.registry.ProcessPerformanceData;
 import oshi.driver.common.windows.registry.ThreadPerfCounterBlock;
@@ -236,29 +237,16 @@ public class WindowsOperatingSystemJNA extends WindowsOperatingSystem {
                 // EventLogIterator is not AutoCloseable but opens a native event-log handle; close it on every path
                 // (including the early returns below) to avoid leaking the handle.
                 try {
-                    // Get the most recent boot event (ID 12) from the Event log. If Windows "Fast
-                    // Startup" is enabled we may not see event 12, so also check for most recent ID
-                    // 6005 (Event log startup) as a reasonably close backup.
-                    long event6005Time = 0L;
+                    BootEventSelector selector = new BootEventSelector();
                     while (iter.hasNext()) {
                         EventLogRecord logRecord = iter.next();
-                        if (logRecord.getStatusCode() == 12) {
-                            // Event 12 is system boot. We want this value unless we find two 6005 events
-                            // first (may occur with Fast Boot)
-                            return logRecord.getRecord().TimeGenerated.longValue();
-                        } else if (logRecord.getStatusCode() == 6005) {
-                            // If we already found one, this means we've found a second one without finding
-                            // an event 12. Return the latest one.
-                            if (event6005Time > 0) {
-                                return event6005Time;
-                            }
-                            // First 6005; tentatively assign
-                            event6005Time = logRecord.getRecord().TimeGenerated.longValue();
+                        if (selector.offer(logRecord.getEventId(), logRecord.getRecord().TimeGenerated.longValue())) {
+                            break;
                         }
                     }
-                    // Only one 6005 found, return
-                    if (event6005Time > 0) {
-                        return event6005Time;
+                    long bootTime = selector.getBootTime();
+                    if (bootTime > 0) {
+                        return bootTime;
                     }
                 } finally {
                     iter.close();
