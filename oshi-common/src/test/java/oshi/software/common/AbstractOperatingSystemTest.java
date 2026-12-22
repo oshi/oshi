@@ -411,21 +411,27 @@ class AbstractOperatingSystemTest {
             assertDoesNotThrow(() -> release.await());
             return 50L;
         }));
-        failed.start();
-        assertThat(inFallback.await(10, TimeUnit.SECONDS), is(true));
+        failed.setDaemon(true);
         // A successful read cannot interleave: it waits for the monitor
         Thread succeeded = new Thread(() -> results[1] = floor.next(100L, () -> {
             throw new AssertionError("not consulted when the independent source answers");
         }));
-        succeeded.start();
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (succeeded.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) {
-            Thread.yield();
+        succeeded.setDaemon(true);
+        try {
+            failed.start();
+            assertThat(inFallback.await(10, TimeUnit.SECONDS), is(true));
+            succeeded.start();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (succeeded.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) {
+                Thread.yield();
+            }
+            assertThat(succeeded.getState(), is(Thread.State.BLOCKED));
+        } finally {
+            // Released on every path, so a failed assertion cannot leave a worker waiting
+            release.countDown();
         }
-        assertThat(succeeded.getState(), is(Thread.State.BLOCKED));
-        release.countDown();
-        failed.join();
-        succeeded.join();
+        failed.join(TimeUnit.SECONDS.toMillis(10));
+        succeeded.join(TimeUnit.SECONDS.toMillis(10));
         assertThat(results[0], is(50L));
         assertThat(results[1], is(100L));
         // The success is recorded, so a later failure continues the floor without the fallback
