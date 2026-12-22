@@ -50,6 +50,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import oshi.driver.common.windows.BootEventSelector;
 import oshi.ffm.platform.windows.Advapi32FFM;
 import oshi.ffm.platform.windows.Kernel32FFM;
 import oshi.ffm.platform.windows.Win32Exception;
@@ -66,7 +67,7 @@ public final class Advapi32UtilFFM {
 
     private static final Logger LOG = LoggerFactory.getLogger(Advapi32UtilFFM.class);
 
-    private static final Supplier<String> SYSTEM_LOG = memoize(Advapi32UtilFFM::querySystemLog,
+    private static final Supplier<@Nullable String> SYSTEM_LOG = memoize(Advapi32UtilFFM::querySystemLog,
             TimeUnit.HOURS.toNanos(1));
 
     /**
@@ -463,6 +464,10 @@ public final class Advapi32UtilFFM {
      */
     public static long querySystemBootTime() {
         String eventLog = SYSTEM_LOG.get();
+        if (eventLog == null) {
+            // No usable event log is configured, so approximate from the uptime as the JNA implementation does
+            return System.currentTimeMillis() / 1000L - Kernel32UtilFFM.querySystemUptime();
+        }
         // A zero result means "no boot event found"; every such path shares the uptime fallback below.
         long bootTime = callInArenaLongOrDefault(arena -> {
             Optional<MemorySegment> hEventLogOpt = Advapi32FFM.OpenEventLog(arena, eventLog);
@@ -478,7 +483,7 @@ public final class Advapi32UtilFFM {
                 MemorySegment bytesRead = arena.allocate(JAVA_INT);
                 MemorySegment minBytesNeeded = arena.allocate(JAVA_INT);
 
-                long event6005Time = 0L;
+                BootEventSelector selector = new BootEventSelector();
 
                 long offsetEventId = WinNTFFM.OFFSET_EVENTID;
                 long offsetTimeGenerated = WinNTFFM.OFFSET_TIME_GENERATED;
@@ -496,30 +501,23 @@ public final class Advapi32UtilFFM {
 
                         int eventId = eventRecord.get(JAVA_INT, offsetEventId);
                         long timeGenerated = Integer.toUnsignedLong(eventRecord.get(JAVA_INT, offsetTimeGenerated));
-
-                        if (eventId == 12) { // system boot
-                            return timeGenerated;
-                        } else if (eventId == 6005) { // event log startup
-                            if (event6005Time > 0) {
-                                return event6005Time;
-                            }
-                            event6005Time = timeGenerated;
+                        if (selector.offer(eventId, timeGenerated)) {
+                            return selector.getBootTime();
                         }
 
-                        // Advance to next record
+                        // Advance to the next record; a record always has a positive length, so stop on any other
                         int length = eventRecord.get(JAVA_INT, offsetLength);
+                        if (length <= 0) {
+                            return selector.getBootTime();
+                        }
                         offset += length;
                     }
                 }
-
-                if (event6005Time > 0) {
-                    return event6005Time;
-                }
+                return selector.getBootTime();
             } finally {
                 // Close on every path, including a Throwable from a malformed record (matches the fallback contract).
                 Advapi32FFM.CloseEventLog(hEventLog);
             }
-            return 0L;
         }, LOG, ERROR, "Exception while querying system boottime, fallback to boot time from uptime", 0L);
         if (bootTime > 0) {
             return bootTime;

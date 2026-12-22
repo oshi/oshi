@@ -16,6 +16,13 @@ on, and only against the hardware you happen to have.** Most changes in this rep
 verified by running them. Plan for that instead of assuming a green local build means the change is
 correct.
 
+**Every API method has up to twenty implementations: JNA and FFM on each of the nine operating
+systems, plus the native-free one on Linux and NetBSD.** A bug fix or a new behavior in one of them
+must reach all of them, with the same edge cases and the same failure value, or the exception must be
+documented. Fixing a value on the one platform in front of you while its siblings keep the old answer
+is how the same API comes to mean different things on different hosts. See
+[Where code belongs](#where-code-belongs) and [The JNA/FFM twin rule](#the-jnaffm-twin-rule).
+
 ## Repository map
 
 | Path | Contents |
