@@ -1849,7 +1849,8 @@ public final class ParseUtil {
      *
      * @param bytes A byte array containing String key-value pairs with keys and values delimited by {@code =} and pairs
      *              delimited by null characters. Two consecutive null characters mark the end of the map.
-     * @return A map of String key-value pairs between the nulls.
+     * @return A map of String key-value pairs between the nulls. An entry without {@code =}, or with nothing before it,
+     *         has no key and is left out.
      */
     public static Map<String, String> parseByteArrayToStringMap(byte[] bytes) {
         // API does not specify any particular order of entries, but it is reasonable to
@@ -1867,8 +1868,10 @@ public final class ParseUtil {
                     break;
                 }
                 // Otherwise add string (possibly empty) and reset start
-                // Intentionally using platform default charset
-                strMap.put(key, new String(bytes, start, end - start, StandardCharsets.UTF_8));
+                // An entry without '=', or with nothing before it, has no key and is not a pair
+                if (key != null && !key.isEmpty()) {
+                    strMap.put(key, new String(bytes, start, end - start, StandardCharsets.UTF_8));
+                }
                 key = null;
                 start = end + 1;
             } else if (bytes[end] == '=' && key == null) {
@@ -1884,7 +1887,8 @@ public final class ParseUtil {
      *
      * @param chars A char array containing String key-value pairs with keys and values delimited by {@code =} and pairs
      *              delimited by null characters. Two consecutive null characters mark the end of the map.
-     * @return A map of String key-value pairs between the nulls.
+     * @return A map of String key-value pairs between the nulls. An entry without {@code =}, or with nothing before it,
+     *         has no key and is left out.
      */
     public static Map<String, String> parseCharArrayToStringMap(char[] chars) {
         // API does not specify any particular order of entries, but it is reasonable to
@@ -1902,8 +1906,10 @@ public final class ParseUtil {
                     break;
                 }
                 // Otherwise add string (possibly empty) and reset start
-                // Intentionally using platform default charset
-                strMap.put(key, new String(chars, start, end - start));
+                // An entry without '=', or with nothing before it, has no key and is not a pair
+                if (key != null && !key.isEmpty()) {
+                    strMap.put(key, new String(chars, start, end - start));
+                }
                 key = null;
                 start = end + 1;
             } else if (chars[end] == '=' && key == null) {

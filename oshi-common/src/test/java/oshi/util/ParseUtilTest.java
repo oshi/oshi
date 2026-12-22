@@ -1150,6 +1150,22 @@ class ParseUtilTest {
         bytes = new byte[0];
         map = ParseUtil.parseByteArrayToStringMap(bytes);
         assertThat(map, anEmptyMap());
+
+        // An entry without '=' is not a pair, wherever it is
+        bytes = "foo\0bar=1\0baz".getBytes(StandardCharsets.US_ASCII);
+        map = ParseUtil.parseByteArrayToStringMap(bytes);
+        assertThat(map.keySet(), contains("bar"));
+        assertThat(map.values(), contains("1"));
+
+        bytes = "foo".getBytes(StandardCharsets.US_ASCII);
+        map = ParseUtil.parseByteArrayToStringMap(bytes);
+        assertThat(map, anEmptyMap());
+
+        // Nor is an entry with nothing before '='
+        bytes = "=foo\0bar=1".getBytes(StandardCharsets.US_ASCII);
+        map = ParseUtil.parseByteArrayToStringMap(bytes);
+        assertThat(map.keySet(), contains("bar"));
+        assertThat(map.values(), contains("1"));
     }
 
     @Test
@@ -1184,6 +1200,22 @@ class ParseUtilTest {
         chars = new char[0];
         map = ParseUtil.parseCharArrayToStringMap(chars);
         assertThat(map, anEmptyMap());
+
+        // An entry without '=' is not a pair, wherever it is
+        chars = "foo\0bar=1\0baz".toCharArray();
+        map = ParseUtil.parseCharArrayToStringMap(chars);
+        assertThat(map.keySet(), contains("bar"));
+        assertThat(map.values(), contains("1"));
+
+        chars = "foo".toCharArray();
+        map = ParseUtil.parseCharArrayToStringMap(chars);
+        assertThat(map, anEmptyMap());
+
+        // Nor is an entry with nothing before '=', such as the hidden "=C:=C:\\Users" entries on Windows
+        chars = "=C:=C:\\Users\0bar=1".toCharArray();
+        map = ParseUtil.parseCharArrayToStringMap(chars);
+        assertThat(map.keySet(), contains("bar"));
+        assertThat(map.values(), contains("1"));
     }
 
     @Test
