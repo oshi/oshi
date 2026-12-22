@@ -249,7 +249,12 @@ class PlistUtilTest {
                 "<dict><key>a<b</key><string>1</string></dict>", "<plist><integer>1<integer></plist>",
                 "<plist><dict><key>a</key><string>b</string WRONG></dict></plist>", "<!broken><plist><dict/></plist>",
                 "<plist><![CDATA[x]]></plist>", "<plist><string>a<![CDATA[unterminated</string></plist>",
-                "<plist><string>a<!-- unterminated</string></plist>", "<plist><string>x</string></plist>\uFEFF" }) {
+                "<plist><string>a<!-- unterminated</string></plist>", "<plist><string>x</string></plist>\uFEFF",
+                "<!DOCTYPEbroken><dict><key>a</key><string>b</string></dict>", "<plist>\u2028<dict/></plist>",
+                "<plist><dict\f/></plist>", "<dict><key>a</key><string>b</string\u000b></dict>",
+                "<plist><dict><!DOCTYPE plist><key>a</key><string>b</string></dict></plist>",
+                "<plist><dict/></plist><!DOCTYPE plist>", "<plist>< dict/></plist>",
+                "<plist><dict junk><key>a</key><string>b</string></dict></plist>", "<plist><true x=\"1\"/></plist>" }) {
             assertThat(xml, PlistUtil.parse(xml), is(EMPTY));
         }
     }
@@ -279,6 +284,35 @@ class PlistUtilTest {
         assertThat(dict, hasEntry("cdata", "a<b> &amp; cde & f"));
         assertThat(dict, hasEntry("k&", "v"));
         assertThat(dict, hasEntry("number", "7"));
+    }
+
+    @Test
+    void testProcessingInstructionsInValues() {
+        Map<String, Object> dict = PlistUtil.asDict(PlistUtil
+                .parse("<plist><dict><key>a<?pi data?></key><string>x<?pi ?>y</string><?between?></dict></plist>"));
+        assertThat(dict, hasEntry("a", "xy"));
+        assertThat(PlistUtil.parse("<plist><string>x<?unterminated</string></plist>"), is(EMPTY));
+    }
+
+    @Test
+    void testCharacterReferencesToForbiddenCharacters() {
+        // XML has no such characters, so the references stay as written
+        Map<String, Object> dict = PlistUtil.asDict(PlistUtil.parse("<plist><dict><key>forbidden</key>"
+                + "<string>&#0; &#x1; &#xD800; &#xDFFF; &#xFFFE; &#xFFFF; &#x110000;</string>"
+                + "<key>allowed</key><string>&#9;&#xA;&#13;&#x20;&#xD7FF;&#xE000;&#xFFFD;&#x10000;&#x10FFFF;</string>"
+                + "</dict></plist>"));
+        assertThat(dict, hasEntry("forbidden", "&#0; &#x1; &#xD800; &#xDFFF; &#xFFFE; &#xFFFF; &#x110000;"));
+        assertThat(dict, hasEntry("allowed",
+                "\t\n\r " + new String(new int[] { 0xD7FF, 0xE000, 0xFFFD, 0x10000, 0x10FFFF }, 0, 5)));
+    }
+
+    @Test
+    void testCharacterReferencesWithLeadingZeros() {
+        String zeros = "0".repeat(40);
+        Map<String, Object> dict = PlistUtil.asDict(PlistUtil.parse("<plist><dict><key>decimal</key><string>&#" + zeros
+                + "65;</string><key>hex</key><string>&#x" + zeros + "41;</string></dict></plist>"));
+        assertThat(dict, hasEntry("decimal", "A"));
+        assertThat(dict, hasEntry("hex", "A"));
     }
 
     @Test

@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -22,9 +23,9 @@ import oshi.annotation.concurrent.ThreadSafe;
  * <p>
  * A dictionary becomes a {@code Map<String, Object>} that keeps its keys in document order, an array becomes a
  * {@code List<Object>}, and every other element becomes a {@code String}: a {@code <string>} exactly as written with
- * its entities decoded, {@code <integer>}, {@code <real>} and {@code <date>} trimmed, {@code <data>} as its Base64 text
- * without whitespace, and {@code <true/>} and {@code <false/>} as {@code "true"} and {@code "false"}. All of them are
- * unmodifiable.
+ * its entities decoded, its CDATA sections as written and its comments dropped, {@code <integer>}, {@code <real>} and
+ * {@code <date>} trimmed, {@code <data>} as its Base64 text without whitespace, and {@code <true/>} and
+ * {@code <false/>} as {@code "true"} and {@code "false"}. All of them are unmodifiable.
  * <p>
  * Parsing is all or nothing: text that is not a complete, well-formed property list, including one cut off part way
  * through, yields an empty map rather than a partial tree.
@@ -46,8 +47,10 @@ public final class PlistUtil {
     private static final String COMMENT_OPEN = "<!--";
     private static final String CDATA_OPEN = "<![CDATA[";
 
-    /** Longer than any entity name or character reference, even one padded with leading zeros. */
-    private static final int MAX_ENTITY_LENGTH = 16;
+    private static final String DOCTYPE = "<!DOCTYPE";
+
+    /** XML whitespace, which is narrower than Java's. */
+    private static final Pattern XML_SPACES = Pattern.compile("[ \t\r\n]+");
 
     private PlistUtil() {
     }
@@ -159,7 +162,7 @@ public final class PlistUtil {
             if (s.startsWith(BYTE_ORDER_MARK)) {
                 pos = BYTE_ORDER_MARK.length();
             }
-            skipMisc();
+            skipProlog();
             boolean wrapped = lookingAtPlistElement();
             if (wrapped) {
                 Tag plist = readTag();
@@ -243,7 +246,7 @@ public final class PlistUtil {
 
         /**
          * Reads the text of an element whose start tag has just been read, through its end tag. Entities are decoded in
-         * ordinary text, a CDATA section is taken as written, and a comment is dropped.
+         * ordinary text, a CDATA section is taken as written, and comments and processing instructions are dropped.
          */
         private String text(String name) throws MalformedPlistException {
             StringBuilder sb = new StringBuilder();
@@ -256,6 +259,8 @@ public final class PlistUtil {
                 pos = lt;
                 if (s.startsWith(COMMENT_OPEN, pos)) {
                     pos = skipPast("-->", pos + COMMENT_OPEN.length());
+                } else if (s.startsWith("<?", pos)) {
+                    pos = skipPast("?>", pos + 2);
                 } else if (s.startsWith(CDATA_OPEN, pos)) {
                     int start = pos + CDATA_OPEN.length();
                     pos = skipPast("]]>", start);
@@ -291,9 +296,10 @@ public final class PlistUtil {
             boolean close = inner.startsWith("/");
             boolean selfClosing = !close && inner.endsWith("/");
             String body = close ? inner.substring(1) : selfClosing ? inner.substring(0, inner.length() - 1) : inner;
-            String[] tokens = ParseUtil.whitespaces.split(body.trim(), 2);
-            if (close && tokens.length > 1) {
-                throw new MalformedPlistException("text after the name in </" + tokens[0] + "> at " + pos);
+            // The name comes first, and only the plist start tag has attributes after it
+            String[] tokens = XML_SPACES.split(body, 2);
+            if (tokens.length > 1 && !tokens[1].isEmpty() && (close || !PLIST.equals(tokens[0]))) {
+                throw new MalformedPlistException("text after the name in <" + inner + "> at " + pos);
             }
             return new Tag(tokens[0], close, selfClosing);
         }
@@ -308,30 +314,46 @@ public final class PlistUtil {
                 return true;
             }
             char next = s.charAt(end);
-            return next == '>' || next == '/' || Character.isWhitespace(next);
+            return next == '>' || next == '/' || isXmlSpace(next);
         }
 
         /**
-         * Skips whitespace, comments, processing instructions such as the XML declaration, and the document type. Any
-         * other declaration, including a CDATA section outside a value, is malformed.
+         * Skips what may come before the root element: what {@link #skipMisc()} skips, and the document type.
+         */
+        private void skipProlog() throws MalformedPlistException {
+            skip(true);
+        }
+
+        /**
+         * Skips whitespace, comments, and processing instructions such as the XML declaration. Any other declaration,
+         * including a CDATA section outside a value, is malformed.
          */
         private void skipMisc() throws MalformedPlistException {
+            skip(false);
+        }
+
+        private void skip(boolean prolog) throws MalformedPlistException {
             while (true) {
-                while (pos < s.length() && Character.isWhitespace(s.charAt(pos))) {
+                while (pos < s.length() && isXmlSpace(s.charAt(pos))) {
                     pos++;
                 }
                 if (s.startsWith(COMMENT_OPEN, pos)) {
                     pos = skipPast("-->", pos + COMMENT_OPEN.length());
                 } else if (s.startsWith("<?", pos)) {
                     pos = skipPast("?>", pos + 2);
-                } else if (s.startsWith("<!DOCTYPE", pos)) {
-                    pos = skipPast(">", pos + 2);
+                } else if (prolog && isDoctype()) {
+                    pos = skipPast(">", pos + DOCTYPE.length());
                 } else if (s.startsWith("<!", pos)) {
-                    throw new MalformedPlistException("unknown declaration at " + pos);
+                    throw new MalformedPlistException("unexpected declaration at " + pos);
                 } else {
                     return;
                 }
             }
+        }
+
+        private boolean isDoctype() {
+            int end = pos + DOCTYPE.length();
+            return s.startsWith(DOCTYPE, pos) && end < s.length() && isXmlSpace(s.charAt(end));
         }
 
         private int skipPast(String terminator, int from) throws MalformedPlistException {
@@ -360,13 +382,13 @@ public final class PlistUtil {
         int from = 0;
         while (amp >= 0) {
             sb.append(text, from, amp);
-            // Look only as far as an entity can reach, and not past the next ampersand, so that decoding stays linear
-            int limit = Math.min(text.length(), amp + 2 + MAX_ENTITY_LENGTH);
+            // Stop at the next ampersand too, so no character is scanned twice and decoding stays linear
             int semi = amp + 1;
-            while (semi < limit && text.charAt(semi) != ';' && text.charAt(semi) != '&') {
+            while (semi < text.length() && text.charAt(semi) != ';' && text.charAt(semi) != '&') {
                 semi++;
             }
-            int codePoint = semi < limit && text.charAt(semi) == ';' ? entity(text.substring(amp + 1, semi)) : -1;
+            int codePoint = semi < text.length() && text.charAt(semi) == ';' ? entity(text.substring(amp + 1, semi))
+                    : -1;
             if (codePoint < 0) {
                 sb.append('&');
                 from = amp + 1;
@@ -417,7 +439,20 @@ public final class PlistUtil {
                 return -1;
             }
         }
-        return value;
+        return isXmlChar(value) ? value : -1;
+    }
+
+    /**
+     * Whether a code point is one XML allows in a document, which excludes most control characters, surrogates, and
+     * U+FFFE and U+FFFF.
+     */
+    private static boolean isXmlChar(int c) {
+        return c == '\t' || c == '\n' || c == '\r' || (c >= 0x20 && c <= 0xD7FF) || (c >= 0xE000 && c <= 0xFFFD)
+                || c >= 0x10000;
+    }
+
+    private static boolean isXmlSpace(char c) {
+        return c == ' ' || c == '\t' || c == '\r' || c == '\n';
     }
 
     private static final class Tag {
