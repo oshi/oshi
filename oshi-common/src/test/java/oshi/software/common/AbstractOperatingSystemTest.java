@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -43,6 +44,9 @@ import oshi.software.os.SoftwareUpdate;
 import oshi.util.tuples.Pair;
 
 class AbstractOperatingSystemTest {
+
+    // The independent uptime the stub reports; 0, meaning none, outside the test that sets it
+    private static final AtomicLong STUB_UPTIME = new AtomicLong();
 
     /**
      * Minimal stub process for testing filtering/sorting
@@ -75,6 +79,11 @@ class AbstractOperatingSystemTest {
             @Nullable Supplier<AvailableUpdates> availableUpdates, AtomicInteger treeQueries,
             boolean inheritTreeQueries) {
         return new AbstractOperatingSystem() {
+            @Override
+            protected long queryUptime() {
+                return STUB_UPTIME.get();
+            }
+
             @Override
             protected List<ApplicationInfo> queryInstalledApps() {
                 return installedApps == null ? super.queryInstalledApps() : installedApps.get();
@@ -343,6 +352,21 @@ class AbstractOperatingSystemTest {
         assertThat(AbstractOperatingSystem.uptimeFromKernelBootTime(0L), is(0L));
         assertThat(AbstractOperatingSystem.uptimeFromKernelBootTime(-1_900_000_000L), is(0L));
         assertThat(AbstractOperatingSystem.uptimeFromKernelBootTime(now + 3600L), is(0L));
+    }
+
+    @Test
+    void testFailedIndependentUptimeIsNotReplacedByTheWallClock() {
+        // A boot time whose wall-clock uptime is far above the counter's
+        AbstractOperatingSystem os = createOS(List.of(new StubProcess(1, 1_000_000L)));
+        try {
+            STUB_UPTIME.set(100L);
+            assertThat(os.getSystemUptime(), is(100L));
+            STUB_UPTIME.set(0L);
+            long uptime = os.getSystemUptime();
+            assertThat(uptime, is(both(greaterThanOrEqualTo(100L)).and(lessThanOrEqualTo(101L))));
+        } finally {
+            STUB_UPTIME.set(0L);
+        }
     }
 
     @Test

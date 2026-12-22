@@ -83,7 +83,7 @@ public class LinuxOSThread extends AbstractOSThread {
         this.state = ProcessStat.getState(status.getOrDefault("State", "U").charAt(0));
         this.kernelTime = statArray[ThreadPidStat.KERNEL_TIME.ordinal()] * 1000L / os.getHz();
         this.userTime = statArray[ThreadPidStat.USER_TIME.ordinal()] * 1000L / os.getHz();
-        this.upTime = now - startTime;
+        this.upTime = startTime > 0L ? now - startTime : 0L;
         this.priority = (int) statArray[ThreadPidStat.PRIORITY.ordinal()];
         return true;
     }

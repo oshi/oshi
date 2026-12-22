@@ -66,6 +66,7 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
             installedAppsExpiration());
     private final Supplier<Long> bootTime = memoize(this::querySystemBootTime);
     private final UptimeFloor uptimeFloor = new UptimeFloor();
+    private volatile boolean independentUptime;
 
     @Override
     public String getManufacturer() {
@@ -134,14 +135,19 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
      * {@inheritDoc}
      * <p>
      * The uptime comes from {@link #queryUptime()} where the platform has a source of its own, and otherwise from the
-     * current time less {@link #getSystemBootTime()}. It never decreases from one call to the next: when the source
-     * reads lower than the last value returned, as the second form does when the clock is set back, the uptime
-     * continues from that value by the time elapsed since.
+     * current time less {@link #getSystemBootTime()}; once that source has answered, a failed read is not replaced by
+     * the second form. It never decreases from one call to the next: when the source reads lower than the last value
+     * returned, as the second form does when the clock is set back, the uptime continues from that value by the time
+     * elapsed since.
      */
     @Override
     public long getSystemUptime() {
         long uptime = queryUptime();
-        if (uptime <= 0L) {
+        if (uptime > 0L) {
+            independentUptime = true;
+        } else if (!independentUptime) {
+            // Once the independent source has answered, a failed read continues from it rather than letting the wall
+            // clock, which may have been set since, raise the floor
             long boot = getSystemBootTime();
             uptime = boot > 0L ? System.currentTimeMillis() / 1000L - boot : 0L;
         }
