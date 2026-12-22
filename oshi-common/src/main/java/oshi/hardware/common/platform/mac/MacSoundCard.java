@@ -16,6 +16,7 @@ import oshi.hardware.SoundCard;
 import oshi.hardware.common.AbstractSoundCard;
 import oshi.util.FileUtil;
 import oshi.util.ParseUtil;
+import oshi.util.PlistUtil;
 
 /**
  * Sound card data obtained via the AppleHDA kext on Intel Macs, and from the I2C audio chips in the IOKit registry on
@@ -93,19 +94,14 @@ public final class MacSoundCard extends AbstractSoundCard {
     }
 
     /**
-     * Reads the string value following a key in an XML property list, such as a kext's {@code Info.plist}.
+     * Reads the string value of the first occurrence of a key in an XML property list, such as a kext's
+     * {@code Info.plist}.
      *
      * @param plist the lines of the property list
      * @param key   the key whose value to read
      * @return the value, or an empty string if the key is absent
      */
     static String plistValue(List<String> plist, String key) {
-        String keyMarker = "<key>" + key + "</key>";
-        for (int i = 0; i < plist.size() - 1; i++) {
-            if (plist.get(i).contains(keyMarker)) {
-                return ParseUtil.getTextBetweenStrings(plist.get(i + 1), "<string>", "</string>").trim();
-            }
-        }
-        return "";
+        return PlistUtil.asString(PlistUtil.find(PlistUtil.parse(plist), key)).trim();
     }
 }

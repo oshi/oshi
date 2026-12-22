@@ -6,17 +6,15 @@ package oshi.driver.common.unix.netbsd;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import oshi.annotation.concurrent.Immutable;
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
+import oshi.util.PlistUtil;
 import oshi.util.tuples.Triplet;
 
 /**
@@ -31,9 +29,6 @@ public final class Envstat {
 
     // envstat lives in /usr/sbin, which an unprivileged user's PATH often omits
     private static final String ENVSTAT_X = "/usr/sbin/envstat -x";
-
-    private static final Pattern KEY = Pattern.compile("<key>(.*)</key>");
-    private static final Pattern VALUE = Pattern.compile("<(integer|string)>(.*)</\\1>");
 
     private static final double MICRO = 1_000_000d;
     private static final double ZERO_CELSIUS_KELVIN = 273.15;
@@ -144,39 +139,18 @@ public final class Envstat {
      */
     public static List<Sensor> parseSensors(List<String> lines) {
         List<Sensor> sensors = new ArrayList<>();
-        String device = "";
-        String key = null;
-        String lastKey = "";
-        Map<String, String> dict = new HashMap<>();
-        for (String raw : lines) {
-            String line = raw.trim();
-            Matcher k = KEY.matcher(line);
-            if (k.matches()) {
-                key = unescape(k.group(1));
-                lastKey = key;
-                continue;
-            }
-            if ("<array>".equals(line)) {
-                // A device's sensor array follows its name
-                device = lastKey;
-            } else if ("<dict>".equals(line)) {
-                dict.clear();
-            } else if ("</dict>".equals(line)) {
-                String type = dict.get("type");
-                if (type != null) {
-                    String state = dict.getOrDefault("state", "");
-                    sensors.add(new Sensor(device, dict.getOrDefault("description", ""), type,
-                            ParseUtil.parseLongOrDefault(dict.getOrDefault("cur-value", ""), 0L),
+        for (Map.Entry<String, Object> device : PlistUtil.asDict(PlistUtil.parse(lines)).entrySet()) {
+            for (Object element : PlistUtil.asArray(device.getValue())) {
+                // The device-properties dictionary that closes each array has no type
+                Map<String, Object> dict = PlistUtil.asDict(element);
+                Object type = dict.get("type");
+                if (type instanceof String) {
+                    String state = PlistUtil.asString(dict.get("state"));
+                    sensors.add(new Sensor(device.getKey(), PlistUtil.asString(dict.get("description")), (String) type,
+                            ParseUtil.parseLongOrDefault(PlistUtil.asString(dict.get("cur-value")), 0L),
                             "valid".equals(state) || state.startsWith("warning") || state.startsWith("critical")));
                 }
-                dict.clear();
-            } else if (key != null) {
-                Matcher v = VALUE.matcher(line);
-                if (v.matches()) {
-                    dict.put(key, unescape(v.group(2)));
-                }
             }
-            key = null;
         }
         return Collections.unmodifiableList(sensors);
     }
@@ -232,10 +206,5 @@ public final class Envstat {
         }
         int[] fanSpeeds = fans.stream().mapToInt(Integer::intValue).toArray();
         return new Triplet<>(temp, fanSpeeds, volts);
-    }
-
-    private static String unescape(String s) {
-        return s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'")
-                .replace("&amp;", "&");
     }
 }
