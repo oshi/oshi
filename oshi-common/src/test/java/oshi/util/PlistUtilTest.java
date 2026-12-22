@@ -14,7 +14,9 @@ import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -244,9 +246,57 @@ class PlistUtilTest {
                 "<plist><dict></dict><dict></dict></plist>", "<plist><dict></dict></plist>trailing",
                 "<plist><dict></dict>", "<plist><!-- unterminated <dict></dict></plist>",
                 "<plist><string>a &lt; b</plist>", "<plist><dict><key>a</key><string>1</string></dict></plist></plist>",
-                "<dict><key>a<b</key><string>1</string></dict>", "<plist><integer>1<integer></plist>" }) {
+                "<dict><key>a<b</key><string>1</string></dict>", "<plist><integer>1<integer></plist>",
+                "<plist><dict><key>a</key><string>b</string WRONG></dict></plist>", "<!broken><plist><dict/></plist>",
+                "<plist><![CDATA[x]]></plist>", "<plist><string>a<![CDATA[unterminated</string></plist>",
+                "<plist><string>a<!-- unterminated</string></plist>", "<plist><string>x</string></plist>\uFEFF" }) {
             assertThat(xml, PlistUtil.parse(xml), is(EMPTY));
         }
+    }
+
+    @Test
+    void testByteOrderMark() {
+        // FileUtil.readFile keeps a leading byte-order mark, which comes before any markup
+        String xml = "\uFEFF<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>"
+                + "<key>a</key><string>1</string><key>b</key><string>\uFEFFkept</string></dict></plist>";
+        Map<String, Object> dict = PlistUtil.asDict(PlistUtil.parse(xml));
+        assertThat(dict, hasEntry("a", "1"));
+        // Only at the start of the document: inside a value it is data
+        assertThat(dict, hasEntry("b", "\uFEFFkept"));
+        assertThat(PlistUtil.asDict(PlistUtil.parse(List.of("\uFEFF<plist>", "<dict/>", "</plist>"))),
+                is(anEmptyMap()));
+    }
+
+    @Test
+    void testCdataAndCommentsInValues() {
+        Map<String, Object> dict = PlistUtil
+                .asDict(PlistUtil.parse("<plist><dict>" + "<key>CFBundleVersion</key><string>1.2</string>"
+                        + "<key>cdata</key><string>a<![CDATA[<b> &amp; c]]>d<!-- note -->e &amp; f</string>"
+                        + "<key>k<!-- in key --><![CDATA[&]]></key><string>v</string>"
+                        + "<key>number</key><integer> <!-- n --> 7 </integer>" + "</dict></plist>"));
+        assertThat(dict, hasEntry("CFBundleVersion", "1.2"));
+        // CDATA is taken as written, entities are decoded only outside it, and comments are dropped
+        assertThat(dict, hasEntry("cdata", "a<b> &amp; cde & f"));
+        assertThat(dict, hasEntry("k&", "v"));
+        assertThat(dict, hasEntry("number", "7"));
+    }
+
+    @Test
+    void testWhitespaceInTags() {
+        Map<String, Object> dict = PlistUtil.asDict(PlistUtil
+                .parse("<plist version=\"1.0\" ><dict ><key >a</key ><string\t>1</string\n></dict\r\n></plist >"));
+        assertThat(dict, hasEntry("a", "1"));
+    }
+
+    @Test
+    void testDecodingIsLinear() {
+        // Ampersands with no semicolon, or one far away, must not make decoding search the rest of the text for each
+        String many = "&".repeat(1_000_000);
+        assertTimeout(Duration.ofSeconds(10), () -> {
+            assertThat(PlistUtil.decode(many), is(many));
+            assertThat(PlistUtil.decode(many + ";"), is(many + ";"));
+            assertThat(PlistUtil.decode(many + "&amp;"), is(many + "&"));
+        });
     }
 
     @Test

@@ -42,6 +42,13 @@ public final class PlistUtil {
     private static final String ARRAY = "array";
     private static final String KEY = "key";
 
+    private static final String BYTE_ORDER_MARK = "\uFEFF";
+    private static final String COMMENT_OPEN = "<!--";
+    private static final String CDATA_OPEN = "<![CDATA[";
+
+    /** Longer than any entity name or character reference, even one padded with leading zeros. */
+    private static final int MAX_ENTITY_LENGTH = 16;
+
     private PlistUtil() {
     }
 
@@ -136,7 +143,8 @@ public final class PlistUtil {
 
     /**
      * A recursive-descent parser over one document. It reads only what property lists contain: elements without mixed
-     * content, comments, the XML declaration and a document type without an internal subset.
+     * content, comments, CDATA sections inside values, the XML declaration, and a document type without an internal
+     * subset.
      */
     private static final class Parser {
         private final String s;
@@ -147,6 +155,10 @@ public final class PlistUtil {
         }
 
         Object document() throws MalformedPlistException {
+            // A byte-order mark, which a file read as UTF-8 text keeps, can only come first
+            if (s.startsWith(BYTE_ORDER_MARK)) {
+                pos = BYTE_ORDER_MARK.length();
+            }
             skipMisc();
             boolean wrapped = lookingAtPlistElement();
             if (wrapped) {
@@ -230,17 +242,29 @@ public final class PlistUtil {
         }
 
         /**
-         * Reads the text of an element whose start tag has just been read, through its end tag.
+         * Reads the text of an element whose start tag has just been read, through its end tag. Entities are decoded in
+         * ordinary text, a CDATA section is taken as written, and a comment is dropped.
          */
         private String text(String name) throws MalformedPlistException {
-            int lt = s.indexOf('<', pos);
-            if (lt < 0) {
-                throw new MalformedPlistException("unterminated <" + name + ">");
+            StringBuilder sb = new StringBuilder();
+            while (true) {
+                int lt = s.indexOf('<', pos);
+                if (lt < 0) {
+                    throw new MalformedPlistException("unterminated <" + name + ">");
+                }
+                sb.append(decode(s.substring(pos, lt)));
+                pos = lt;
+                if (s.startsWith(COMMENT_OPEN, pos)) {
+                    pos = skipPast("-->", pos + COMMENT_OPEN.length());
+                } else if (s.startsWith(CDATA_OPEN, pos)) {
+                    int start = pos + CDATA_OPEN.length();
+                    pos = skipPast("]]>", start);
+                    sb.append(s, start, pos - "]]>".length());
+                } else {
+                    expectClose(name);
+                    return sb.toString();
+                }
             }
-            String content = s.substring(pos, lt);
-            pos = lt;
-            expectClose(name);
-            return decode(content);
         }
 
         private void expectClose(String name) throws MalformedPlistException {
@@ -267,8 +291,11 @@ public final class PlistUtil {
             boolean close = inner.startsWith("/");
             boolean selfClosing = !close && inner.endsWith("/");
             String body = close ? inner.substring(1) : selfClosing ? inner.substring(0, inner.length() - 1) : inner;
-            String name = ParseUtil.whitespaces.split(body.trim(), 2)[0];
-            return new Tag(name, close, selfClosing);
+            String[] tokens = ParseUtil.whitespaces.split(body.trim(), 2);
+            if (close && tokens.length > 1) {
+                throw new MalformedPlistException("text after the name in </" + tokens[0] + "> at " + pos);
+            }
+            return new Tag(tokens[0], close, selfClosing);
         }
 
         private boolean lookingAtPlistElement() {
@@ -285,19 +312,22 @@ public final class PlistUtil {
         }
 
         /**
-         * Skips whitespace, comments, processing instructions such as the XML declaration, and the document type.
+         * Skips whitespace, comments, processing instructions such as the XML declaration, and the document type. Any
+         * other declaration, including a CDATA section outside a value, is malformed.
          */
         private void skipMisc() throws MalformedPlistException {
             while (true) {
                 while (pos < s.length() && Character.isWhitespace(s.charAt(pos))) {
                     pos++;
                 }
-                if (s.startsWith("<!--", pos)) {
-                    pos = skipPast("-->", pos + 4);
+                if (s.startsWith(COMMENT_OPEN, pos)) {
+                    pos = skipPast("-->", pos + COMMENT_OPEN.length());
                 } else if (s.startsWith("<?", pos)) {
                     pos = skipPast("?>", pos + 2);
-                } else if (s.startsWith("<!", pos)) {
+                } else if (s.startsWith("<!DOCTYPE", pos)) {
                     pos = skipPast(">", pos + 2);
+                } else if (s.startsWith("<!", pos)) {
+                    throw new MalformedPlistException("unknown declaration at " + pos);
                 } else {
                     return;
                 }
@@ -330,8 +360,13 @@ public final class PlistUtil {
         int from = 0;
         while (amp >= 0) {
             sb.append(text, from, amp);
-            int semi = text.indexOf(';', amp + 1);
-            int codePoint = semi < 0 ? -1 : entity(text.substring(amp + 1, semi));
+            // Look only as far as an entity can reach, and not past the next ampersand, so that decoding stays linear
+            int limit = Math.min(text.length(), amp + 2 + MAX_ENTITY_LENGTH);
+            int semi = amp + 1;
+            while (semi < limit && text.charAt(semi) != ';' && text.charAt(semi) != '&') {
+                semi++;
+            }
+            int codePoint = semi < limit && text.charAt(semi) == ';' ? entity(text.substring(amp + 1, semi)) : -1;
             if (codePoint < 0) {
                 sb.append('&');
                 from = amp + 1;
