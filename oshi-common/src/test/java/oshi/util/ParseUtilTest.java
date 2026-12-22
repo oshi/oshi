@@ -1150,6 +1150,16 @@ class ParseUtilTest {
         bytes = new byte[0];
         map = ParseUtil.parseByteArrayToStringMap(bytes);
         assertThat(map, anEmptyMap());
+
+        // An entry without '=' is not a pair, wherever it is
+        bytes = "foo\0bar=1\0baz".getBytes(StandardCharsets.US_ASCII);
+        map = ParseUtil.parseByteArrayToStringMap(bytes);
+        assertThat(map.keySet(), contains("bar"));
+        assertThat(map.values(), contains("1"));
+
+        bytes = "foo".getBytes(StandardCharsets.US_ASCII);
+        map = ParseUtil.parseByteArrayToStringMap(bytes);
+        assertThat(map, anEmptyMap());
     }
 
     @Test
@@ -1182,6 +1192,16 @@ class ParseUtilTest {
         assertThat(map, anEmptyMap());
 
         chars = new char[0];
+        map = ParseUtil.parseCharArrayToStringMap(chars);
+        assertThat(map, anEmptyMap());
+
+        // An entry without '=' is not a pair, wherever it is
+        chars = "foo\0bar=1\0baz".toCharArray();
+        map = ParseUtil.parseCharArrayToStringMap(chars);
+        assertThat(map.keySet(), contains("bar"));
+        assertThat(map.values(), contains("1"));
+
+        chars = "foo".toCharArray();
         map = ParseUtil.parseCharArrayToStringMap(chars);
         assertThat(map, anEmptyMap());
     }
