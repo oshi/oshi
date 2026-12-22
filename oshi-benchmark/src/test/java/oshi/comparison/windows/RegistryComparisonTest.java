@@ -19,6 +19,7 @@ import org.junit.jupiter.api.condition.DisabledIf;
 import com.sun.jna.platform.win32.Advapi32Util;
 import com.sun.jna.platform.win32.WinReg;
 
+import oshi.comparison.RetryingComparison;
 import oshi.driver.common.windows.registry.ProcessPerfCounterBlock;
 import oshi.driver.common.windows.registry.ProcessPerformanceData;
 import oshi.driver.common.windows.registry.ThreadPerfCounterBlock;
@@ -88,7 +89,8 @@ class RegistryComparisonTest {
                 value)).containsExactly(expected);
     }
 
-    @Test
+    // Memory gauges are read twice, and a process starting up between the reads can grow many times over
+    @RetryingComparison
     void testProcessData() {
         assumeBothBackendsEnabled();
         // Registry first, then PerfCounters

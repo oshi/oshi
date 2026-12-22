@@ -20,19 +20,20 @@ class PerfDataUtilTest {
 
     @Test
     void testHandleErrorBooleanDefault() {
-        assertThat(PerfDataUtil.handleError(PdhMsg.PDH_INVALID_HANDLE, ERROR, "Failed to open PDH Query.", false),
+        assertThat(PerfDataUtil.handleError(PdhMsg.PDH_INVALID_HANDLE, ERROR, "Expected test failure at ERROR.", false),
                 is(false));
     }
 
     @Test
     void testHandleErrorLongDefault() {
-        assertThat(PerfDataUtil.handleError(PdhMsg.PDH_INVALID_HANDLE, WARN, "Failed to get counter.",
+        assertThat(PerfDataUtil.handleError(PdhMsg.PDH_INVALID_HANDLE, WARN, "Expected test failure at WARN.",
                 (long) PdhMsg.PDH_INVALID_HANDLE), is((long) PdhMsg.PDH_INVALID_HANDLE));
     }
 
     @Test
     void testHandleErrorStringDefault() {
-        assertThat(PerfDataUtil.handleError(PdhMsg.PDH_INVALID_HANDLE, WARN, "Failed to get counter.", "default"),
+        assertThat(
+                PerfDataUtil.handleError(PdhMsg.PDH_INVALID_HANDLE, WARN, "Expected test failure at WARN.", "default"),
                 is("default"));
     }
 }

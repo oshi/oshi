@@ -209,7 +209,9 @@ public class WmiQueryHandler implements WmiQueryExecutor {
         if ("MSAcpi_ThermalZoneTemperature".equals(className)) {
             LOG.debug(COM_EXCEPTION_FMT, className, hresult, ex);
         } else {
-            LOG.warn(COM_EXCEPTION_FMT, className, hresult, ex);
+            // The error code says what went wrong; the stack trace only says where, so keep it for debugging
+            LOG.warn(COM_EXCEPTION_FMT, className, hresult);
+            LOG.debug("COM exception querying {}", className, ex);
         }
     }
 
