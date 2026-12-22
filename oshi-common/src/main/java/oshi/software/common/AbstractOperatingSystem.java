@@ -141,7 +141,10 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
      */
     @Override
     public long getSystemUptime() {
-        return uptimeFloor.next(queryUptime(), this::uptimeFromBootTime);
+        long independentUptime = queryUptime();
+        // Computed outside the floor's lock: resolving the boot time takes the memoizer's lock and then the floor's
+        long fromBootTime = independentUptime > 0L ? 0L : uptimeFromBootTime();
+        return uptimeFloor.next(independentUptime, fromBootTime);
     }
 
     private long uptimeFromBootTime() {
@@ -206,7 +209,12 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
     }
 
     private long querySystemBootTime() {
-        return resolveBootTime(queryBootTime(), queryUptime(), this::queryOldestProcessStartTime,
+        long uptime = queryUptime();
+        if (uptime > 0L) {
+            // Anchor the floor with this reading, so that a failed read that follows continues from it
+            uptimeFloor.next(uptime, 0L);
+        }
+        return resolveBootTime(queryBootTime(), uptime, this::queryOldestProcessStartTime,
                 System.currentTimeMillis() / 1000L);
     }
 
@@ -256,33 +264,34 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
 
         /**
          * Returns the uptime to report. The choice of source, the tick and the update all happen inside the lock, so
-         * that concurrent callers are served in order.
+         * that concurrent callers are served in order, and nothing outside this class is called while it is held.
          *
          * @param independentUptime the uptime the platform's independent source gives now, in seconds, or 0 or less if
          *                          it has none or the read failed
-         * @param fromBootTime      supplies the uptime computed from the boot time, used only until the independent
-         *                          source has answered once; after that a failed read continues the floor, so that a
-         *                          clock set forward since cannot raise it
+         * @param fromBootTime      the uptime computed from the boot time, in seconds, or 0; used only until the
+         *                          independent source has answered once, after which a failed read continues the floor,
+         *                          so that a clock set forward since cannot raise it
          * @return the uptime in seconds, or 0 if none is known
          */
-        synchronized long next(long independentUptime, LongSupplier fromBootTime) {
-            long uptime = independentUptime;
-            if (uptime > 0L) {
-                independent = true;
-            } else if (!independent) {
-                uptime = fromBootTime.getAsLong();
-            }
-            return next(uptime, System.nanoTime());
+        synchronized long next(long independentUptime, long fromBootTime) {
+            return nextAt(independentUptime, fromBootTime, System.nanoTime());
         }
 
         /**
          * Returns the uptime to report at a given tick.
          *
-         * @param uptime the uptime the source gives now, in seconds, or 0 or less if it is unknown
-         * @param ticks  the current {@link System#nanoTime()}
-         * @return the greater of {@code uptime} and the floor, in seconds, or 0 if neither is known
+         * @param independentUptime as for {@link #next(long, long)}
+         * @param fromBootTime      as for {@link #next(long, long)}
+         * @param ticks             the current {@link System#nanoTime()}
+         * @return the uptime in seconds, or 0 if none is known
          */
-        synchronized long next(long uptime, long ticks) {
+        synchronized long nextAt(long independentUptime, long fromBootTime, long ticks) {
+            long uptime = independentUptime;
+            if (uptime > 0L) {
+                independent = true;
+            } else if (!independent) {
+                uptime = fromBootTime;
+            }
             long floorNanos = anchorUptimeNanos < 0L ? -1L : anchorUptimeNanos + Math.max(0L, ticks - anchorTicks);
             if (uptime > 0L && uptime * NANOS_PER_SECOND >= floorNanos) {
                 anchorUptimeNanos = uptime * NANOS_PER_SECOND;

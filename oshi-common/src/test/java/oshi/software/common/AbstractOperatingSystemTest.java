@@ -14,7 +14,6 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.sameInstance;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
@@ -24,7 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -47,9 +45,6 @@ import oshi.software.os.SoftwareUpdate;
 import oshi.util.tuples.Pair;
 
 class AbstractOperatingSystemTest {
-
-    // The independent uptime the stub reports; 0, meaning none, outside the test that sets it
-    private static final AtomicLong STUB_UPTIME = new AtomicLong();
 
     /**
      * Minimal stub process for testing filtering/sorting
@@ -81,10 +76,27 @@ class AbstractOperatingSystemTest {
             @Nullable Supplier<List<ApplicationInfo>> installedApps,
             @Nullable Supplier<AvailableUpdates> availableUpdates, AtomicInteger treeQueries,
             boolean inheritTreeQueries) {
+        return createOS(allProcesses, installedApps, availableUpdates, treeQueries, inheritTreeQueries, () -> 0L,
+                () -> 0L);
+    }
+
+    private static AbstractOperatingSystem createOS(List<OSProcess> allProcesses, LongSupplier uptime,
+            LongSupplier bootTime) {
+        return createOS(allProcesses, null, null, new AtomicInteger(), false, uptime, bootTime);
+    }
+
+    /**
+     * @param uptime   supplies the stub's independent uptime, 0 for none
+     * @param bootTime supplies the boot time the stub reports, 0 for none
+     */
+    private static AbstractOperatingSystem createOS(List<OSProcess> allProcesses,
+            @Nullable Supplier<List<ApplicationInfo>> installedApps,
+            @Nullable Supplier<AvailableUpdates> availableUpdates, AtomicInteger treeQueries,
+            boolean inheritTreeQueries, LongSupplier uptime, LongSupplier bootTime) {
         return new AbstractOperatingSystem() {
             @Override
             protected long queryUptime() {
-                return STUB_UPTIME.get();
+                return uptime.getAsLong();
             }
 
             @Override
@@ -180,7 +192,7 @@ class AbstractOperatingSystemTest {
 
             @Override
             protected long queryBootTime() {
-                return 0L;
+                return bootTime.getAsLong();
             }
 
             @Override
@@ -360,84 +372,48 @@ class AbstractOperatingSystemTest {
     @Test
     void testFailedIndependentUptimeIsNotReplacedByTheWallClock() {
         // A boot time whose wall-clock uptime is far above the counter's
-        AbstractOperatingSystem os = createOS(List.of(new StubProcess(1, 1_000_000L)));
-        try {
-            STUB_UPTIME.set(100L);
-            assertThat(os.getSystemUptime(), is(100L));
-            STUB_UPTIME.set(0L);
-            long uptime = os.getSystemUptime();
-            assertThat(uptime, is(both(greaterThanOrEqualTo(100L)).and(lessThanOrEqualTo(101L))));
-        } finally {
-            STUB_UPTIME.set(0L);
-        }
+        AtomicLong counter = new AtomicLong(100L);
+        AbstractOperatingSystem os = createOS(List.of(new StubProcess(1, 1_000_000L)), counter::get, () -> 0L);
+        assertThat(os.getSystemUptime(), is(100L));
+        counter.set(0L);
+        long uptime = os.getSystemUptime();
+        assertThat(uptime, is(both(greaterThanOrEqualTo(100L)).and(lessThanOrEqualTo(101L))));
     }
 
     @Test
-    void testUptimeFloorChoosesTheSourceUnderItsLock() {
+    void testUptimeReadDuringBootResolutionAnchorsTheFloor() {
+        // The reported boot time implies an uptime of 1000 s, as if the clock had been set forward since the counter
+        // read 100 s
+        long now = System.currentTimeMillis() / 1000L;
+        AtomicLong counter = new AtomicLong(100L);
+        AbstractOperatingSystem os = createOS(Collections.emptyList(), counter::get, () -> now - 1000L);
+        assertThat(os.getSystemBootTime(), is(now - 1000L));
+        // The counter then fails before any uptime call: the floor continues from its reading, not the wall clock
+        counter.set(0L);
+        assertThat(os.getSystemUptime(), is(both(greaterThanOrEqualTo(100L)).and(lessThanOrEqualTo(101L))));
+    }
+
+    @Test
+    void testUptimeFloorChoosesTheSourceUnderItsLock() throws InterruptedException {
         AbstractOperatingSystem.UptimeFloor floor = new AbstractOperatingSystem.UptimeFloor();
         // Until the independent source answers, the boot-time form is used
-        assertThat(floor.next(0L, () -> 50L), is(50L));
-        assertThat(floor.next(100L, () -> {
-            throw new AssertionError("not consulted when the independent source answers");
-        }), is(100L));
-        // After it has answered once, a failed read never consults the boot-time form, even from another thread
-        LongSupplier forbidden = () -> {
-            throw new AssertionError("a failed independent read must not fall back to the wall clock");
-        };
+        assertThat(floor.next(0L, 50L), is(50L));
+        assertThat(floor.next(100L, 9999L), is(100L));
+        // After it has answered once, a failed read never takes the boot-time form, from any thread
         Thread[] threads = new Thread[4];
         long[] results = new long[threads.length];
         for (int i = 0; i < threads.length; i++) {
             int n = i;
-            threads[i] = new Thread(() -> results[n] = floor.next(0L, forbidden));
+            threads[i] = new Thread(() -> results[n] = floor.next(0L, 9999L));
+            threads[i].setDaemon(true);
             threads[i].start();
         }
         for (Thread t : threads) {
-            assertDoesNotThrow(() -> t.join());
+            t.join(TimeUnit.SECONDS.toMillis(10));
         }
         for (long result : results) {
             assertThat(result, is(both(greaterThanOrEqualTo(100L)).and(lessThanOrEqualTo(101L))));
         }
-    }
-
-    @Test
-    void testUptimeFloorSerializesAFallbackAndASuccess() throws InterruptedException {
-        AbstractOperatingSystem.UptimeFloor floor = new AbstractOperatingSystem.UptimeFloor();
-        CountDownLatch inFallback = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        long[] results = new long[2];
-        // A failed read takes the fallback and holds the monitor inside it
-        Thread failed = new Thread(() -> results[0] = floor.next(0L, () -> {
-            inFallback.countDown();
-            assertDoesNotThrow(() -> release.await());
-            return 50L;
-        }));
-        failed.setDaemon(true);
-        // A successful read cannot interleave: it waits for the monitor
-        Thread succeeded = new Thread(() -> results[1] = floor.next(100L, () -> {
-            throw new AssertionError("not consulted when the independent source answers");
-        }));
-        succeeded.setDaemon(true);
-        try {
-            failed.start();
-            assertThat(inFallback.await(10, TimeUnit.SECONDS), is(true));
-            succeeded.start();
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-            while (succeeded.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) {
-                Thread.yield();
-            }
-            assertThat(succeeded.getState(), is(Thread.State.BLOCKED));
-        } finally {
-            // Released on every path, so a failed assertion cannot leave a worker waiting
-            release.countDown();
-        }
-        failed.join(TimeUnit.SECONDS.toMillis(10));
-        succeeded.join(TimeUnit.SECONDS.toMillis(10));
-        assertThat(results[0], is(50L));
-        assertThat(results[1], is(100L));
-        // The success is recorded, so a later failure continues the floor without the fallback
-        assertThat(floor.next(0L, () -> {
-            throw new AssertionError("a failed read after a success must not fall back to the wall clock");
-        }), is(both(greaterThanOrEqualTo(100L)).and(lessThanOrEqualTo(101L))));
     }
 
     @Test
@@ -452,24 +428,24 @@ class AbstractOperatingSystemTest {
         long second = 1_000_000_000L;
         AbstractOperatingSystem.UptimeFloor floor = new AbstractOperatingSystem.UptimeFloor();
         // Nothing known yet
-        assertThat(floor.next(0L, 0L), is(0L));
+        assertThat(floor.nextAt(0L, 0L, 0L), is(0L));
         // A source value is reported as is
-        assertThat(floor.next(100L, 10 * second), is(100L));
-        assertThat(floor.next(105L, 15 * second), is(105L));
+        assertThat(floor.nextAt(0L, 100L, 10 * second), is(100L));
+        assertThat(floor.nextAt(0L, 105L, 15 * second), is(105L));
         // The clock is set back an hour: the uptime goes on from the last value by the elapsed time
-        assertThat(floor.next(105L - 3600L, 17 * second), is(107L));
+        assertThat(floor.nextAt(0L, 105L - 3600L, 17 * second), is(107L));
         // Polls closer together than a second still advance
         long ticks = 17 * second;
         for (int i = 0; i < 4; i++) {
             ticks += second / 2;
-            floor.next(107L - 3600L, ticks);
+            floor.nextAt(0L, 107L - 3600L, ticks);
         }
-        assertThat(floor.next(107L - 3600L, ticks), is(109L));
+        assertThat(floor.nextAt(0L, 107L - 3600L, ticks), is(109L));
         // A source that cannot be read, or reads lower, never lowers the value
-        assertThat(floor.next(0L, ticks), is(109L));
+        assertThat(floor.nextAt(0L, 0L, ticks), is(109L));
         // A higher source value takes over again
-        assertThat(floor.next(500L, ticks + second), is(500L));
-        assertThat(floor.next(500L, ticks + 2 * second), is(501L));
+        assertThat(floor.nextAt(0L, 500L, ticks + second), is(500L));
+        assertThat(floor.nextAt(0L, 500L, ticks + 2 * second), is(501L));
     }
 
     static class StubProcess implements OSProcess {
