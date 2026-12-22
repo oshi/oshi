@@ -254,7 +254,12 @@ class PlistUtilTest {
                 "<plist><dict\f/></plist>", "<dict><key>a</key><string>b</string\u000b></dict>",
                 "<plist><dict><!DOCTYPE plist><key>a</key><string>b</string></dict></plist>",
                 "<plist><dict/></plist><!DOCTYPE plist>", "<plist>< dict/></plist>",
-                "<plist><dict junk><key>a</key><string>b</string></dict></plist>", "<plist><true x=\"1\"/></plist>" }) {
+                "<plist><dict junk><key>a</key><string>b</string></dict></plist>", "<plist><true x=\"1\"/></plist>",
+                "<!DOCTYPE plist [ <!ENTITY e \"x\"> ]><plist><dict><key>a</key><string>b</string></dict></plist>",
+                "<!DOCTYPE plist [ ]><dict><key>a</key><string>b</string></dict>",
+                "<!DOCTYPE plist SYSTEM \"x><dict><key>a</key><string>b</string></dict>",
+                "<plist version=\"1.0><dict><key>a</key><string>b</string></dict></plist>",
+                "<plist version='1.0\"><dict><key>a</key><string>b</string></dict></plist>" }) {
             assertThat(xml, PlistUtil.parse(xml), is(EMPTY));
         }
     }
@@ -313,6 +318,28 @@ class PlistUtilTest {
                 + "65;</string><key>hex</key><string>&#x" + zeros + "41;</string></dict></plist>"));
         assertThat(dict, hasEntry("decimal", "A"));
         assertThat(dict, hasEntry("hex", "A"));
+    }
+
+    @Test
+    void testQuotedDelimiters() {
+        // A '>' inside a quoted literal does not end the declaration or the tag
+        Map<String, Object> dict = PlistUtil.asDict(PlistUtil.parse(
+                "<!DOCTYPE plist SYSTEM \"urn:a>b\"><plist><dict><key>a</key><string>b</string></dict></plist>"));
+        assertThat(dict, hasEntry("a", "b"));
+        dict = PlistUtil.asDict(PlistUtil.parse("<!DOCTYPE plist PUBLIC '-//x>y//EN' \"z'>\"><plist version=\"1>0\">"
+                + "<dict><key>a</key><string>b</string></dict></plist>"));
+        assertThat(dict, hasEntry("a", "b"));
+    }
+
+    @Test
+    void testLineEndingsAreNormalized() {
+        // XML turns CRLF and a lone CR into LF before parsing, but a character reference to CR is kept
+        Map<String, Object> dict = PlistUtil.asDict(PlistUtil.parse("<plist><dict>\r\n<key>raw</key>"
+                + "<string>a\r\nb\rc</string>\r<key>cdata</key><string><![CDATA[x\r\ny\rz]]></string>"
+                + "<key>reference</key><string>p&#13;&#xD;&#10;q</string></dict></plist>"));
+        assertThat(dict, hasEntry("raw", "a\nb\nc"));
+        assertThat(dict, hasEntry("cdata", "x\ny\nz"));
+        assertThat(dict, hasEntry("reference", "p\r\r\nq"));
     }
 
     @Test

@@ -27,6 +27,8 @@ import oshi.annotation.concurrent.ThreadSafe;
  * {@code <date>} trimmed, {@code <data>} as its Base64 text without whitespace, and {@code <true/>} and
  * {@code <false/>} as {@code "true"} and {@code "false"}. All of them are unmodifiable.
  * <p>
+ * Line breaks are read as XML specifies: a CRLF or a lone CR becomes LF, while a character reference to CR is kept.
+ * <p>
  * Parsing is all or nothing: text that is not a complete, well-formed property list, including one cut off part way
  * through, yields an empty map rather than a partial tree.
  */
@@ -147,14 +149,15 @@ public final class PlistUtil {
     /**
      * A recursive-descent parser over one document. It reads only what property lists contain: elements without mixed
      * content, comments, CDATA sections inside values, the XML declaration, and a document type without an internal
-     * subset.
+     * subset. Line breaks are normalized as XML specifies.
      */
     private static final class Parser {
         private final String s;
         private int pos;
 
         Parser(String s) {
-            this.s = s;
+            // As XML does before parsing, so that a CR written as a character reference is all that remains
+            this.s = s.replace("\r\n", "\n").replace('\r', '\n');
         }
 
         Object document() throws MalformedPlistException {
@@ -284,10 +287,7 @@ public final class PlistUtil {
             if (pos >= s.length() || s.charAt(pos) != '<') {
                 throw new MalformedPlistException("expected a tag at " + pos);
             }
-            int gt = s.indexOf('>', pos);
-            if (gt < 0) {
-                throw new MalformedPlistException("unterminated tag at " + pos);
-            }
+            int gt = endOfMarkup(pos + 1, false) - 1;
             String inner = s.substring(pos + 1, gt);
             if (inner.indexOf('<') >= 0) {
                 throw new MalformedPlistException("'<' inside a tag at " + pos);
@@ -342,7 +342,7 @@ public final class PlistUtil {
                 } else if (s.startsWith("<?", pos)) {
                     pos = skipPast("?>", pos + 2);
                 } else if (prolog && isDoctype()) {
-                    pos = skipPast(">", pos + DOCTYPE.length());
+                    pos = endOfMarkup(pos + DOCTYPE.length(), true);
                 } else if (s.startsWith("<!", pos)) {
                     throw new MalformedPlistException("unexpected declaration at " + pos);
                 } else {
@@ -354,6 +354,29 @@ public final class PlistUtil {
         private boolean isDoctype() {
             int end = pos + DOCTYPE.length();
             return s.startsWith(DOCTYPE, pos) && end < s.length() && isXmlSpace(s.charAt(end));
+        }
+
+        /**
+         * Finds the end of a tag or the document type, past the {@code >} that closes it, skipping quoted literals.
+         * Reading an internal subset of the document type is not supported, so one is malformed.
+         */
+        private int endOfMarkup(int from, boolean doctype) throws MalformedPlistException {
+            char quote = 0;
+            for (int i = from; i < s.length(); i++) {
+                char c = s.charAt(i);
+                if (quote != 0) {
+                    if (c == quote) {
+                        quote = 0;
+                    }
+                } else if (c == '"' || c == '\'') {
+                    quote = c;
+                } else if (c == '>') {
+                    return i + 1;
+                } else if (doctype && c == '[') {
+                    throw new MalformedPlistException("internal subset in the document type at " + i);
+                }
+            }
+            throw new MalformedPlistException("unterminated markup at " + from);
         }
 
         private int skipPast(String terminator, int from) throws MalformedPlistException {
