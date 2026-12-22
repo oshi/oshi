@@ -14,6 +14,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.sameInstance;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
@@ -366,6 +367,33 @@ class AbstractOperatingSystemTest {
             assertThat(uptime, is(both(greaterThanOrEqualTo(100L)).and(lessThanOrEqualTo(101L))));
         } finally {
             STUB_UPTIME.set(0L);
+        }
+    }
+
+    @Test
+    void testUptimeFloorChoosesTheSourceUnderItsLock() {
+        AbstractOperatingSystem.UptimeFloor floor = new AbstractOperatingSystem.UptimeFloor();
+        // Until the independent source answers, the boot-time form is used
+        assertThat(floor.next(0L, () -> 50L), is(50L));
+        assertThat(floor.next(100L, () -> {
+            throw new AssertionError("not consulted when the independent source answers");
+        }), is(100L));
+        // After it has answered once, a failed read never consults the boot-time form, even from another thread
+        LongSupplier forbidden = () -> {
+            throw new AssertionError("a failed independent read must not fall back to the wall clock");
+        };
+        Thread[] threads = new Thread[4];
+        long[] results = new long[threads.length];
+        for (int i = 0; i < threads.length; i++) {
+            int n = i;
+            threads[i] = new Thread(() -> results[n] = floor.next(0L, forbidden));
+            threads[i].start();
+        }
+        for (Thread t : threads) {
+            assertDoesNotThrow(() -> t.join());
+        }
+        for (long result : results) {
+            assertThat(result, is(both(greaterThanOrEqualTo(100L)).and(lessThanOrEqualTo(101L))));
         }
     }
 

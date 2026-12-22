@@ -66,7 +66,6 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
             installedAppsExpiration());
     private final Supplier<Long> bootTime = memoize(this::querySystemBootTime);
     private final UptimeFloor uptimeFloor = new UptimeFloor();
-    private volatile boolean independentUptime;
 
     @Override
     public String getManufacturer() {
@@ -142,16 +141,12 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
      */
     @Override
     public long getSystemUptime() {
-        long uptime = queryUptime();
-        if (uptime > 0L) {
-            independentUptime = true;
-        } else if (!independentUptime) {
-            // Once the independent source has answered, a failed read continues from it rather than letting the wall
-            // clock, which may have been set since, raise the floor
-            long boot = getSystemBootTime();
-            uptime = boot > 0L ? System.currentTimeMillis() / 1000L - boot : 0L;
-        }
-        return uptimeFloor.next(uptime);
+        return uptimeFloor.next(queryUptime(), this::uptimeFromBootTime);
+    }
+
+    private long uptimeFromBootTime() {
+        long boot = getSystemBootTime();
+        return boot > 0L ? System.currentTimeMillis() / 1000L - boot : 0L;
     }
 
     /**
@@ -255,15 +250,28 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
         private long anchorUptimeNanos = -1L;
         @GuardedBy("this")
         private long anchorTicks;
+        // Whether the independent source has ever answered
+        @GuardedBy("this")
+        private boolean independent;
 
         /**
-         * Returns the uptime to report, reading the tick inside the lock so that concurrent callers are served in tick
-         * order.
+         * Returns the uptime to report. The choice of source, the tick and the update all happen inside the lock, so
+         * that concurrent callers are served in order.
          *
-         * @param uptime the uptime the source gives now, in seconds, or 0 or less if it is unknown
-         * @return the greater of {@code uptime} and the floor, in seconds, or 0 if neither is known
+         * @param independentUptime the uptime the platform's independent source gives now, in seconds, or 0 or less if
+         *                          it has none or the read failed
+         * @param fromBootTime      supplies the uptime computed from the boot time, used only until the independent
+         *                          source has answered once; after that a failed read continues the floor, so that a
+         *                          clock set forward since cannot raise it
+         * @return the uptime in seconds, or 0 if none is known
          */
-        synchronized long next(long uptime) {
+        synchronized long next(long independentUptime, LongSupplier fromBootTime) {
+            long uptime = independentUptime;
+            if (uptime > 0L) {
+                independent = true;
+            } else if (!independent) {
+                uptime = fromBootTime.getAsLong();
+            }
             return next(uptime, System.nanoTime());
         }
 
