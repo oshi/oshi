@@ -24,6 +24,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
@@ -395,6 +397,41 @@ class AbstractOperatingSystemTest {
         for (long result : results) {
             assertThat(result, is(both(greaterThanOrEqualTo(100L)).and(lessThanOrEqualTo(101L))));
         }
+    }
+
+    @Test
+    void testUptimeFloorSerializesAFallbackAndASuccess() throws InterruptedException {
+        AbstractOperatingSystem.UptimeFloor floor = new AbstractOperatingSystem.UptimeFloor();
+        CountDownLatch inFallback = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        long[] results = new long[2];
+        // A failed read takes the fallback and holds the monitor inside it
+        Thread failed = new Thread(() -> results[0] = floor.next(0L, () -> {
+            inFallback.countDown();
+            assertDoesNotThrow(() -> release.await());
+            return 50L;
+        }));
+        failed.start();
+        assertThat(inFallback.await(10, TimeUnit.SECONDS), is(true));
+        // A successful read cannot interleave: it waits for the monitor
+        Thread succeeded = new Thread(() -> results[1] = floor.next(100L, () -> {
+            throw new AssertionError("not consulted when the independent source answers");
+        }));
+        succeeded.start();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (succeeded.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) {
+            Thread.yield();
+        }
+        assertThat(succeeded.getState(), is(Thread.State.BLOCKED));
+        release.countDown();
+        failed.join();
+        succeeded.join();
+        assertThat(results[0], is(50L));
+        assertThat(results[1], is(100L));
+        // The success is recorded, so a later failure continues the floor without the fallback
+        assertThat(floor.next(0L, () -> {
+            throw new AssertionError("a failed read after a success must not fall back to the wall clock");
+        }), is(both(greaterThanOrEqualTo(100L)).and(lessThanOrEqualTo(101L))));
     }
 
     @Test
