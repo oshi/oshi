@@ -22,6 +22,7 @@
 * [#4043](https://github.com/oshi/oshi/pull/4043): Fixed `OSProcess.getEnvironmentVariables()` on Linux, FreeBSD and Windows returning a `null` key for an environment string without `=`, and on Linux and FreeBSD an empty key for one that starts with `=` - [@sharanggupta](https://github.com/sharanggupta).
 * [#4044](https://github.com/oshi/oshi/pull/4044): Fixed `EdidUtil.getDescriptorRangeLimits()` ignoring the EDID 1.4 offset flags, so a 360 Hz monitor was reported with a maximum vertical rate of 105 Hz - [@vutientrinh](https://github.com/vutientrinh).
 * [#4045](https://github.com/oshi/oshi/pull/4045): Fixed `getInstalledApplications()` on macOS showing XML escapes such as `&amp;` in an application's Get Info String, and joining its lines without a break - [@dbwiddis](https://github.com/dbwiddis).
+* [#4046](https://github.com/oshi/oshi/pull/4046): On Windows, a WMI query that fails with an unexpected COM error is logged as a one-line warning giving the error code and message, without a stack trace, and the FFM implementation no longer logs a warning with a stack trace when a registry string array cannot be read - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.9.0 (2026-12-13)
 

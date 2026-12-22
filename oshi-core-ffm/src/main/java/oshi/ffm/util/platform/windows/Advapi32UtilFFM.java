@@ -35,7 +35,6 @@ import static oshi.ffm.platform.windows.WindowsForeignFunctions.toWideString;
 import static oshi.util.LogLevel.DEBUG;
 import static oshi.util.LogLevel.ERROR;
 import static oshi.util.LogLevel.TRACE;
-import static oshi.util.LogLevel.WARN;
 import static oshi.util.Memoizer.memoize;
 
 import java.lang.foreign.Arena;
@@ -370,7 +369,7 @@ public final class Advapi32UtilFFM {
      * @return An array of strings from the multi-sz value, or an empty array on failure
      */
     public static String[] registryGetStringArray(MemorySegment hKey, String valueName) {
-        return callInArenaOrDefault(arena -> registryGetStringArray(arena, hKey, valueName), new String[0], LOG, WARN,
+        return callInArenaOrDefault(arena -> registryGetStringArray(arena, hKey, valueName), new String[0], LOG, TRACE,
                 "Failed to read registry string array {}", valueName);
     }
 
@@ -398,7 +397,7 @@ public final class Advapi32UtilFFM {
                     LOG.debug("Failed to close registry key {}\\\\{}: error {}", keyPath, valueName, closeRc);
                 }
             }
-        }, new String[0], LOG, WARN, "Failed to read registry string array {}\\\\{}", keyPath, valueName);
+        }, new String[0], LOG, TRACE, "Failed to read registry string array {}\\\\{}", keyPath, valueName);
     }
 
     private static String[] registryGetStringArray(Arena arena, MemorySegment hKey, String valueName) throws Throwable {

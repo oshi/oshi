@@ -9,6 +9,7 @@ import java.lang.foreign.MemorySegment;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,7 +63,7 @@ public class WmiQueryHandlerFFM implements WmiQueryExecutor {
     private static final Object[] EMPTY_OBJECT_ARRAY = new Object[0];
 
     private static final String COM_EXCEPTION_FMT = "COM exception querying {}, which might not be on your system."
-            + " Will not attempt to query it again. Error was {}";
+            + " Will not attempt to query it again. Error was {}: {}";
 
     // Factory to create this or a subclass
     private static @Nullable Class<? extends WmiQueryHandlerFFM> customClass = null;
@@ -423,10 +424,16 @@ public class WmiQueryHandlerFFM implements WmiQueryExecutor {
      */
     protected void handleComException(WbemcliUtilFFM.WmiQuery<?> query, FfmComException ex) {
         String className = query.getWmiClassName();
+        String hresult = String.format(Locale.ROOT, "0x%08X", ex.getHresult());
         if ("MSAcpi_ThermalZoneTemperature".equals(className)) {
-            LOG.debug(COM_EXCEPTION_FMT, className, ex.getHresult(), ex);
+            LOG.debug("COM exception querying optional class {}, error {}", className, hresult, ex);
         } else {
-            LOG.warn(COM_EXCEPTION_FMT, className, ex.getHresult(), ex);
+            // The error code and message say what went wrong; the stack trace only says where, so keep it for
+            // debugging.
+            // The warning leaves the exception out, so it states the message itself.
+            String message = ex.getMessage();
+            LOG.warn(COM_EXCEPTION_FMT, className, hresult, message);
+            LOG.debug("COM exception querying {}", className, ex);
         }
     }
 

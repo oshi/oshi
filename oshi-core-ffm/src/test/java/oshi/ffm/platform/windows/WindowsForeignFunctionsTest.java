@@ -26,7 +26,7 @@ class WindowsForeignFunctionsTest {
         assertThat("A successful call is reported as successful",
                 WindowsForeignFunctions.succeededOrLog(true, LOG, "SucceedingFunction"), is(true));
         assertThat("A failed call is reported as failed and logs GetLastError",
-                WindowsForeignFunctions.succeededOrLog(false, LOG, "FailingFunction"), is(false));
+                WindowsForeignFunctions.succeededOrLog(false, LOG, "ExpectedTestFailure"), is(false));
     }
 
     @Test
