@@ -142,8 +142,9 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
     @Override
     public long getSystemUptime() {
         long independentUptime = queryUptime();
-        // Computed outside the floor's lock: resolving the boot time takes the memoizer's lock and then the floor's
-        long fromBootTime = independentUptime > 0L ? 0L : uptimeFromBootTime();
+        // Computed outside the floor's lock, since resolving the boot time takes the memoizer's lock and then the
+        // floor's, and only if the floor would use it, so that a failed read does not fix the boot time needlessly
+        long fromBootTime = independentUptime > 0L || !uptimeFloor.needsBootTime() ? 0L : uptimeFromBootTime();
         return uptimeFloor.next(independentUptime, fromBootTime);
     }
 
@@ -210,12 +211,13 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
 
     private long querySystemBootTime() {
         long uptime = queryUptime();
+        // Sampled with the uptime, before a boot time lookup that may be slow, so that now less uptime is not late
+        long now = System.currentTimeMillis() / 1000L;
         if (uptime > 0L) {
             // Anchor the floor with this reading, so that a failed read that follows continues from it
             uptimeFloor.next(uptime, 0L);
         }
-        return resolveBootTime(queryBootTime(), uptime, this::queryOldestProcessStartTime,
-                System.currentTimeMillis() / 1000L);
+        return resolveBootTime(queryBootTime(), uptime, this::queryOldestProcessStartTime, now);
     }
 
     /**
@@ -261,6 +263,17 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
         // Whether the independent source has ever answered
         @GuardedBy("this")
         private boolean independent;
+
+        /**
+         * Whether the next failed read would use the boot-time form, because the independent source has not yet
+         * answered. A caller may skip computing that form otherwise; the choice itself is still made by
+         * {@link #next(long, long)}.
+         *
+         * @return {@code true} until the independent source has answered once
+         */
+        synchronized boolean needsBootTime() {
+            return !independent;
+        }
 
         /**
          * Returns the uptime to report. The choice of source, the tick and the update all happen inside the lock, so

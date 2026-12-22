@@ -381,6 +381,21 @@ class AbstractOperatingSystemTest {
     }
 
     @Test
+    void testFailedReadAfterSuccessDoesNotResolveTheBootTime() {
+        AtomicLong counter = new AtomicLong(100L);
+        AtomicInteger bootQueries = new AtomicInteger();
+        AbstractOperatingSystem os = createOS(Collections.emptyList(), counter::get, () -> {
+            bootQueries.incrementAndGet();
+            return 0L;
+        });
+        assertThat(os.getSystemUptime(), is(100L));
+        counter.set(0L);
+        os.getSystemUptime();
+        // The floor carried the failed read, so the boot time was left for a later caller to resolve
+        assertThat(bootQueries.get(), is(0));
+    }
+
+    @Test
     void testUptimeReadDuringBootResolutionAnchorsTheFloor() {
         // The reported boot time implies an uptime of 1000 s, as if the clock had been set forward since the counter
         // read 100 s
@@ -397,8 +412,10 @@ class AbstractOperatingSystemTest {
     void testUptimeFloorChoosesTheSourceUnderItsLock() throws InterruptedException {
         AbstractOperatingSystem.UptimeFloor floor = new AbstractOperatingSystem.UptimeFloor();
         // Until the independent source answers, the boot-time form is used
+        assertThat(floor.needsBootTime(), is(true));
         assertThat(floor.next(0L, 50L), is(50L));
         assertThat(floor.next(100L, 9999L), is(100L));
+        assertThat(floor.needsBootTime(), is(false));
         // After it has answered once, a failed read never takes the boot-time form, from any thread
         Thread[] threads = new Thread[4];
         long[] results = new long[threads.length];
