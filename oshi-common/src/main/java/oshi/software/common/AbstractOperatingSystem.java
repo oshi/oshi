@@ -145,7 +145,7 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
             long boot = getSystemBootTime();
             uptime = boot > 0L ? System.currentTimeMillis() / 1000L - boot : 0L;
         }
-        return uptimeFloor.next(uptime, System.nanoTime());
+        return uptimeFloor.next(uptime);
     }
 
     /**
@@ -159,10 +159,11 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
     protected abstract long queryBootTime();
 
     /**
-     * Queries the time since boot from a source that does not depend on the wall clock, such as a kernel counter.
+     * Queries the time since boot from a source that setting the wall clock does not disturb, such as a kernel counter.
      * <p>
-     * The default reports none, so that the uptime is computed from the boot time. A platform that has such a source
-     * overrides this, and its value is also the preferred substitute when the boot time cannot be read.
+     * The default reports none, so that the uptime is computed from the boot time, and a forward clock step that is
+     * later corrected leaves it high by the step until the process ends, since it never decreases. A platform that has
+     * such a source overrides this, and its value is also the preferred substitute when the boot time cannot be read.
      *
      * @return the time since boot in seconds, or 0 if the platform has no such source or it cannot be read
      */
@@ -173,20 +174,34 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
     /**
      * Queries the start time of the oldest running process, the last substitute for a boot time that cannot be read.
      * <p>
-     * The default reads every process. A platform whose process start times are themselves derived from the boot time
-     * overrides this to return 0.
+     * The default reads every process. A start time within the last second is skipped: it is what an implementation
+     * reports when it cannot read one, and no running system booted that recently. A platform whose process start times
+     * are themselves derived from the boot time overrides this to return 0.
      *
      * @return the start time in seconds since the epoch, or 0 if none is known
      */
     protected long queryOldestProcessStartTime() {
+        long cutoff = System.currentTimeMillis() - 1000L;
         long oldest = Long.MAX_VALUE;
         for (OSProcess p : queryAllProcesses()) {
             long start = p.getStartTime();
-            if (start > 0L && start < oldest) {
+            if (start > 0L && start < cutoff && start < oldest) {
                 oldest = start;
             }
         }
         return oldest == Long.MAX_VALUE ? 0L : oldest / 1000L;
+    }
+
+    /**
+     * Computes the uptime from a boot time that the kernel moves whenever the clock is set, as macOS and the BSDs do
+     * with {@code kern.boottime}, so that the difference is the kernel's own uptime.
+     *
+     * @param kernelBootTime the boot time just read from the kernel, in seconds since the epoch, or 0
+     * @return the time since boot in seconds, or 0 if the boot time is not after the epoch or is in the future
+     */
+    protected static long uptimeFromKernelBootTime(long kernelBootTime) {
+        long now = System.currentTimeMillis() / 1000L;
+        return kernelBootTime > 0L && kernelBootTime <= now ? now - kernelBootTime : 0L;
     }
 
     private long querySystemBootTime() {
@@ -236,7 +251,18 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
         private long anchorTicks;
 
         /**
-         * Returns the uptime to report.
+         * Returns the uptime to report, reading the tick inside the lock so that concurrent callers are served in tick
+         * order.
+         *
+         * @param uptime the uptime the source gives now, in seconds, or 0 or less if it is unknown
+         * @return the greater of {@code uptime} and the floor, in seconds, or 0 if neither is known
+         */
+        synchronized long next(long uptime) {
+            return next(uptime, System.nanoTime());
+        }
+
+        /**
+         * Returns the uptime to report at a given tick.
          *
          * @param uptime the uptime the source gives now, in seconds, or 0 or less if it is unknown
          * @param ticks  the current {@link System#nanoTime()}

@@ -36,11 +36,9 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
 
     private static final long BOOTTIME;
     static {
-        try (CloseableTimeval tv = new CloseableTimeval()) {
-            // Usually the native call works. If it doesn't, fall back to the command.
-            BOOTTIME = SysctlUtil.sysctl("kern.boottime", tv) && tv.tv_sec.longValue() != 0L ? tv.tv_sec.longValue()
-                    : KernBoottime.queryBootTime();
-        }
+        // Usually the native call works. If it doesn't, fall back to the command.
+        long bootTime = nativeKernBoottime();
+        BOOTTIME = bootTime > 0L ? bootTime : KernBoottime.queryBootTime();
     }
 
     public MacOperatingSystemJNA() {
@@ -50,6 +48,17 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     @Override
     protected long queryBootTime() {
         return BOOTTIME;
+    }
+
+    @Override
+    protected long queryKernBoottimeSeconds() {
+        return nativeKernBoottime();
+    }
+
+    private static long nativeKernBoottime() {
+        try (CloseableTimeval tv = new CloseableTimeval()) {
+            return SysctlUtil.sysctl("kern.boottime", tv) ? tv.tv_sec.longValue() : 0L;
+        }
     }
 
     @Override

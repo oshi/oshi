@@ -142,6 +142,14 @@ class SystemInfoHelperTest {
     }
 
     @Test
+    void testPrintOperatingSystemUnknownBootTime() {
+        FakeOperatingSystem os = new FakeOperatingSystem();
+        List<String> lines = new ArrayList<>();
+        SystemInfoHelper.printOperatingSystem(lines, os);
+        assertThat(lines, hasItem("Booted: unknown"));
+    }
+
+    @Test
     void testPrintOperatingSystem() {
         FakeOperatingSystem os = new FakeOperatingSystem();
         os.bootTime = 1_700_000_000L;

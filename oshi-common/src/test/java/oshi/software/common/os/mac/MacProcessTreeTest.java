@@ -119,6 +119,11 @@ class MacProcessTreeTest {
         }
 
         @Override
+        protected long queryKernBoottimeSeconds() {
+            return 0L;
+        }
+
+        @Override
         public FileSystem getFileSystem() {
             throw new UnsupportedOperationException();
         }

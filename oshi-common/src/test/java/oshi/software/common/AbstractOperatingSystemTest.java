@@ -328,6 +328,24 @@ class AbstractOperatingSystemTest {
     }
 
     @Test
+    void testOldestProcessSkipsStartsWithinTheLastSecond() {
+        // What an implementation reports when it cannot read a start time
+        long now = System.currentTimeMillis();
+        AbstractOperatingSystem os = createOS(List.of(new StubProcess(1, now - 1L), new StubProcess(2, now + 5000L)));
+        assertThat(os.getSystemBootTime(), is(0L));
+    }
+
+    @Test
+    void testUptimeFromKernelBootTime() {
+        long now = System.currentTimeMillis() / 1000L;
+        assertThat(AbstractOperatingSystem.uptimeFromKernelBootTime(now - 100L),
+                is(both(greaterThanOrEqualTo(100L)).and(lessThanOrEqualTo(101L))));
+        assertThat(AbstractOperatingSystem.uptimeFromKernelBootTime(0L), is(0L));
+        assertThat(AbstractOperatingSystem.uptimeFromKernelBootTime(-1_900_000_000L), is(0L));
+        assertThat(AbstractOperatingSystem.uptimeFromKernelBootTime(now + 3600L), is(0L));
+    }
+
+    @Test
     void testUnknownBootTimeGivesZeroUptime() {
         AbstractOperatingSystem os = createOS(Collections.emptyList());
         assertThat(os.getSystemBootTime(), is(0L));

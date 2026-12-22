@@ -82,6 +82,12 @@ public abstract class DragonFlyBsdOperatingSystem extends BsdOperatingSystem {
         return bootSeconds > 0 ? bootSeconds : KernBoottime.queryBootTime();
     }
 
+    @Override
+    protected long queryUptime() {
+        // Read afresh each time: the kernel moves kern.boottime when the clock is set
+        return uptimeFromKernelBootTime(queryKernBoottimeSeconds());
+    }
+
     /**
      * Creates a backend-specific {@link OSProcess} from a parsed {@code ps} row.
      *

@@ -220,6 +220,17 @@ public abstract class LinuxOperatingSystem extends AbstractOperatingSystem {
         return queryProcUptime();
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * On Linux the boot time is resolved once for the class, so that this method and the process and thread start times
+     * computed from it always agree.
+     */
+    @Override
+    public long getSystemBootTime() {
+        return BOOTTIME;
+    }
+
     @Override
     protected long queryBootTime() {
         return BOOTTIME;

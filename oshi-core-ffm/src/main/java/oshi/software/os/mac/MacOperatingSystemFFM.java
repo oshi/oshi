@@ -61,20 +61,21 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
 
     private static final long BOOTTIME;
     static {
-        long bootTime = 0L;
+        // Usually the native call works. If it doesn't, fall back to the command.
+        long bootTime = nativeKernBoottime();
+        BOOTTIME = bootTime > 0L ? bootTime : KernBoottime.queryBootTime();
+    }
+
+    private static long nativeKernBoottime() {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment timeval = arena.allocate(TIMEVAL);
             if (SysctlUtilFFM.sysctl("kern.boottime", timeval)) {
-                bootTime = timeval.get(JAVA_LONG, 0L);
+                return timeval.get(JAVA_LONG, 0L);
             }
         } catch (Throwable _) {
-            // do nothing, the bootTime == 0 conditional will handle
+            // An unreadable sysctl is reported as unknown
         }
-        // Usually the native call works. If it doesn't, fall back to the command.
-        if (bootTime == 0) {
-            bootTime = KernBoottime.queryBootTime();
-        }
-        BOOTTIME = bootTime;
+        return 0L;
     }
 
     public MacOperatingSystemFFM() {
@@ -176,6 +177,11 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
     @Override
     protected long queryBootTime() {
         return BOOTTIME;
+    }
+
+    @Override
+    protected long queryKernBoottimeSeconds() {
+        return nativeKernBoottime();
     }
 
     @Override

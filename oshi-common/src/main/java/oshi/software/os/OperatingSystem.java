@@ -328,7 +328,7 @@ public interface OperatingSystem {
      * Time the system spent asleep or hibernating is counted, except where the platform's own uptime source leaves it
      * out. The value never decreases from one call to the next, even if the system clock is set back.
      *
-     * @return Number of seconds since boot, or 0 if the boot time cannot be determined.
+     * @return Number of seconds since boot, or 0 if it cannot be determined.
      */
     long getSystemUptime();
 
