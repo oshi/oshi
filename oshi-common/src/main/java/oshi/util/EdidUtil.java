@@ -227,14 +227,20 @@ public final class EdidUtil {
     }
 
     /**
-     * Parse descriptor range limits
+     * Parse descriptor range limits, including the EDID 1.4 flags that add 255 to the vertical and horizontal rates
      *
      * @param desc An 18-byte VESA descriptor
      * @return A string describing some of the range limits
      */
     public static String getDescriptorRangeLimits(byte[] desc) {
-        return String.format(Locale.ROOT, "Field Rate %d-%d Hz vertical, %d-%d kHz horizontal, Max clock: %d MHz",
-                desc[5] & 0xff, desc[6] & 0xff, desc[7] & 0xff, desc[8] & 0xff, (desc[9] & 0xff) * 10);
+        // Bits 1-0 (vertical) and 3-2 (horizontal): 10 offsets the maximum, 11 offsets both, 01 is reserved
+        int flags = desc[4];
+        int vMin = (desc[5] & 0xff) + ((flags & 0x03) == 0x03 ? 255 : 0);
+        int vMax = (desc[6] & 0xff) + ((flags & 0x02) != 0 ? 255 : 0);
+        int hMin = (desc[7] & 0xff) + ((flags & 0x0c) == 0x0c ? 255 : 0);
+        int hMax = (desc[8] & 0xff) + ((flags & 0x08) != 0 ? 255 : 0);
+        return String.format(Locale.ROOT, "Field Rate %d-%d Hz vertical, %d-%d kHz horizontal, Max clock: %d MHz", vMin,
+                vMax, hMin, hMax, (desc[9] & 0xff) * 10);
     }
 
     /**
