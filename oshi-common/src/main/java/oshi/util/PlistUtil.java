@@ -300,7 +300,12 @@ public final class PlistUtil {
             pos = gt + 1;
             boolean close = inner.startsWith("/");
             boolean selfClosing = !close && inner.endsWith("/");
-            String body = close ? inner.substring(1) : selfClosing ? inner.substring(0, inner.length() - 1) : inner;
+            String body = inner;
+            if (close) {
+                body = inner.substring(1);
+            } else if (selfClosing) {
+                body = inner.substring(0, inner.length() - 1);
+            }
             // The name comes first, and only the plist start tag has attributes after it
             String[] tokens = XML_SPACES.split(body, 2);
             if (tokens.length > 1 && !tokens[1].isEmpty() && (close || !PLIST.equals(tokens[0]))) {
@@ -391,6 +396,10 @@ public final class PlistUtil {
             }
             return end + terminator.length();
         }
+
+        private static boolean isXmlSpace(char c) {
+            return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+        }
     }
 
     /**
@@ -457,8 +466,7 @@ public final class PlistUtil {
         int value = 0;
         for (int i = start; i < name.length(); i++) {
             char c = name.charAt(i);
-            int digit = c >= '0' && c <= '9' ? c - '0'
-                    : hex && c >= 'a' && c <= 'f' ? c - 'a' + 10 : hex && c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+            int digit = c < 0x80 ? Character.digit(c, radix) : -1;
             if (digit < 0) {
                 return -1;
             }
@@ -477,10 +485,6 @@ public final class PlistUtil {
     private static boolean isXmlChar(int c) {
         return c == '\t' || c == '\n' || c == '\r' || (c >= 0x20 && c <= 0xD7FF) || (c >= 0xE000 && c <= 0xFFFD)
                 || c >= 0x10000;
-    }
-
-    private static boolean isXmlSpace(char c) {
-        return c == ' ' || c == '\t' || c == '\r' || c == '\n';
     }
 
     private static final class Tag {
