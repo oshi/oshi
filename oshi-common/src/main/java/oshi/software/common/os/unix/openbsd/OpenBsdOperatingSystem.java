@@ -20,6 +20,7 @@ import oshi.software.os.OSProcess;
 import oshi.software.os.OSThread;
 import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
+import oshi.util.driver.unix.KernBoottime;
 import oshi.util.tuples.Pair;
 
 /**
@@ -155,10 +156,7 @@ public abstract class OpenBsdOperatingSystem extends BsdOperatingSystem {
 
     @Override
     protected long queryBootTime() {
-        // Boot time will be the first consecutive string of digits.
-        return ParseUtil.parseLongOrDefault(
-                ExecutingCommand.getFirstAnswer("sysctl -n kern.boottime").split(",", -1)[0].replaceAll("\\D", ""),
-                System.currentTimeMillis() / 1000);
+        return KernBoottime.queryBootTime();
     }
 
     /**

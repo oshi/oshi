@@ -285,11 +285,6 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
     }
 
     @Override
-    public long getSystemUptime() {
-        return System.currentTimeMillis() / 1000 - getSystemBootTime();
-    }
-
-    @Override
     public List<OSService> getServices() {
         // Jobs launchd has loaded, with a pid when running: the system domain, then the current user's
         Map<String, OSService> services = new LinkedHashMap<>();

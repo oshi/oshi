@@ -21,6 +21,7 @@ import oshi.software.os.OSSession;
 import oshi.software.os.OSThread;
 import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
+import oshi.util.driver.unix.KernBoottime;
 import oshi.util.tuples.Pair;
 
 /**
@@ -71,7 +72,7 @@ public abstract class FreeBsdOperatingSystem extends BsdOperatingSystem {
     @Override
     protected long queryBootTime() {
         long bootSeconds = queryKernBoottimeSeconds();
-        return bootSeconds > 0 ? bootSeconds : queryBootTimeFromCommand();
+        return bootSeconds > 0 ? bootSeconds : KernBoottime.queryBootTime();
     }
 
     /**

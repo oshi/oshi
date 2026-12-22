@@ -169,21 +169,16 @@ public abstract class AixOperatingSystem extends AbstractOperatingSystem {
     }
 
     @Override
-    public long getSystemUptime() {
-        long bootTime = bootTimeSeconds();
-        return bootTime > 0L ? System.currentTimeMillis() / 1000L - bootTime : 0L;
-    }
-
-    @Override
-    public long getSystemBootTime() {
+    protected long queryBootTime() {
         return bootTimeSeconds();
     }
 
     /**
-     * Returns the cached boot time, querying it on first use and on any call that follows a failed query.
+     * Returns the cached boot time, querying it on first use and again on a call that follows a failed query.
      * <p>
      * The cache is static so that the JNA and FFM subclasses report an identical boot time rather than each deriving
-     * one from a separately-timed {@code uptime} reading, whose resolution is only a minute.
+     * one from a separately-timed {@code uptime} reading, whose resolution is only a minute. Each instance keeps the
+     * first value it resolves, so a retry only helps an instance created after the failure.
      *
      * @return boot time in seconds since the epoch, or 0 if it could not be determined
      */

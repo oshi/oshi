@@ -208,12 +208,12 @@ public class WindowsOperatingSystemFFM extends WindowsOperatingSystem {
     }
 
     @Override
-    public long getSystemBootTime() {
+    protected long queryBootTime() {
         return BOOTTIME;
     }
 
     @Override
-    public long getSystemUptime() {
+    protected long queryUptime() {
         return Kernel32UtilFFM.querySystemUptime();
     }
 

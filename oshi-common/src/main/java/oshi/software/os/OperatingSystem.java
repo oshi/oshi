@@ -324,15 +324,22 @@ public interface OperatingSystem {
 
     /**
      * Get the System up time (time since boot).
+     * <p>
+     * Time the system spent asleep or hibernating is counted, except where the platform's own uptime source leaves it
+     * out. The value never decreases from one call to the next, even if the system clock is set back.
      *
-     * @return Number of seconds since boot.
+     * @return Number of seconds since boot, or 0 if the boot time cannot be determined.
      */
     long getSystemUptime();
 
     /**
      * Get Unix time of boot.
+     * <p>
+     * The boot time is determined on the first call, and later calls return the same value. Where the operating system
+     * does not report it, it is derived from the uptime, or from the start of the oldest running process.
      *
-     * @return The approximate time at which the system booted, in seconds since the Unix epoch.
+     * @return The approximate time at which the system booted, in seconds since the Unix epoch, or 0 if it cannot be
+     *         determined.
      */
     long getSystemBootTime();
 

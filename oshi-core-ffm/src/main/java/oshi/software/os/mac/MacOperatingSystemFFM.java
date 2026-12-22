@@ -48,8 +48,7 @@ import oshi.software.os.OSDesktopWindow;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OSProcess.State;
 import oshi.software.os.OSSession;
-import oshi.util.ExecutingCommand;
-import oshi.util.ParseUtil;
+import oshi.util.driver.unix.KernBoottime;
 
 /**
  * macOS, previously Mac OS X and later OS X) is a series of proprietary graphical operating systems developed and
@@ -71,12 +70,9 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
         } catch (Throwable _) {
             // do nothing, the bootTime == 0 conditional will handle
         }
-        // Usually this works. If it doesn't, fall back to text parsing.
-        // Boot time will be the first consecutive string of digits.
+        // Usually the native call works. If it doesn't, fall back to the command.
         if (bootTime == 0) {
-            bootTime = ParseUtil.parseLongOrDefault(
-                    ExecutingCommand.getFirstAnswer("sysctl -n kern.boottime").split(",", -1)[0].replaceAll("\\D", ""),
-                    System.currentTimeMillis() / 1000);
+            bootTime = KernBoottime.queryBootTime();
         }
         BOOTTIME = bootTime;
     }
@@ -178,7 +174,7 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
     }
 
     @Override
-    public long getSystemBootTime() {
+    protected long queryBootTime() {
         return BOOTTIME;
     }
 

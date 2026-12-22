@@ -20,7 +20,7 @@ public final class Kernel32UtilFFM {
      * @return the system uptime in seconds
      */
     public static long querySystemUptime() {
-        return Kernel32FFM.GetTickCount().orElse(-1) / 1000L;
+        return Kernel32FFM.GetTickCount().orElse(0L) / 1000L;
     }
 
     /**

@@ -23,6 +23,7 @@ import oshi.software.os.OSProcess;
 import oshi.software.os.OSThread;
 import oshi.util.ExecutingCommand;
 import oshi.util.ParseUtil;
+import oshi.util.driver.unix.KernBoottime;
 import oshi.util.tuples.Pair;
 
 /**
@@ -78,7 +79,7 @@ public abstract class DragonFlyBsdOperatingSystem extends BsdOperatingSystem {
     @Override
     protected long queryBootTime() {
         long bootSeconds = queryKernBoottimeSeconds();
-        return bootSeconds > 0 ? bootSeconds : queryBootTimeFromCommand();
+        return bootSeconds > 0 ? bootSeconds : KernBoottime.queryBootTime();
     }
 
     /**

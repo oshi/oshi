@@ -5,12 +5,14 @@
 package oshi.software.common;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.both;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -22,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -164,12 +167,7 @@ class AbstractOperatingSystemTest {
             }
 
             @Override
-            public long getSystemUptime() {
-                return 0L;
-            }
-
-            @Override
-            public long getSystemBootTime() {
+            protected long queryBootTime() {
                 return 0L;
             }
 
@@ -285,6 +283,82 @@ class AbstractOperatingSystemTest {
     }
 
     /** Minimal stub for process filtering/sorting tests. Package-private so other tests could reuse. */
+    @Test
+    void testResolveBootTimeUsesReportedValue() {
+        AtomicInteger oldestQueries = new AtomicInteger();
+        LongSupplier oldest = () -> {
+            oldestQueries.incrementAndGet();
+            return 500L;
+        };
+        assertThat(AbstractOperatingSystem.resolveBootTime(900L, 50L, oldest, 1000L), is(900L));
+        assertThat(AbstractOperatingSystem.resolveBootTime(1000L, 0L, oldest, 1000L), is(1000L));
+        // The process list is expensive, and only read when nothing better is available
+        assertThat(oldestQueries.get(), is(0));
+    }
+
+    @Test
+    void testResolveBootTimeSubstitutes() {
+        LongSupplier noProcess = () -> 0L;
+        // An unreadable, future or pre-epoch boot time falls back to the uptime
+        assertThat(AbstractOperatingSystem.resolveBootTime(0L, 100L, noProcess, 1000L), is(900L));
+        assertThat(AbstractOperatingSystem.resolveBootTime(2000L, 100L, noProcess, 1000L), is(900L));
+        assertThat(AbstractOperatingSystem.resolveBootTime(-500L, 100L, noProcess, 1000L), is(900L));
+        // Then to the oldest process
+        assertThat(AbstractOperatingSystem.resolveBootTime(0L, 0L, () -> 400L, 1000L), is(400L));
+        assertThat(AbstractOperatingSystem.resolveBootTime(0L, 1000L, () -> 400L, 1000L), is(400L));
+        // And finally to unknown, never to the current time
+        assertThat(AbstractOperatingSystem.resolveBootTime(0L, 0L, noProcess, 1000L), is(0L));
+        assertThat(AbstractOperatingSystem.resolveBootTime(0L, 0L, () -> 2000L, 1000L), is(0L));
+    }
+
+    @Test
+    void testBootTimeIsStickyAndFallsBackToOldestProcess() {
+        List<OSProcess> procs = new ArrayList<>();
+        procs.add(new StubProcess(1, 5_000_000L));
+        procs.add(new StubProcess(2, 3_000_999L));
+        procs.add(new StubProcess(3, 0L));
+        AbstractOperatingSystem os = createOS(procs);
+        assertThat(os.getSystemBootTime(), is(3000L));
+        procs.add(new StubProcess(4, 1_000_000L));
+        assertThat(os.getSystemBootTime(), is(3000L));
+        long before = System.currentTimeMillis() / 1000L - 3000L;
+        long uptime = os.getSystemUptime();
+        assertThat(uptime, is(
+                both(greaterThanOrEqualTo(before)).and(lessThanOrEqualTo(System.currentTimeMillis() / 1000L - 3000L))));
+    }
+
+    @Test
+    void testUnknownBootTimeGivesZeroUptime() {
+        AbstractOperatingSystem os = createOS(Collections.emptyList());
+        assertThat(os.getSystemBootTime(), is(0L));
+        assertThat(os.getSystemUptime(), is(0L));
+    }
+
+    @Test
+    void testUptimeFloor() {
+        long second = 1_000_000_000L;
+        AbstractOperatingSystem.UptimeFloor floor = new AbstractOperatingSystem.UptimeFloor();
+        // Nothing known yet
+        assertThat(floor.next(0L, 0L), is(0L));
+        // A source value is reported as is
+        assertThat(floor.next(100L, 10 * second), is(100L));
+        assertThat(floor.next(105L, 15 * second), is(105L));
+        // The clock is set back an hour: the uptime goes on from the last value by the elapsed time
+        assertThat(floor.next(105L - 3600L, 17 * second), is(107L));
+        // Polls closer together than a second still advance
+        long ticks = 17 * second;
+        for (int i = 0; i < 4; i++) {
+            ticks += second / 2;
+            floor.next(107L - 3600L, ticks);
+        }
+        assertThat(floor.next(107L - 3600L, ticks), is(109L));
+        // A source that cannot be read, or reads lower, never lowers the value
+        assertThat(floor.next(0L, ticks), is(109L));
+        // A higher source value takes over again
+        assertThat(floor.next(500L, ticks + second), is(500L));
+        assertThat(floor.next(500L, ticks + 2 * second), is(501L));
+    }
+
     static class StubProcess implements OSProcess {
         private final int pid;
         private final int ppid;
