@@ -148,4 +148,19 @@ public class EnvstatTest {
         assertThat(Envstat.parseSensors(lines), is(empty()));
         assertThat(Envstat.parseSensors(List.of("envstat: no drivers registered")), is(empty()));
     }
+
+    @Test
+    void testEscapedDescription() {
+        List<Sensor> sensors = Envstat.parseSensors(
+                envstatX(new Object[] { "acpibat0", sensor("charge &amp; rate", "Watts", "10000000", "valid") }));
+        assertThat(sensors, hasSize(1));
+        assertThat(sensors.get(0).getDescription(), is("charge & rate"));
+    }
+
+    @Test
+    void testTruncated() {
+        // Output cut off part way, as by a command that timed out, gives no sensors rather than the ones before the cut
+        List<String> lines = laptop();
+        assertThat(Envstat.parseSensors(lines.subList(0, lines.size() - 3)), is(empty()));
+    }
 }

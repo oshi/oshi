@@ -1,0 +1,318 @@
+/*
+ * Copyright 2026 The OSHI Project Contributors
+ * SPDX-License-Identifier: MIT
+ */
+package oshi.util;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.anEmptyMap;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasEntry;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.instanceOf;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+class PlistUtilTest {
+
+    /** What {@link PlistUtil#parse(String)} returns for anything that is not a well-formed property list. */
+    private static final Object EMPTY = Collections.emptyMap();
+
+    /**
+     * The shape of {@code system_profiler -xml SPMemoryDataType} on macOS 26, trimmed: a root array of one dictionary
+     * per data type, carrying reals, integers, nested dictionaries and the {@code _items} array.
+     */
+    private static final String SYSTEM_PROFILER = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0">
+            <array>
+            \t<dict>
+            \t\t<key>_SPCommandLineArguments</key>
+            \t\t<array>
+            \t\t\t<string>/usr/sbin/system_profiler</string>
+            \t\t\t<string>-xml</string>
+            \t\t\t<string>SPMemoryDataType</string>
+            \t\t</array>
+            \t\t<key>_SPCompletionInterval</key>
+            \t\t<real>0.025323033332824707</real>
+            \t\t<key>_dataType</key>
+            \t\t<string>SPMemoryDataType</string>
+            \t\t<key>_detailLevel</key>
+            \t\t<integer>-1</integer>
+            \t\t<key>_items</key>
+            \t\t<array>
+            \t\t\t<dict>
+            \t\t\t\t<key>SPMemoryDataType</key>
+            \t\t\t\t<string>64 GB</string>
+            \t\t\t\t<key>dimm_manufacturer</key>
+            \t\t\t\t<string>Hynix</string>
+            \t\t\t\t<key>dimm_type</key>
+            \t\t\t\t<string>LPDDR5</string>
+            \t\t\t</dict>
+            \t\t</array>
+            \t\t<key>_properties</key>
+            \t\t<dict>
+            \t\t\t<key>_name</key>
+            \t\t\t<dict>
+            \t\t\t\t<key>_isColumn</key>
+            \t\t\t\t<string>YES</string>
+            \t\t\t\t<key>_order</key>
+            \t\t\t\t<string>10</string>
+            \t\t\t</dict>
+            \t\t</dict>
+            \t\t<key>_timeStamp</key>
+            \t\t<date>2026-12-22T15:40:13Z</date>
+            \t\t<key>_versionInfo</key>
+            \t\t<dict>
+            \t\t\t<key>com.apple.SystemProfiler.SPMemoryReporter</key>
+            \t\t\t<string>1.0</string>
+            \t\t</dict>
+            \t</dict>
+            </array>
+            </plist>
+            """;
+
+    /** The shape of a kext's {@code Info.plist}: a root dictionary with a nested dictionary of library versions. */
+    private static final String INFO_PLIST = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0">
+            <dict>
+            \t<key>BuildMachineOSBuild</key>
+            \t<string>25G83</string>
+            \t<key>CFBundleShortVersionString</key>
+            \t<string>940.17</string>
+            \t<key>CFBundleSupportedPlatforms</key>
+            \t<array>
+            \t\t<string>MacOSX</string>
+            \t</array>
+            \t<key>OSBundleLibraries</key>
+            \t<dict>
+            \t\t<key>com.apple.driver.AppleHDAController</key>
+            \t\t<string>1.7.2a1</string>
+            \t\t<key>com.apple.iokit.IOAudioFamily</key>
+            \t\t<string>1.1</string>
+            \t</dict>
+            \t<key>OSBundleRequired</key>
+            \t<string>Root</string>
+            \t<key>UIDeviceFamily</key>
+            \t<true/>
+            </dict>
+            </plist>
+            """;
+
+    @Test
+    void testParseSystemProfiler() {
+        Object root = PlistUtil.parse(SYSTEM_PROFILER);
+        List<Object> dataTypes = PlistUtil.asArray(root);
+        assertThat(dataTypes, hasSize(1));
+        Map<String, Object> memory = PlistUtil.asDict(dataTypes.get(0));
+        assertThat(memory, hasEntry("_dataType", "SPMemoryDataType"));
+        assertThat(memory, hasEntry("_SPCompletionInterval", "0.025323033332824707"));
+        assertThat(memory, hasEntry("_detailLevel", "-1"));
+        assertThat(memory, hasEntry("_timeStamp", "2026-12-22T15:40:13Z"));
+        assertThat(PlistUtil.asArray(memory.get("_SPCommandLineArguments")),
+                contains("/usr/sbin/system_profiler", "-xml", "SPMemoryDataType"));
+
+        List<Object> items = PlistUtil.asArray(memory.get("_items"));
+        assertThat(items, hasSize(1));
+        Map<String, Object> item = PlistUtil.asDict(items.get(0));
+        assertThat(item, hasEntry("SPMemoryDataType", "64 GB"));
+        assertThat(item, hasEntry("dimm_manufacturer", "Hynix"));
+        assertThat(item, hasEntry("dimm_type", "LPDDR5"));
+        // Keys keep the order they were printed in
+        assertThat(item.keySet(), contains("SPMemoryDataType", "dimm_manufacturer", "dimm_type"));
+
+        Map<String, Object> name = PlistUtil.asDict(PlistUtil.asDict(memory.get("_properties")).get("_name"));
+        assertThat(name, hasEntry("_order", "10"));
+    }
+
+    @Test
+    void testParseInfoPlist() {
+        Map<String, Object> info = PlistUtil.asDict(PlistUtil.parse(INFO_PLIST));
+        assertThat(info.keySet(), contains("BuildMachineOSBuild", "CFBundleShortVersionString",
+                "CFBundleSupportedPlatforms", "OSBundleLibraries", "OSBundleRequired", "UIDeviceFamily"));
+        assertThat(info, hasEntry("CFBundleShortVersionString", "940.17"));
+        assertThat(info, hasEntry("UIDeviceFamily", "true"));
+        assertThat(PlistUtil.asDict(info.get("OSBundleLibraries")),
+                hasEntry("com.apple.driver.AppleHDAController", "1.7.2a1"));
+    }
+
+    @Test
+    void testParseLines() {
+        // Lines are joined with newlines, so a string that spans lines keeps its line break
+        Object root = PlistUtil.parse(List.of("<plist version=\"1.0\">", "<dict>", "\t<key>CFBundleGetInfoString</key>",
+                "\t<string>Copyright 2001", "All rights reserved</string>", "</dict>", "</plist>"));
+        assertThat(PlistUtil.asDict(root), hasEntry("CFBundleGetInfoString", "Copyright 2001\nAll rights reserved"));
+        assertThat(PlistUtil.asDict(PlistUtil.parse(Collections.emptyList())), is(anEmptyMap()));
+    }
+
+    @Test
+    void testScalarTypes() {
+        Map<String, Object> dict = PlistUtil.asDict(PlistUtil.parse("<plist><dict>"
+                + "<key>string</key><string> padded  text </string>" + "<key>integer</key><integer> 42 </integer>"
+                + "<key>hex</key><integer>0x1e</integer>" + "<key>real</key><real>2.5</real>"
+                + "<key>date</key><date>2024-01-15T10:30:00Z</date>" + "<key>data</key><data>\n\tAAEC\n\tAwQ=\n</data>"
+                + "<key>yes</key><true/>" + "<key>no</key><false/>" + "</dict></plist>"));
+        // A string keeps its whitespace; the other scalars are trimmed, and data loses the whitespace that wraps it
+        assertThat(dict, hasEntry("string", " padded  text "));
+        assertThat(dict, hasEntry("integer", "42"));
+        assertThat(dict, hasEntry("hex", "0x1e"));
+        assertThat(dict, hasEntry("real", "2.5"));
+        assertThat(dict, hasEntry("date", "2024-01-15T10:30:00Z"));
+        assertThat(dict, hasEntry("data", "AAECAwQ="));
+        assertThat(dict, hasEntry("yes", "true"));
+        assertThat(dict, hasEntry("no", "false"));
+    }
+
+    @Test
+    void testEmptyElements() {
+        Map<String, Object> dict = PlistUtil.asDict(PlistUtil.parse("<plist><dict>" + "<key>a</key><string/>"
+                + "<key>b</key><string></string>" + "<key>c</key><dict/>" + "<key>d</key><array/>"
+                + "<key>e</key><dict></dict>" + "<key></key><string>empty key</string>" + "</dict></plist>"));
+        assertThat(dict, hasEntry("a", ""));
+        assertThat(dict, hasEntry("b", ""));
+        assertThat(PlistUtil.asDict(dict.get("c")), is(anEmptyMap()));
+        assertThat(PlistUtil.asArray(dict.get("d")), is(empty()));
+        assertThat(PlistUtil.asDict(dict.get("e")), is(anEmptyMap()));
+        assertThat(dict, hasEntry("", "empty key"));
+        // An empty root, as envstat -x prints with no sensors
+        assertThat(PlistUtil.asDict(PlistUtil.parse("<plist version=\"1.0\">\n<dict/>\n</plist>")), is(anEmptyMap()));
+    }
+
+    @Test
+    void testEntities() {
+        Map<String, Object> dict = PlistUtil.asDict(PlistUtil.parse("<plist><dict>"
+                + "<key>Tom &amp; Jerry</key><string>0x392039 &lt; HFP AVRCP &gt; &quot;a&quot; &apos;b&apos;</string>"
+                + "<key>numeric</key><string>&#38; &#x26; &#X26; &#169;</string>"
+                + "<key>once</key><string>&amp;lt; &amp;amp;</string>"
+                + "<key>unknown</key><string>&nbsp; &#xZZ; &#; &#-65; &#x10000000000000041; &amp</string>"
+                + "</dict></plist>"));
+        assertThat(dict, hasEntry("Tom & Jerry", "0x392039 < HFP AVRCP > \"a\" 'b'"));
+        assertThat(dict, hasEntry("numeric", "& & & ©"));
+        // Each entity is decoded once, so escaped entity text stays entity text
+        assertThat(dict, hasEntry("once", "&lt; &amp;"));
+        // Anything that is not an entity is kept as written, including a reference too large to be a character, which
+        // must not wrap around to one
+        assertThat(dict, hasEntry("unknown", "&nbsp; &#xZZ; &#; &#-65; &#x10000000000000041; &amp"));
+    }
+
+    @Test
+    void testPrologAndComments() {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- a comment -->\n"
+                + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"PropertyList-1.0.dtd\">\n"
+                + "<plist version=\"1.0\">\n<!-- before --><dict>\n<!-- inside -->\n<key>a</key>\n<!-- between -->"
+                + "<string>1</string>\n<array><!-- in array --></array>\n</dict><!-- after -->\n</plist>\n";
+        // The array is a value without a key, so it is malformed; drop it and the rest parses
+        assertThat(PlistUtil.parse(xml), is(EMPTY));
+        assertThat(PlistUtil.asDict(PlistUtil.parse(xml.replace("<array><!-- in array --></array>", ""))),
+                hasEntry("a", "1"));
+        // The plist wrapper is optional
+        assertThat(PlistUtil.asDict(PlistUtil.parse("<dict><key>a</key><string>1</string></dict>")),
+                hasEntry("a", "1"));
+        // A root may be an array or a single value
+        assertThat(PlistUtil.asArray(PlistUtil.parse("<plist><array><string>x</string></array></plist>")),
+                contains("x"));
+        assertThat(PlistUtil.asString(PlistUtil.parse("<plist><string>x</string></plist>")), is("x"));
+    }
+
+    @Test
+    void testDuplicateKeyKeepsLastValue() {
+        Map<String, Object> dict = PlistUtil
+                .asDict(PlistUtil.parse("<plist><dict><key>a</key><string>1</string><key>b</key><string>2</string>"
+                        + "<key>a</key><string>3</string></dict></plist>"));
+        assertThat(dict, hasEntry("a", "3"));
+        assertThat(dict.keySet(), contains("a", "b"));
+    }
+
+    @Test
+    void testMalformedIsEmpty() {
+        for (String xml : new String[] { "", "   ", "envstat: no drivers registered", "<plist></plist>",
+                "<plist><foo>x</foo></plist>", "<plist><dict><key>a</key></dict></plist>",
+                "<plist><dict><string>no key</string></dict></plist>",
+                "<plist><dict><key>a</key><key>b</key><string>1</string></dict></plist>",
+                "<plist><dict><key>a</key><string>1</array></dict></plist>",
+                "<plist><dict></dict><dict></dict></plist>", "<plist><dict></dict></plist>trailing",
+                "<plist><dict></dict>", "<plist><!-- unterminated <dict></dict></plist>",
+                "<plist><string>a &lt; b</plist>", "<plist><dict><key>a</key><string>1</string></dict></plist></plist>",
+                "<dict><key>a<b</key><string>1</string></dict>", "<plist><integer>1<integer></plist>" }) {
+            assertThat(xml, PlistUtil.parse(xml), is(EMPTY));
+        }
+    }
+
+    @Test
+    void testTruncatedIsEmpty() {
+        // Output cut off anywhere, as by a command that timed out, yields nothing rather than a partial tree
+        for (String xml : new String[] { SYSTEM_PROFILER, INFO_PLIST }) {
+            String complete = xml.trim();
+            for (int length = 0; length < complete.length(); length++) {
+                assertThat("prefix of length " + length, PlistUtil.parse(complete.substring(0, length)), is(EMPTY));
+            }
+        }
+    }
+
+    @Test
+    void testDeepNestingIsEmpty() {
+        StringBuilder sb = new StringBuilder("<plist>");
+        for (int i = 0; i < 10_000; i++) {
+            sb.append("<array>");
+        }
+        for (int i = 0; i < 10_000; i++) {
+            sb.append("</array>");
+        }
+        sb.append("</plist>");
+        assertThat(PlistUtil.parse(sb.toString()), is(EMPTY));
+        // Nesting at the depth real output reaches is fine
+        assertThat(PlistUtil.asArray(PlistUtil.parse("<plist><array><array><array><array><string>deep</string>"
+                + "</array></array></array></array></plist>")), hasSize(1));
+    }
+
+    @Test
+    void testFind() {
+        Object info = PlistUtil.parse(INFO_PLIST);
+        assertThat(PlistUtil.find(info, "CFBundleShortVersionString"), is("940.17"));
+        // Found inside a nested dictionary
+        assertThat(PlistUtil.find(info, "com.apple.driver.AppleHDAController"), is("1.7.2a1"));
+        assertThat(PlistUtil.find(info, "OSBundleLibraries"), instanceOf(Map.class));
+        assertThat(PlistUtil.find(info, "Missing"), is(nullValue()));
+        // Found inside an array, as system_profiler's root is
+        assertThat(PlistUtil.asArray(PlistUtil.find(PlistUtil.parse(SYSTEM_PROFILER), "_items")), hasSize(1));
+        // The first in document order wins, so a nested key printed earlier beats a later one at the top
+        Object root = PlistUtil.parse("<plist><dict><key>outer</key><dict><key>x</key><string>nested</string></dict>"
+                + "<key>x</key><string>top</string></dict></plist>");
+        assertThat(PlistUtil.find(root, "x"), is("nested"));
+        assertThat(PlistUtil.find("not a container", "x"), is(nullValue()));
+        assertThat(PlistUtil.find(null, "x"), is(nullValue()));
+    }
+
+    @Test
+    void testAccessorsReturnSentinels() {
+        Object root = PlistUtil.parse(INFO_PLIST);
+        Map<String, Object> info = PlistUtil.asDict(root);
+        assertThat(PlistUtil.asArray(root), is(empty()));
+        assertThat(PlistUtil.asString(root), is(""));
+        assertThat(PlistUtil.asDict(info.get("CFBundleShortVersionString")), is(anEmptyMap()));
+        assertThat(PlistUtil.asArray(info.get("CFBundleSupportedPlatforms")), contains("MacOSX"));
+        assertThat(PlistUtil.asString(info.get("Missing")), is(""));
+        assertThat(PlistUtil.asDict(null), is(anEmptyMap()));
+        assertThat(PlistUtil.asArray(null), is(empty()));
+        assertThat(PlistUtil.asString(null), is(""));
+    }
+
+    @Test
+    void testResultIsUnmodifiable() {
+        Map<String, Object> memory = PlistUtil.asDict(PlistUtil.asArray(PlistUtil.parse(SYSTEM_PROFILER)).get(0));
+        assertThrows(UnsupportedOperationException.class, () -> memory.put("x", "y"));
+        List<Object> items = PlistUtil.asArray(memory.get("_items"));
+        assertThrows(UnsupportedOperationException.class, () -> items.add("x"));
+    }
+}
