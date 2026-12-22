@@ -129,6 +129,42 @@ class EdidUtilTest {
     }
 
     @Test
+    void testDescriptorRangeLimitsVerticalOffsets() {
+        assertThat("max offset", rangeLimitsWithOffsetFlags(0x02),
+                is("Field Rate 48-360 Hz vertical, 30-160 kHz horizontal, Max clock: 1290 MHz"));
+        assertThat("min and max offset", rangeLimitsWithOffsetFlags(0x03),
+                is("Field Rate 303-360 Hz vertical, 30-160 kHz horizontal, Max clock: 1290 MHz"));
+    }
+
+    @Test
+    void testDescriptorRangeLimitsHorizontalOffsets() {
+        assertThat("max offset", rangeLimitsWithOffsetFlags(0x08),
+                is("Field Rate 48-105 Hz vertical, 30-415 kHz horizontal, Max clock: 1290 MHz"));
+        assertThat("min and max offset", rangeLimitsWithOffsetFlags(0x0C),
+                is("Field Rate 48-105 Hz vertical, 285-415 kHz horizontal, Max clock: 1290 MHz"));
+    }
+
+    @Test
+    void testDescriptorRangeLimitsReservedOffsets() {
+        // A minimum offset without a maximum offset is reserved, so it is ignored
+        String noOffset = "Field Rate 48-105 Hz vertical, 30-160 kHz horizontal, Max clock: 1290 MHz";
+        assertThat("vertical", rangeLimitsWithOffsetFlags(0x01), is(noOffset));
+        assertThat("horizontal", rangeLimitsWithOffsetFlags(0x04), is(noOffset));
+    }
+
+    private static String rangeLimitsWithOffsetFlags(int flags) {
+        byte[] desc = new byte[18];
+        desc[3] = (byte) 0xFD;
+        desc[4] = (byte) flags;
+        desc[5] = 48;
+        desc[6] = 105;
+        desc[7] = 30;
+        desc[8] = (byte) 160;
+        desc[9] = (byte) 129;
+        return EdidUtil.getDescriptorRangeLimits(desc);
+    }
+
+    @Test
     void testToString() {
         assertThat("edid toString", EdidUtil.toString(EDID).split("\\n"), is(arrayWithSize(6)));
         assertThat("edid2 toString", EdidUtil.toString(ParseUtil.hexStringToByteArray(EDID_STR2)).split("\\n"),

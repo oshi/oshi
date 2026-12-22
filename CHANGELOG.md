@@ -20,6 +20,7 @@
 * [#4039](https://github.com/oshi/oshi/pull/4039): Fixed `ParseUtil.parseHertz()` and `parseMultipliedToLongs()` returning one less than the exact value for some decimals, such as 4099999999 for a processor named `@ 4.10GHz` - [@ItsDeadlyProgrammer](https://github.com/ItsDeadlyProgrammer).
 * [#4041](https://github.com/oshi/oshi/pull/4041): Fixed `EdidUtil.getTimingDescriptor()` and `EdidUtil.getDescriptorRangeLimits()` reporting negative values, such as `-61MHz` for a 594 MHz pixel clock and `-112` for a 144 Hz maximum vertical rate, because unsigned EDID fields were read as signed; the range limits now give the horizontal rates in kHz - [@vutientrinh](https://github.com/vutientrinh).
 * [#4043](https://github.com/oshi/oshi/pull/4043): Fixed `OSProcess.getEnvironmentVariables()` on Linux, FreeBSD and Windows returning a `null` key for an environment string without `=`, and on Linux and FreeBSD an empty key for one that starts with `=` - [@sharanggupta](https://github.com/sharanggupta).
+* [#4044](https://github.com/oshi/oshi/pull/4044): Fixed `EdidUtil.getDescriptorRangeLimits()` ignoring the EDID 1.4 offset flags, so a 360 Hz monitor was reported with a maximum vertical rate of 105 Hz - [@vutientrinh](https://github.com/vutientrinh).
 
 # 7.9.0 (2026-12-13)
 
