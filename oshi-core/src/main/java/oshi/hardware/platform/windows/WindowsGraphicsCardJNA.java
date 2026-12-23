@@ -18,7 +18,6 @@ import org.slf4j.LoggerFactory;
 import com.sun.jna.platform.win32.Advapi32Util;
 import com.sun.jna.platform.win32.VersionHelpers;
 import com.sun.jna.platform.win32.Win32Exception;
-import com.sun.jna.platform.win32.WinError;
 import com.sun.jna.platform.win32.WinReg;
 
 import oshi.annotation.concurrent.ThreadSafe;
@@ -131,7 +130,13 @@ final class WindowsGraphicsCardJNA extends WindowsGraphicsCard {
         List<GraphicsCard> cardList = new ArrayList<>();
 
         int index = 1;
-        String[] keys = Advapi32Util.registryGetKeys(WinReg.HKEY_LOCAL_MACHINE, DISPLAY_DEVICES_REGISTRY_PATH);
+        String[] keys;
+        try {
+            keys = Advapi32Util.registryGetKeys(WinReg.HKEY_LOCAL_MACHINE, DISPLAY_DEVICES_REGISTRY_PATH);
+        } catch (Win32Exception e) {
+            LOG.debug("Failed to enumerate display device registry keys", e);
+            keys = new String[0];
+        }
         for (String key : keys) {
             if (!key.startsWith("0")) {
                 continue;
@@ -212,10 +217,7 @@ final class WindowsGraphicsCardJNA extends WindowsGraphicsCard {
                     cardList.add(card);
                 }
             } catch (Win32Exception e) {
-                if (e.getErrorCode() != WinError.ERROR_ACCESS_DENIED) {
-                    // Ignore access denied errors, re-throw others
-                    throw e;
-                }
+                LOG.debug("Error reading graphics card registry key {}", key, e);
             }
         }
 

@@ -7,9 +7,11 @@ package oshi.hardware.platform.windows;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.sun.jna.platform.win32.Advapi32Util;
 import com.sun.jna.platform.win32.Win32Exception;
-import com.sun.jna.platform.win32.WinError;
 import com.sun.jna.platform.win32.WinReg;
 
 import oshi.annotation.concurrent.Immutable;
@@ -21,6 +23,8 @@ import oshi.hardware.common.AbstractSoundCard;
  */
 @Immutable
 final class WindowsSoundCardJNA extends AbstractSoundCard {
+
+    private static final Logger LOG = LoggerFactory.getLogger(WindowsSoundCardJNA.class);
 
     private static final String REGISTRY_SOUNDCARDS = "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e96c-e325-11ce-bfc1-08002be10318}\\";
 
@@ -46,7 +50,13 @@ final class WindowsSoundCardJNA extends AbstractSoundCard {
      */
     public static List<SoundCard> getSoundCards() {
         List<SoundCard> soundCards = new ArrayList<>();
-        String[] keys = Advapi32Util.registryGetKeys(WinReg.HKEY_LOCAL_MACHINE, REGISTRY_SOUNDCARDS);
+        String[] keys;
+        try {
+            keys = Advapi32Util.registryGetKeys(WinReg.HKEY_LOCAL_MACHINE, REGISTRY_SOUNDCARDS);
+        } catch (Win32Exception e) {
+            LOG.debug("Failed to enumerate sound card registry keys", e);
+            return soundCards;
+        }
         for (String key : keys) {
             String fullKey = REGISTRY_SOUNDCARDS + key;
             try {
@@ -60,10 +70,7 @@ final class WindowsSoundCardJNA extends AbstractSoundCard {
                             getRegString(fullKey, "DriverDesc")));
                 }
             } catch (Win32Exception e) {
-                if (e.getErrorCode() != WinError.ERROR_ACCESS_DENIED) {
-                    // Ignore access denied errors, re-throw others
-                    throw e;
-                }
+                LOG.debug("Failed to read sound card registry key {}", key, e);
             }
         }
         return soundCards;

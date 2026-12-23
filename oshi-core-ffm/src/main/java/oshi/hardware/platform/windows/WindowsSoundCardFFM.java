@@ -12,8 +12,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import oshi.annotation.concurrent.Immutable;
-import oshi.ffm.platform.windows.Win32Exception;
-import oshi.ffm.platform.windows.WinErrorFFM;
 import oshi.ffm.platform.windows.WinRegFFM;
 import oshi.ffm.util.platform.windows.Advapi32UtilFFM;
 import oshi.hardware.SoundCard;
@@ -40,11 +38,6 @@ final class WindowsSoundCardFFM extends AbstractSoundCard {
         String[] keys;
         try {
             keys = Advapi32UtilFFM.registryGetKeys(HKLM, REGISTRY_SOUNDCARDS, 0);
-        } catch (Win32Exception e) {
-            if (e.getErrorCode() != WinErrorFFM.ERROR_ACCESS_DENIED) {
-                throw e;
-            }
-            return soundCards;
         } catch (Throwable t) { // NOSONAR java:S1181
             LOG.debug("Failed to enumerate sound card registry keys", t);
             return soundCards;
@@ -59,10 +52,6 @@ final class WindowsSoundCardFFM extends AbstractSoundCard {
                     String driverDesc = getRegString(fullKey, "DriverDesc");
                     soundCards.add(new WindowsSoundCardFFM(driver + " " + driverVersion,
                             providerName + " " + driverDesc, driverDesc));
-                }
-            } catch (Win32Exception e) {
-                if (e.getErrorCode() != WinErrorFFM.ERROR_ACCESS_DENIED) {
-                    throw e;
                 }
             } catch (Throwable t) { // NOSONAR java:S1181
                 LOG.debug("Failed to read sound card registry key {}", key, t);
