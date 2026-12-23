@@ -7,6 +7,7 @@ package oshi.hardware.common.platform.unix.netbsd;
 import static oshi.util.Memoizer.defaultExpiration;
 import static oshi.util.Memoizer.memoize;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 import oshi.annotation.concurrent.ThreadSafe;
@@ -23,8 +24,8 @@ final class NetBsdVirtualMemory extends AbstractVirtualMemory {
 
     private final NetBsdGlobalMemory global;
 
-    private final Supplier<Quartet<Integer, Integer, Integer, Integer>> swapInfo = memoize(
-            NetBsdVirtualMemory::queryVmstat, defaultExpiration());
+    private final Supplier<Quartet<Long, Long, Long, Long>> swapInfo = memoize(NetBsdVirtualMemory::queryVmstat,
+            defaultExpiration());
 
     NetBsdVirtualMemory(NetBsdGlobalMemory netBsdGlobalMemory) {
         this.global = netBsdGlobalMemory;
@@ -60,22 +61,36 @@ final class NetBsdVirtualMemory extends AbstractVirtualMemory {
         return swapInfo.get().getD();
     }
 
-    private static Quartet<Integer, Integer, Integer, Integer> queryVmstat() {
-        int used = 0;
-        int total = 0;
-        int swapIn = 0;
-        int swapOut = 0;
-        for (String line : Vmstat.querySummary()) {
+    private static Quartet<Long, Long, Long, Long> queryVmstat() {
+        return parseVmstat(Vmstat.querySummary());
+    }
+
+    /**
+     * Parses the swap counters from {@code vmstat -s}.
+     *
+     * @param vmstat the lines of {@code vmstat -s} output
+     * @return swap pages in use, total swap pages, pagein requests and pageout requests
+     */
+    static Quartet<Long, Long, Long, Long> parseVmstat(List<String> vmstat) {
+        long used = 0L;
+        long total = 0L;
+        long swapIn = 0L;
+        long swapOut = 0L;
+        for (String line : vmstat) {
             if (line.contains("swap pages in use")) {
-                used = ParseUtil.getFirstIntValue(line);
+                used = parseLeadingLong(line);
             } else if (line.contains("swap pages")) {
-                total = ParseUtil.getFirstIntValue(line);
+                total = parseLeadingLong(line);
             } else if (line.contains("pagein")) {
-                swapIn = ParseUtil.getFirstIntValue(line);
+                swapIn = parseLeadingLong(line);
             } else if (line.contains("pageout")) {
-                swapOut = ParseUtil.getFirstIntValue(line);
+                swapOut = parseLeadingLong(line);
             }
         }
         return new Quartet<>(used, total, swapIn, swapOut);
+    }
+
+    private static long parseLeadingLong(String line) {
+        return ParseUtil.parseLongOrDefault(ParseUtil.whitespaces.split(line.trim(), 2)[0], 0L);
     }
 }
