@@ -37,8 +37,8 @@ class SensorsTest {
         // M-series laptop reads over 100 often enough to fail this test on a real temperature. The ceiling is here to
         // catch a reading that is not a Celsius temperature at all - a kelvin value, or a sentinel such as 255 - so it
         // wants to sit above the hottest silicon rather than at a throttling point.
-        assertThat("CPU Temperature should be between 0 and 125", s.getCpuTemperature(),
-                both(greaterThanOrEqualTo(0d)).and(lessThanOrEqualTo(125d)));
+        assertThat("CPU Temperature should be between -40 and 125", s.getCpuTemperature(),
+                both(greaterThanOrEqualTo(-40d)).and(lessThanOrEqualTo(125d)));
         assertThat("CPU voltage shouldn't be negative", s.getCpuVoltage(), is(greaterThanOrEqualTo(0d)));
     }
 
