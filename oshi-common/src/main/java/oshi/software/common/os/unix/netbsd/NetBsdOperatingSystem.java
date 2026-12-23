@@ -28,6 +28,7 @@ import oshi.util.FileUtil;
 import oshi.util.Memoizer;
 import oshi.util.ParseUtil;
 import oshi.util.common.platform.unix.bsd.BsdSysctlUtil;
+import oshi.util.driver.unix.KernBoottime;
 import oshi.util.tuples.Pair;
 
 /**
@@ -164,10 +165,7 @@ public class NetBsdOperatingSystem extends BsdOperatingSystem {
 
     @Override
     protected long queryBootTime() {
-        // Boot time will be the first consecutive string of digits.
-        return ParseUtil.parseLongOrDefault(
-                ExecutingCommand.getFirstAnswer("sysctl -n kern.boottime").split(",", -1)[0].replaceAll("\\D", ""),
-                System.currentTimeMillis() / 1000);
+        return KernBoottime.queryBootTime();
     }
 
     @Override

@@ -156,12 +156,7 @@ class WindowsProcessCacheTest {
         }
 
         @Override
-        public long getSystemUptime() {
-            return 0L;
-        }
-
-        @Override
-        public long getSystemBootTime() {
+        protected long queryBootTime() {
             return 0L;
         }
 

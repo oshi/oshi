@@ -209,7 +209,7 @@ public class WindowsOperatingSystemJNA extends WindowsOperatingSystem {
     }
 
     @Override
-    public long getSystemUptime() {
+    protected long queryUptime() {
         return querySystemUptime();
     }
 
@@ -225,7 +225,7 @@ public class WindowsOperatingSystemJNA extends WindowsOperatingSystem {
     }
 
     @Override
-    public long getSystemBootTime() {
+    protected long queryBootTime() {
         return BOOTTIME;
     }
 
@@ -255,9 +255,8 @@ public class WindowsOperatingSystemJNA extends WindowsOperatingSystem {
                 LOG.warn("Can't open event log \"{}\".", eventLog);
             }
         }
-        // If we get this far, event log reading has failed, either from no log or no
-        // startup times. Subtract up time from current time as a reasonable proxy.
-        return System.currentTimeMillis() / 1000L - querySystemUptime();
+        // No log, or no boot event in it: the uptime substitutes, through resolveBootTime
+        return 0L;
     }
 
     @Override

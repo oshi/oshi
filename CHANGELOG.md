@@ -1,5 +1,9 @@
 # 7.9.1 (in progress)
 
+##### Behavior Changes
+
+* [#4048](https://github.com/oshi/oshi/pull/4048): `getSystemBootTime()` returns 0 when the boot time cannot be determined, rather than the current time, and always returns the value it first returned; where the operating system reports none, or one in the future or before 1970 as DragonFly BSD 6.4.2 can, it is derived from the uptime or the oldest running process. `getSystemUptime()` never decreases between calls, even if the clock is set back - [@dbwiddis](https://github.com/dbwiddis).
+
 ##### Bug Fixes and Improvements
 
 * [#3998](https://github.com/oshi/oshi/pull/3998): Added the `SystemReport` demo to `oshi-demo`, printing the same full system report as the `SystemInfoTest` classes, and descriptions for the jbang aliases listed by `jbang alias list oshi/oshi` - [@dbwiddis](https://github.com/dbwiddis).
@@ -25,6 +29,7 @@
 * [#4046](https://github.com/oshi/oshi/pull/4046): On Windows, a WMI query that fails with an unexpected COM error is logged as a one-line warning giving the error code and message, without a stack trace, and the FFM implementation no longer logs a warning with a stack trace when a registry string array cannot be read - [@dbwiddis](https://github.com/dbwiddis).
 * [#4047](https://github.com/oshi/oshi/pull/4047): Fixed `getSystemBootTime()` on Windows with the FFM implementation ignoring the event log service's start event, so with Fast Startup it could report an earlier boot than the JNA implementation - [@dbwiddis](https://github.com/dbwiddis).
 * [#4049](https://github.com/oshi/oshi/pull/4049): Fixed battery capacity from `getPowerSources()` on OpenBSD, and `HWDiskStore.getTransferTime()` on FreeBSD, OpenBSD and NetBSD, reading one low for some decimals; FreeBSD and NetBSD disk byte counts are now rounded rather than truncated ([#4042](https://github.com/oshi/oshi/issues/4042)) - [@enezmeric](https://github.com/enezmeric).
+* [#4051](https://github.com/oshi/oshi/pull/4051): Fixed NetBSD swap page counters returning zero above `Integer.MAX_VALUE` ([#4042](https://github.com/oshi/oshi/issues/4042)) - [@ayush12102004](https://github.com/ayush12102004).
 
 # 7.9.0 (2026-12-13)
 

@@ -114,8 +114,9 @@ public class OsHwTextPanel extends OshiJPanel { // NOSONAR java:S110
 
         OperatingSystem os = si.getOperatingSystem();
         sb.append(String.valueOf(os));
-        sb.append("\n\n").append("Booted: ").append(Instant.ofEpochSecond(os.getSystemBootTime())).append('\n')
-                .append("Uptime: ");
+        long bootTime = os.getSystemBootTime();
+        sb.append("\n\n").append("Booted: ").append(bootTime > 0L ? Instant.ofEpochSecond(bootTime) : "unknown")
+                .append('\n').append("Uptime: ");
         return sb.toString();
     }
 

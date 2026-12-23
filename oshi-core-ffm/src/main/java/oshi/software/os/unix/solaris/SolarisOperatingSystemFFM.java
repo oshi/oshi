@@ -65,7 +65,7 @@ public class SolarisOperatingSystemFFM extends SolarisOperatingSystem {
     }
 
     @Override
-    public long getSystemUptime() {
+    protected long queryUptime() {
         try (KstatChain kc = KstatUtilFFM.openChain()) {
             MemorySegment ksp = kc.lookup("unix", 0, "system_misc");
             if (ksp.address() != 0L && kc.read(ksp)) {
@@ -76,7 +76,7 @@ public class SolarisOperatingSystemFFM extends SolarisOperatingSystem {
     }
 
     @Override
-    public long getSystemBootTime() {
+    protected long queryBootTime() {
         return BOOTTIME;
     }
 
@@ -87,7 +87,7 @@ public class SolarisOperatingSystemFFM extends SolarisOperatingSystem {
                 return KstatUtilFFM.dataLookupLong(ksp, "boot_time");
             }
         }
-        return System.currentTimeMillis() / 1000L;
+        return 0L;
     }
 
     @Override

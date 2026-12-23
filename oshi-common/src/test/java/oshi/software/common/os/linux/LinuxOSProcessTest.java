@@ -147,6 +147,8 @@ class LinuxOSProcessTest {
     void testCalculateStartTimeIsBeforeNow() {
         assertThat(LinuxOSProcess.calculateStartTime(1000L, 250L, 100L, 1_002_500L), is(1_002_499L));
         assertThat(LinuxOSProcess.calculateStartTime(1000L, 250L, 100L, 1_002_100L), is(1_002_099L));
+        // An unknown boot time leaves the start unknown too, rather than counting jiffies from the epoch
+        assertThat(LinuxOSProcess.calculateStartTime(0L, 250L, 100L, 2_000_000L), is(0L));
     }
 
     @Test
