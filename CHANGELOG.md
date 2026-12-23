@@ -24,6 +24,7 @@
 * [#4045](https://github.com/oshi/oshi/pull/4045): Fixed `getInstalledApplications()` on macOS showing XML escapes such as `&amp;` in an application's Get Info String, and joining its lines without a break - [@dbwiddis](https://github.com/dbwiddis).
 * [#4046](https://github.com/oshi/oshi/pull/4046): On Windows, a WMI query that fails with an unexpected COM error is logged as a one-line warning giving the error code and message, without a stack trace, and the FFM implementation no longer logs a warning with a stack trace when a registry string array cannot be read - [@dbwiddis](https://github.com/dbwiddis).
 * [#4047](https://github.com/oshi/oshi/pull/4047): Fixed `getSystemBootTime()` on Windows with the FFM implementation ignoring the event log service's start event, so with Fast Startup it could report an earlier boot than the JNA implementation - [@dbwiddis](https://github.com/dbwiddis).
+* [#4050](https://github.com/oshi/oshi/pull/4050): Fixed `getCpuTemperature()` on Linux reporting a below-zero Raspberry Pi firmware temperature, such as `-5.2` from `temp=-5.2'C`, as positive, and `getCpuVoltage()` returning 0 when that temperature is exactly 0 ([#4042](https://github.com/oshi/oshi/issues/4042)) - [@abhilashp44](https://github.com/abhilashp44).
 
 # 7.9.0 (2026-12-13)
 
