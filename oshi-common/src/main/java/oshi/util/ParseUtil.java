@@ -1850,19 +1850,18 @@ public final class ParseUtil {
      * @param bytes A byte array containing String key-value pairs with keys and values delimited by {@code =} and pairs
      *              delimited by null characters. Two consecutive null characters mark the end of the map.
      * @return A map of String key-value pairs between the nulls. An entry without {@code =}, or with nothing before it,
-     *         has no key and is left out.
+     *         has no key and is left out, as is a final entry with no terminating null, which may be cut short.
      */
     public static Map<String, String> parseByteArrayToStringMap(byte[] bytes) {
         // API does not specify any particular order of entries, but it is reasonable to
         // maintain whatever order the OS provided to the end user
         Map<String, String> strMap = new LinkedHashMap<>();
         int start = 0;
-        int end = 0;
         String key = null;
         // Iterate characters
-        do {
-            // If we've reached a delimiter or the end of the array, add to list
-            if (end == bytes.length || bytes[end] == 0) {
+        for (int end = 0; end < bytes.length; end++) {
+            // If we've reached a delimiter, add to list
+            if (bytes[end] == 0) {
                 // Zero length string with no key, we're done
                 if (start == end && key == null) {
                     break;
@@ -1878,7 +1877,7 @@ public final class ParseUtil {
                 key = new String(bytes, start, end - start, StandardCharsets.UTF_8);
                 start = end + 1;
             }
-        } while (end++ < bytes.length);
+        }
         return strMap;
     }
 
@@ -1888,19 +1887,18 @@ public final class ParseUtil {
      * @param chars A char array containing String key-value pairs with keys and values delimited by {@code =} and pairs
      *              delimited by null characters. Two consecutive null characters mark the end of the map.
      * @return A map of String key-value pairs between the nulls. An entry without {@code =}, or with nothing before it,
-     *         has no key and is left out.
+     *         has no key and is left out, as is a final entry with no terminating null, which may be cut short.
      */
     public static Map<String, String> parseCharArrayToStringMap(char[] chars) {
         // API does not specify any particular order of entries, but it is reasonable to
         // maintain whatever order the OS provided to the end user
         Map<String, String> strMap = new LinkedHashMap<>();
         int start = 0;
-        int end = 0;
         String key = null;
         // Iterate characters
-        do {
-            // If we've reached a delimiter or the end of the array, add to list
-            if (end == chars.length || chars[end] == 0) {
+        for (int end = 0; end < chars.length; end++) {
+            // If we've reached a delimiter, add to list
+            if (chars[end] == 0) {
                 // Zero length string with no key, we're done
                 if (start == end && key == null) {
                     break;
@@ -1916,7 +1914,7 @@ public final class ParseUtil {
                 key = new String(chars, start, end - start);
                 start = end + 1;
             }
-        } while (end++ < chars.length);
+        }
         return strMap;
     }
 
