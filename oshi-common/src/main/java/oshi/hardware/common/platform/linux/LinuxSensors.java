@@ -103,7 +103,8 @@ class LinuxSensors extends AbstractSensors {
         this.hwmonPath = hwmonBasePath;
         this.thermalZonePath = thermalZoneBasePath;
         this.vcgencmd = vcgencmd;
-        this.hasVcgencmd = Memoizer.memoize(() -> queryCpuTemperatureFromVcGenCmd() > 0);
+        // Check that the vcgencmd tool returns a temperature
+        this.hasVcgencmd = Memoizer.memoize(() -> vcgencmd.apply("measure_temp").startsWith("temp="));
         // A Raspberry Pi kernel publishes its CPU temperature and fan in sysfs like any other
         populateSensorsMapFromHwmon();
         // if no temperature sensor is found in hwmon, try thermal_zone
@@ -295,7 +296,7 @@ class LinuxSensors extends AbstractSensors {
         String tempStr = vcgencmd.apply("measure_temp");
         // temp=50.8'C
         if (tempStr.startsWith("temp=")) {
-            return ParseUtil.parseDoubleOrDefault(tempStr.replaceAll("[^\\d|\\.]+", ""), 0d);
+            return ParseUtil.parseDoubleOrDefault(tempStr.replaceAll("[^\\d\\.-]+", ""), 0d);
         }
         return 0d;
     }
@@ -347,7 +348,7 @@ class LinuxSensors extends AbstractSensors {
         String voltageStr = vcgencmd.apply("measure_volts core");
         // volt=1.20V
         if (voltageStr.startsWith("volt=")) {
-            return ParseUtil.parseDoubleOrDefault(voltageStr.replaceAll("[^\\d|\\.]+", ""), 0d);
+            return ParseUtil.parseDoubleOrDefault(voltageStr.replaceAll("[^\\d\\.-]+", ""), 0d);
         }
         return 0d;
     }

@@ -282,6 +282,22 @@ class LinuxSensorsTest {
         assertThat(sensors.queryCpuVoltage(), closeTo(1.2, EPS));
     }
 
+    @Test
+    void testVcgencmdZeroTemperature() {
+        LinuxSensors sensors = new LinuxSensors("/nonexistent/hwmon", "/nonexistent/thermal_zone",
+                arg -> "measure_temp".equals(arg) ? "temp=0.0'C" : "volt=0.8563V");
+        assertThat(sensors.queryCpuTemperature(), closeTo(0.0, EPS));
+        assertThat(sensors.queryCpuVoltage(), closeTo(0.8563, EPS));
+    }
+
+    @Test
+    void testVcgencmdNegativeTemperature() {
+        LinuxSensors sensors = new LinuxSensors("/nonexistent/hwmon", "/nonexistent/thermal_zone",
+                arg -> "measure_temp".equals(arg) ? "temp=-5.0'C" : "volt=0.8563V");
+        assertThat(sensors.queryCpuTemperature(), closeTo(-5.0, EPS));
+        assertThat(sensors.queryCpuVoltage(), closeTo(0.8563, EPS));
+    }
+
     /**
      * Creates an hwmon directory with a name file.
      *
