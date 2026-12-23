@@ -34,6 +34,17 @@ class FreeBsdHWDiskStoreTest {
     }
 
     @Test
+    void testTransferTimeConvertsDecimalsExactly() {
+        Disk da0 = new Disk("da0");
+        da0.setIostat(() -> new Pair<>(1000L, List.of("da0 1.0 1.0 1.01 1.01 0 2.01 0.0")));
+        assertThat(da0.updateAttributes(), is(true));
+        assertThat(da0.getTransferTime(), is(2010L));
+        // 1.01 KB is 1034.24 bytes
+        assertThat(da0.getReadBytes(), is(1034L));
+        assertThat(da0.getWriteBytes(), is(1034L));
+    }
+
+    @Test
     void testDisksShareOneIostatRun() {
         AtomicInteger runs = new AtomicInteger();
         // Read at time 1000, then updated later within the memoizer's lifetime

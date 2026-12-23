@@ -52,8 +52,8 @@ class NetBsdHWDiskStoreTest {
         assertThat(ld0.getReads(), is(2087L));
         assertThat(ld0.getWrites(), is(74725L));
         // The MB columns, not KB-per-transfer times transfers
-        assertThat(ld0.getReadBytes(), is((long) (53.72 * 1024 * 1024)));
-        assertThat(ld0.getWriteBytes(), is((long) (1855.30 * 1024 * 1024)));
+        assertThat(ld0.getReadBytes(), is(56_329_503L));
+        assertThat(ld0.getWriteBytes(), is(1_945_423_053L));
         // One drive-busy total, not the two identical columns added together
         assertThat(ld0.getTransferTime(), is(8230L));
         assertThat(ld0.getTimeStamp(), greaterThanOrEqualTo(1L));
@@ -70,6 +70,14 @@ class NetBsdHWDiskStoreTest {
         assertThat(after.getWrites(), greaterThanOrEqualTo(before.getWrites()));
         assertThat(after.getWriteBytes(), greaterThanOrEqualTo(before.getWriteBytes()));
         assertThat(after.getReadBytes(), greaterThanOrEqualTo(before.getReadBytes()));
+    }
+
+    @Test
+    void testTransferTimeConvertsDecimalsExactly() {
+        NetBsdHWDiskStore ld0 = store("ld0",
+                List.of("ld0         26.36   2087   2.01    53.72      25.42  74725   2.01  1855.30"));
+        assertTrue(ld0.updateAttributes());
+        assertThat(ld0.getTransferTime(), is(2010L));
     }
 
     @Test
