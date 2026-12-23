@@ -284,7 +284,6 @@ class LinuxSensorsTest {
 
     @Test
     void testVcgencmdZeroTemperature() {
-        // Exactly freezing: still a real reading, so the tool must not be taken for absent
         LinuxSensors sensors = new LinuxSensors("/nonexistent/hwmon", "/nonexistent/thermal_zone",
             arg -> "measure_temp".equals(arg) ? "temp=0.0'C" : "volt=0.8563V");
         assertThat(sensors.queryCpuTemperature(), closeTo(0.0, EPS));
@@ -293,7 +292,6 @@ class LinuxSensorsTest {
 
     @Test
     void testVcgencmdNegativeTemperature() {
-        // A Pi outdoors below freezing: the minus sign must survive, and the voltage must still be read
         LinuxSensors sensors = new LinuxSensors("/nonexistent/hwmon", "/nonexistent/thermal_zone",
             arg -> "measure_temp".equals(arg) ? "temp=-5.0'C" : "volt=0.8563V");
         assertThat(sensors.queryCpuTemperature(), closeTo(-5.0, EPS));
