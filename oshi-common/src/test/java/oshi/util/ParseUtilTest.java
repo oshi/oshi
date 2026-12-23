@@ -762,6 +762,22 @@ class ParseUtilTest {
     }
 
     @Test
+    void testMultiplyDecimal() {
+        assertThat(ParseUtil.multiplyDecimal("2.01", 1000L, -1L), is(2010L));
+        // Exact halves round up
+        assertThat(ParseUtil.multiplyDecimal("2.0005", 1000L, -1L), is(2001L));
+        assertThat(ParseUtil.multiplyDecimal("2.005", 100L, -1L), is(201L));
+        assertThat(ParseUtil.multiplyDecimal("9223372036854775808", 1L, -1L), is(Long.MAX_VALUE));
+        assertThat(ParseUtil.multiplyDecimal("", 1000L, -1L), is(-1L));
+        assertThat(ParseUtil.multiplyDecimal("-1", 1000L, -1L), is(-1L));
+        assertThat(ParseUtil.multiplyDecimal("+1", 1000L, -1L), is(-1L));
+        assertThat(ParseUtil.multiplyDecimal("1e3", 1000L, -1L), is(-1L));
+        // Arabic-Indic digit one
+        assertThat(ParseUtil.multiplyDecimal("١", 1000L, -1L), is(-1L));
+        assertThat(ParseUtil.multiplyDecimal("1.2.3", 1000L, -1L), is(-1L));
+    }
+
+    @Test
     void testParseDecimalMemorySizeToBinary() {
         assertThat(ParseUtil.parseDecimalMemorySizeToBinary("Not a number"), is(0L));
         assertThat(ParseUtil.parseDecimalMemorySizeToBinary("1"), is(1L));
