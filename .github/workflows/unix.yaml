@@ -50,7 +50,7 @@ jobs:
             ./mvnw clean test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: oshi-benchmark/target/site/jacoco-aggregate/jacoco.xml
@@ -93,7 +93,7 @@ jobs:
             ./mvnw clean test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: oshi-benchmark/target/site/jacoco-aggregate/jacoco.xml
@@ -224,7 +224,7 @@ jobs:
       # reach them. The run: script cats the dump inside the guest instead.
       - name: Upload Coverage
         if: always()
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: oshi-benchmark/target/site/jacoco-aggregate/jacoco.xml
@@ -270,7 +270,7 @@ jobs:
             ./mvnw clean test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: oshi-benchmark/target/site/jacoco-aggregate/jacoco.xml
@@ -310,7 +310,7 @@ jobs:
             ./mvnw clean test -Pjna-aggregate -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: oshi-demo/target/site/jacoco-aggregate/jacoco.xml
@@ -375,7 +375,7 @@ jobs:
             ./mvnw clean test -Paggregate-coverage -B || { rc=$?; sh .github/dump-crash-reports.sh; exit $rc; }
       - name: Upload Coverage
         if: always()
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: oshi-benchmark/target/site/jacoco-aggregate/jacoco.xml
