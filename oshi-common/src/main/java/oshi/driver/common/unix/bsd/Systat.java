@@ -147,17 +147,21 @@ public final class Systat {
                 } else if (split[0].contains("watthour") || split[0].contains("amphour")) {
                     capacityUnits = split[0].contains("watthour") ? CapacityUnits.MWH : CapacityUnits.MAH;
                     if (line.contains("remaining")) {
-                        currentCapacity = (int) (1000d * ParseUtil.parseDoubleOrDefault(split[1], 0d));
+                        currentCapacity = parseMilli(split[1]);
                     } else if (line.contains("full")) {
-                        maxCapacity = (int) (1000d * ParseUtil.parseDoubleOrDefault(split[1], 0d));
+                        maxCapacity = parseMilli(split[1]);
                     } else if (line.contains("new") || line.contains("design")) {
-                        designCapacity = (int) (1000d * ParseUtil.parseDoubleOrDefault(split[1], 0d));
+                        designCapacity = parseMilli(split[1]);
                     }
                 }
             }
         }
         return new BatteryFields(voltage, amperage, temperature, capacityUnits, currentCapacity, maxCapacity,
                 designCapacity);
+    }
+
+    private static int parseMilli(String decimal) {
+        return (int) Math.min(ParseUtil.multiplyDecimal(decimal, 1000L, 0L), Integer.MAX_VALUE);
     }
 
     /**

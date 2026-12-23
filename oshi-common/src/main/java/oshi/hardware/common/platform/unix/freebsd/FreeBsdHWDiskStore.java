@@ -80,10 +80,10 @@ public abstract class FreeBsdHWDiskStore extends AbstractHWDiskStore {
     void applyIostat(String[] split, long now) {
         this.reads = (long) ParseUtil.parseDoubleOrDefault(split[1], 0d);
         this.writes = (long) ParseUtil.parseDoubleOrDefault(split[2], 0d);
-        this.readBytes = (long) (ParseUtil.parseDoubleOrDefault(split[3], 0d) * 1024);
-        this.writeBytes = (long) (ParseUtil.parseDoubleOrDefault(split[4], 0d) * 1024);
+        this.readBytes = ParseUtil.multiplyDecimal(split[3], 1024, 0L);
+        this.writeBytes = ParseUtil.multiplyDecimal(split[4], 1024, 0L);
         this.currentQueueLength = ParseUtil.parseLongOrDefault(split[5], 0L);
-        this.transferTime = (long) (ParseUtil.parseDoubleOrDefault(split[6], 0d) * 1000);
+        this.transferTime = ParseUtil.multiplyDecimal(split[6], 1000, 0L);
         this.timeStamp = now;
     }
 

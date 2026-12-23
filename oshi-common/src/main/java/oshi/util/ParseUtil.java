@@ -1183,7 +1183,7 @@ public final class ParseUtil {
      * @param defaultValue the value to return if the string is not a plain decimal number
      * @return the rounded product, saturated at {@link Long#MAX_VALUE}
      */
-    private static long multiplyDecimal(String decimal, long multiplier, long defaultValue) {
+    public static long multiplyDecimal(String decimal, long multiplier, long defaultValue) {
         // Accept only ASCII digits and a decimal point. BigDecimal would also take a sign, an exponent or any Unicode
         // digit, and the callers' patterns can pass all three through their unescaped separator or no-match fallback.
         for (int i = 0; i < decimal.length(); i++) {

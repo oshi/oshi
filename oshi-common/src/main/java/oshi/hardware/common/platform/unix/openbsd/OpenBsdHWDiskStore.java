@@ -126,7 +126,7 @@ public abstract class OpenBsdHWDiskStore extends AbstractHWDiskStore {
                 this.writeBytes = ParseUtil.parseMultipliedToLongs(split[2]);
                 this.reads = (long) ParseUtil.parseDoubleOrDefault(split[3], 0d);
                 this.writes = (long) ParseUtil.parseDoubleOrDefault(split[4], 0d);
-                this.transferTime = (long) (ParseUtil.parseDoubleOrDefault(split[5], 0d) * 1000);
+                this.transferTime = ParseUtil.multiplyDecimal(split[5], 1000, 0L);
                 this.timeStamp = now;
             }
         }

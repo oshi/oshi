@@ -139,6 +139,21 @@ class SystatTest {
     }
 
     @Test
+    void testParseBatteryFieldsConvertsDecimalsExactly() {
+        // 2.01 * 1000 is 2009.999... in binary floating point
+        List<String> systat = """
+                acpibat0.watthour0 2.01 Wh (remaining capacity)
+                acpibat0.watthour1 4.02 Wh (last full capacity)
+                acpibat0.watthour2 8.04 Wh (design capacity)
+                """.lines().toList();
+
+        BatteryFields b = Systat.parseBatteryFields("acpibat0", systat);
+        assertThat(b.getCurrentCapacity(), is(2010));
+        assertThat(b.getMaxCapacity(), is(4020));
+        assertThat(b.getDesignCapacity(), is(8040));
+    }
+
+    @Test
     void testParseBatteryFieldsDefaultsWhenAbsent() {
         BatteryFields b = Systat.parseBatteryFields("acpibat0", Collections.<String>emptyList());
         assertThat(b.getVoltage(), is(closeTo(-1.0, 1e-9)));

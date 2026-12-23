@@ -252,11 +252,11 @@ public final class NetBsdHWDiskStore extends AbstractHWDiskStore {
                 // Bytes come from the MB totals, not from KB-per-transfer times transfers: iostat rounds KB/t to two
                 // decimals, and multiplying that by a transfer count scales the rounding error up with it, enough that
                 // two readings seconds apart can go backwards. Rounding a total cannot.
-                this.readBytes = (long) (ParseUtil.parseDoubleOrDefault(split[4], 0d) * 1024 * 1024);
-                this.writeBytes = (long) (ParseUtil.parseDoubleOrDefault(split[8], 0d) * 1024 * 1024);
+                this.readBytes = ParseUtil.multiplyDecimal(split[4], 1024 * 1024, 0L);
+                this.writeBytes = ParseUtil.multiplyDecimal(split[8], 1024 * 1024, 0L);
                 // Both time columns carry the same drive-busy total (cur.time[dn] in iostat's drive_statsx), which
                 // covers reads and writes together, so it is counted once.
-                this.transferTime = (long) (ParseUtil.parseDoubleOrDefault(split[3], 0d) * 1000);
+                this.transferTime = ParseUtil.multiplyDecimal(split[3], 1000, 0L);
                 this.timeStamp = now;
                 break;
             }
