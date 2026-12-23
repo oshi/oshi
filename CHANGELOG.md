@@ -1,5 +1,9 @@
 # 7.9.1 (in progress)
 
+##### Behavior Changes
+
+* [#4048](https://github.com/oshi/oshi/pull/4048): `getSystemBootTime()` returns 0 when the boot time cannot be determined, rather than the current time, and always returns the value it first returned; where the operating system reports none, or one in the future or before 1970 as DragonFly BSD 6.4.2 can, it is derived from the uptime or the oldest running process. `getSystemUptime()` never decreases between calls, even if the clock is set back - [@dbwiddis](https://github.com/dbwiddis).
+
 ##### Bug Fixes and Improvements
 
 * [#3998](https://github.com/oshi/oshi/pull/3998): Added the `SystemReport` demo to `oshi-demo`, printing the same full system report as the `SystemInfoTest` classes, and descriptions for the jbang aliases listed by `jbang alias list oshi/oshi` - [@dbwiddis](https://github.com/dbwiddis).

@@ -72,15 +72,10 @@ public abstract class LinuxOperatingSystem extends AbstractOperatingSystem {
      */
     private static final String OS_NAME = ExecutingCommand.getFirstAnswer("uname -o");
 
-    private static final long BOOTTIME;
-    static {
-        long tempBT = CpuStat.getBootTime();
-        // If above fails, current time minus uptime.
-        if (tempBT == 0) {
-            tempBT = System.currentTimeMillis() / 1000L - (long) UpTime.getSystemUptimeSeconds();
-        }
-        BOOTTIME = tempBT;
-    }
+    // Process and thread start times are computed from it, so it is resolved once here for all of them. Those start
+    // times are relative to the boot, so the oldest process cannot stand in for it.
+    private static final long BOOTTIME = resolveBootTime(CpuStat.getBootTime(), queryProcUptime(), () -> 0L,
+            System.currentTimeMillis() / 1000L);
 
     // PPID is 4th numeric value in proc pid stat; subtract 1 for 0-index
     private static final int[] PPID_INDEX = { 3 };
@@ -221,13 +216,34 @@ public abstract class LinuxOperatingSystem extends AbstractOperatingSystem {
     }
 
     @Override
-    public long getSystemUptime() {
-        return (long) UpTime.getSystemUptimeSeconds();
+    protected long queryUptime() {
+        return queryProcUptime();
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * On Linux the boot time is resolved once for the class, so that this method and the process and thread start times
+     * computed from it always agree.
+     */
     @Override
     public long getSystemBootTime() {
         return BOOTTIME;
+    }
+
+    @Override
+    protected long queryBootTime() {
+        return BOOTTIME;
+    }
+
+    @Override
+    protected long queryOldestProcessStartTime() {
+        // Start times are computed from the boot time, so they cannot stand in for it
+        return 0L;
+    }
+
+    private static long queryProcUptime() {
+        return (long) UpTime.getSystemUptimeSeconds();
     }
 
     @Override

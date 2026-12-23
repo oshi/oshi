@@ -460,16 +460,16 @@ public final class Advapi32UtilFFM {
     /**
      * Queries the system boot time from the Windows Event Log.
      *
-     * @return the boot time as a Unix epoch timestamp in seconds
+     * @return the boot time as a Unix epoch timestamp in seconds, or 0 if no event log is configured or it holds no
+     *         boot event
      */
     public static long querySystemBootTime() {
         String eventLog = SYSTEM_LOG.get();
         if (eventLog == null) {
-            // No usable event log is configured, so approximate from the uptime as the JNA implementation does
-            return System.currentTimeMillis() / 1000L - Kernel32UtilFFM.querySystemUptime();
+            // No usable event log is configured
+            return 0L;
         }
-        // A zero result means "no boot event found"; every such path shares the uptime fallback below.
-        long bootTime = callInArenaLongOrDefault(arena -> {
+        return callInArenaLongOrDefault(arena -> {
             Optional<MemorySegment> hEventLogOpt = Advapi32FFM.OpenEventLog(arena, eventLog);
             if (hEventLogOpt.isEmpty()) {
                 LOG.warn("Unable to open system Event Log. Falling back to uptime.");
@@ -519,11 +519,6 @@ public final class Advapi32UtilFFM {
                 Advapi32FFM.CloseEventLog(hEventLog);
             }
         }, LOG, ERROR, "Exception while querying system boottime, fallback to boot time from uptime", 0L);
-        if (bootTime > 0) {
-            return bootTime;
-        }
-        // Fallback: approximate boot time from uptime
-        return System.currentTimeMillis() / 1000L - Kernel32UtilFFM.querySystemUptime();
     }
 
     /**

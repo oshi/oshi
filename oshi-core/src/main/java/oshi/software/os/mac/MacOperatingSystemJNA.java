@@ -24,8 +24,7 @@ import oshi.software.os.NetworkParams;
 import oshi.software.os.OSDesktopWindow;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OSSession;
-import oshi.util.ExecutingCommand;
-import oshi.util.ParseUtil;
+import oshi.util.driver.unix.KernBoottime;
 import oshi.util.platform.mac.SysctlUtil;
 
 /**
@@ -37,20 +36,9 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
 
     private static final long BOOTTIME;
     static {
-        try (CloseableTimeval tv = new CloseableTimeval()) {
-            if (!SysctlUtil.sysctl("kern.boottime", tv) || tv.tv_sec.longValue() == 0L) {
-                // Usually this works. If it doesn't, fall back to text parsing.
-                // Boot time will be the first consecutive string of digits.
-                BOOTTIME = ParseUtil
-                        .parseLongOrDefault(ExecutingCommand.getFirstAnswer("sysctl -n kern.boottime").split(",", -1)[0]
-                                .replaceAll("\\D", ""), System.currentTimeMillis() / 1000);
-            } else {
-                // tv now points to a 64-bit timeval structure for boot time.
-                // First 4 bytes are seconds, second 4 bytes are microseconds
-                // (we ignore)
-                BOOTTIME = tv.tv_sec.longValue();
-            }
-        }
+        // Usually the native call works. If it doesn't, fall back to the command.
+        long bootTime = nativeKernBoottime();
+        BOOTTIME = bootTime > 0L ? bootTime : KernBoottime.queryBootTime();
     }
 
     public MacOperatingSystemJNA() {
@@ -58,8 +46,19 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     }
 
     @Override
-    public long getSystemBootTime() {
+    protected long queryBootTime() {
         return BOOTTIME;
+    }
+
+    @Override
+    protected long queryKernBoottimeSeconds() {
+        return nativeKernBoottime();
+    }
+
+    private static long nativeKernBoottime() {
+        try (CloseableTimeval tv = new CloseableTimeval()) {
+            return SysctlUtil.sysctl("kern.boottime", tv) ? tv.tv_sec.longValue() : 0L;
+        }
     }
 
     @Override

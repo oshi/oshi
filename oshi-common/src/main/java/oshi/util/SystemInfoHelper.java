@@ -161,7 +161,8 @@ public final class SystemInfoHelper {
      */
     public static void printOperatingSystem(List<String> lines, final OperatingSystem os) {
         lines.add(String.valueOf(os));
-        lines.add("Booted: " + Instant.ofEpochSecond(os.getSystemBootTime()));
+        long bootTime = os.getSystemBootTime();
+        lines.add("Booted: " + (bootTime > 0L ? Instant.ofEpochSecond(bootTime) : Constants.UNKNOWN));
         lines.add("Uptime: " + FormatUtil.formatElapsedSecs(os.getSystemUptime()));
         lines.add("Running with" + (os.isElevated() ? "" : "out") + " elevated permissions.");
         lines.add("Sessions:");

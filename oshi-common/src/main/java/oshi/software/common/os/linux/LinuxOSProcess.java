@@ -404,7 +404,8 @@ public abstract class LinuxOSProcess extends AbstractOSProcess {
         this.voluntaryContextSwitches = ParseUtil.parseLongOrDefault(status.get("voluntary_ctxt_switches"), 0L);
         this.involuntaryContextSwitches = ParseUtil.parseLongOrDefault(status.get("nonvoluntary_ctxt_switches"), 0L);
 
-        this.upTime = now - startTime;
+        // An unknown start leaves the age unknown, which the CPU load methods report as no load
+        this.upTime = startTime > 0L ? now - startTime : 0L;
 
         // See man proc for how to parse /proc/[pid]/io
         this.bytesRead = ParseUtil.parseLongOrDefault(io.getOrDefault("read_bytes", ""), 0L);
@@ -436,13 +437,17 @@ public abstract class LinuxOSProcess extends AbstractOSProcess {
     /**
      * Calculates a process start time, which is always before the current time.
      *
-     * @param bootTime     boot time in seconds since the epoch
+     * @param bootTime     boot time in seconds since the epoch, or 0 if unknown
      * @param startJiffies start time after boot from {@code /proc/[pid]/stat}, in jiffies
      * @param hz           jiffies per second
      * @param now          the current time in milliseconds since the epoch
-     * @return the start time in milliseconds since the epoch
+     * @return the start time in milliseconds since the epoch, or 0 if the boot time is unknown
      */
     static long calculateStartTime(long bootTime, long startJiffies, long hz, long now) {
+        if (bootTime <= 0L) {
+            // The start is only known relative to the boot, so it is unknown too
+            return 0L;
+        }
         // Combine units to jiffies and convert to millijiffies before hz division to
         // avoid precision loss without having to cast
         long startTime = (bootTime * hz + startJiffies) * 1000L / hz;

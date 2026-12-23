@@ -48,8 +48,7 @@ import oshi.software.os.OSDesktopWindow;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OSProcess.State;
 import oshi.software.os.OSSession;
-import oshi.util.ExecutingCommand;
-import oshi.util.ParseUtil;
+import oshi.util.driver.unix.KernBoottime;
 
 /**
  * macOS, previously Mac OS X and later OS X) is a series of proprietary graphical operating systems developed and
@@ -62,23 +61,21 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
 
     private static final long BOOTTIME;
     static {
-        long bootTime = 0L;
+        // Usually the native call works. If it doesn't, fall back to the command.
+        long bootTime = nativeKernBoottime();
+        BOOTTIME = bootTime > 0L ? bootTime : KernBoottime.queryBootTime();
+    }
+
+    private static long nativeKernBoottime() {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment timeval = arena.allocate(TIMEVAL);
             if (SysctlUtilFFM.sysctl("kern.boottime", timeval)) {
-                bootTime = timeval.get(JAVA_LONG, 0L);
+                return timeval.get(JAVA_LONG, 0L);
             }
         } catch (Throwable _) {
-            // do nothing, the bootTime == 0 conditional will handle
+            // An unreadable sysctl is reported as unknown
         }
-        // Usually this works. If it doesn't, fall back to text parsing.
-        // Boot time will be the first consecutive string of digits.
-        if (bootTime == 0) {
-            bootTime = ParseUtil.parseLongOrDefault(
-                    ExecutingCommand.getFirstAnswer("sysctl -n kern.boottime").split(",", -1)[0].replaceAll("\\D", ""),
-                    System.currentTimeMillis() / 1000);
-        }
-        BOOTTIME = bootTime;
+        return 0L;
     }
 
     public MacOperatingSystemFFM() {
@@ -178,8 +175,13 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
     }
 
     @Override
-    public long getSystemBootTime() {
+    protected long queryBootTime() {
         return BOOTTIME;
+    }
+
+    @Override
+    protected long queryKernBoottimeSeconds() {
+        return nativeKernBoottime();
     }
 
     @Override

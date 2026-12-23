@@ -260,6 +260,19 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
      */
     protected abstract List<OSSession> queryWhoSessions();
 
+    /**
+     * Reads the boot time natively from the {@code kern.boottime} sysctl.
+     *
+     * @return the boot time in seconds since the epoch, or 0 if the sysctl cannot be read
+     */
+    protected abstract long queryKernBoottimeSeconds();
+
+    @Override
+    protected long queryUptime() {
+        // Read afresh each time: the kernel moves kern.boottime when the clock is set
+        return uptimeFromKernelBootTime(queryKernBoottimeSeconds());
+    }
+
     @Override
     protected int queryBitness(int jvmBitness) {
         if (jvmBitness == 64 || (this.major == 10 && this.minor > 6)) {
@@ -282,11 +295,6 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
         // Get oldest thread
         return getCurrentProcess().getThreadDetails().stream().sorted(Comparator.comparingLong(OSThread::getStartTime))
                 .findFirst().orElse(new MacOSThread(getProcessId()));
-    }
-
-    @Override
-    public long getSystemUptime() {
-        return System.currentTimeMillis() / 1000 - getSystemBootTime();
     }
 
     @Override

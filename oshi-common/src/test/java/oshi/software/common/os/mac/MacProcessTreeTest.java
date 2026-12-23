@@ -114,12 +114,12 @@ class MacProcessTreeTest {
         }
 
         @Override
-        public long getSystemUptime() {
+        protected long queryBootTime() {
             return 0L;
         }
 
         @Override
-        public long getSystemBootTime() {
+        protected long queryKernBoottimeSeconds() {
             return 0L;
         }
 

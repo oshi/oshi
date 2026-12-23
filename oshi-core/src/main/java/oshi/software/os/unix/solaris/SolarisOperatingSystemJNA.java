@@ -73,7 +73,7 @@ public class SolarisOperatingSystemJNA extends SolarisOperatingSystem {
 
     private static final long BOOTTIME = querySystemBootTime();
 
-    private final Supplier<Long> uptimeSupplier = Memoizer.memoize(SolarisOperatingSystemJNA::queryUptime,
+    private final Supplier<Long> uptimeSupplier = Memoizer.memoize(SolarisOperatingSystemJNA::querySnaptimeUptime,
             defaultExpiration());
 
     @Override
@@ -107,12 +107,12 @@ public class SolarisOperatingSystemJNA extends SolarisOperatingSystem {
     }
 
     @Override
-    public long getSystemUptime() {
+    protected long queryUptime() {
         return uptimeSupplier.get();
     }
 
     @Override
-    public long getSystemBootTime() {
+    protected long queryBootTime() {
         return BOOTTIME;
     }
 
@@ -129,10 +129,10 @@ public class SolarisOperatingSystemJNA extends SolarisOperatingSystem {
                 return KstatUtil.dataLookupLong(ksp, "boot_time");
             }
         }
-        return System.currentTimeMillis() / 1000L;
+        return 0L;
     }
 
-    private static long queryUptime() {
+    private static long querySnaptimeUptime() {
         if (HAS_KSTAT2) {
             Object[] results = KstatUtil.queryKstat2("kstat:/misc/unix/system_misc", "snaptime");
             if (results[0] != null) {

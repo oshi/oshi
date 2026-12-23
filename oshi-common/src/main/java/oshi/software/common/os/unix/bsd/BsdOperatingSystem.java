@@ -6,7 +6,6 @@ package oshi.software.common.os.unix.bsd;
 
 import static oshi.software.os.OSService.State.RUNNING;
 import static oshi.software.os.OSService.State.STOPPED;
-import static oshi.util.Memoizer.memoize;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -14,7 +13,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -40,8 +38,6 @@ import oshi.util.tuples.Pair;
 public abstract class BsdOperatingSystem extends AbstractOperatingSystem {
 
     private static final Logger LOG = LoggerFactory.getLogger(BsdOperatingSystem.class);
-
-    private final Supplier<Long> bootTime = memoize(this::queryBootTime);
 
     @Override
     public String queryManufacturer() {
@@ -92,16 +88,6 @@ public abstract class BsdOperatingSystem extends AbstractOperatingSystem {
             threads += ParseUtil.parseIntOrDefault(proc.trim(), 0);
         }
         return threads;
-    }
-
-    @Override
-    public long getSystemUptime() {
-        return System.currentTimeMillis() / 1000 - getSystemBootTime();
-    }
-
-    @Override
-    public long getSystemBootTime() {
-        return bootTime.get();
     }
 
     @Override
@@ -164,30 +150,10 @@ public abstract class BsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Parses the boot time (seconds since the epoch) from the {@code sysctl -n kern.boottime} command output. Used as a
-     * fallback by the BSD subclasses when the native {@code kern.boottime} sysctl is unavailable.
-     *
-     * @return the boot time in seconds, or the current time if it can't be parsed
-     */
-    protected static long queryBootTimeFromCommand() {
-        // Boot time will be the first consecutive string of digits.
-        return ParseUtil.parseLongOrDefault(
-                ExecutingCommand.getFirstAnswer("sysctl -n kern.boottime").split(",", -1)[0].replaceAll("\\D", ""),
-                System.currentTimeMillis() / 1000);
-    }
-
-    /**
      * Enumerates processes (or a single process when {@code pid >= 0}) via the platform's {@code ps} command.
      *
      * @param pid the process ID, or {@code -1} for all processes
      * @return the process list
      */
     protected abstract List<OSProcess> getProcessListFromPS(int pid);
-
-    /**
-     * Queries the system boot time in seconds since the epoch.
-     *
-     * @return the boot time in seconds
-     */
-    protected abstract long queryBootTime();
 }
