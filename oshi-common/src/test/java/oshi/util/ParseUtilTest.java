@@ -1136,7 +1136,7 @@ class ParseUtilTest {
 
     @Test
     void parseByteArrayToStringMap() {
-        byte[] bytes = "foo=1 bar=2".getBytes(StandardCharsets.US_ASCII);
+        byte[] bytes = "foo=1 bar=2\0".getBytes(StandardCharsets.US_ASCII);
         bytes[5] = 0;
         Map<String, String> map = ParseUtil.parseByteArrayToStringMap(bytes);
         assertThat(map.keySet(), containsInAnyOrder("foo", "bar"));
@@ -1151,7 +1151,7 @@ class ParseUtilTest {
         assertThat(map.get("foo"), is("1"));
         assertThat(map.get("bar"), is(""));
 
-        bytes = "foo=1 bar=2".getBytes(StandardCharsets.US_ASCII);
+        bytes = "foo=1 bar=2\0".getBytes(StandardCharsets.US_ASCII);
         bytes[5] = 0;
         bytes[6] = 0;
         map = ParseUtil.parseByteArrayToStringMap(bytes);
@@ -1178,15 +1178,20 @@ class ParseUtilTest {
         assertThat(map, anEmptyMap());
 
         // Nor is an entry with nothing before '='
-        bytes = "=foo\0bar=1".getBytes(StandardCharsets.US_ASCII);
+        bytes = "=foo\0bar=1\0".getBytes(StandardCharsets.US_ASCII);
         map = ParseUtil.parseByteArrayToStringMap(bytes);
         assertThat(map.keySet(), contains("bar"));
         assertThat(map.values(), contains("1"));
+
+        // A final entry with no terminating null may be cut short, so it is left out
+        bytes = "foo=1\0bar=2".getBytes(StandardCharsets.US_ASCII);
+        map = ParseUtil.parseByteArrayToStringMap(bytes);
+        assertThat(map.keySet(), contains("foo"));
     }
 
     @Test
     void parseCharArrayToStringMap() {
-        char[] chars = "foo=1 bar=2".toCharArray();
+        char[] chars = "foo=1 bar=2\0".toCharArray();
         chars[5] = 0;
         Map<String, String> map = ParseUtil.parseCharArrayToStringMap(chars);
         assertThat(map.keySet(), containsInAnyOrder("foo", "bar"));
@@ -1201,7 +1206,7 @@ class ParseUtilTest {
         assertThat(map.get("foo"), is("1"));
         assertThat(map.get("bar"), is(""));
 
-        chars = "foo=1 bar=2".toCharArray();
+        chars = "foo=1 bar=2\0".toCharArray();
         chars[5] = 0;
         chars[6] = 0;
         map = ParseUtil.parseCharArrayToStringMap(chars);
@@ -1228,10 +1233,15 @@ class ParseUtilTest {
         assertThat(map, anEmptyMap());
 
         // Nor is an entry with nothing before '=', such as the hidden "=C:=C:\\Users" entries on Windows
-        chars = "=C:=C:\\Users\0bar=1".toCharArray();
+        chars = "=C:=C:\\Users\0bar=1\0".toCharArray();
         map = ParseUtil.parseCharArrayToStringMap(chars);
         assertThat(map.keySet(), contains("bar"));
         assertThat(map.values(), contains("1"));
+
+        // A final entry with no terminating null may be cut short, so it is left out
+        chars = "foo=1\0bar=2".toCharArray();
+        map = ParseUtil.parseCharArrayToStringMap(chars);
+        assertThat(map.keySet(), contains("foo"));
     }
 
     @Test
