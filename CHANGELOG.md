@@ -24,7 +24,7 @@
 * [#4045](https://github.com/oshi/oshi/pull/4045): Fixed `getInstalledApplications()` on macOS showing XML escapes such as `&amp;` in an application's Get Info String, and joining its lines without a break - [@dbwiddis](https://github.com/dbwiddis).
 * [#4046](https://github.com/oshi/oshi/pull/4046): On Windows, a WMI query that fails with an unexpected COM error is logged as a one-line warning giving the error code and message, without a stack trace, and the FFM implementation no longer logs a warning with a stack trace when a registry string array cannot be read - [@dbwiddis](https://github.com/dbwiddis).
 * [#4047](https://github.com/oshi/oshi/pull/4047): Fixed `getSystemBootTime()` on Windows with the FFM implementation ignoring the event log service's start event, so with Fast Startup it could report an earlier boot than the JNA implementation - [@dbwiddis](https://github.com/dbwiddis).
-* [#4049](https://github.com/oshi/oshi/pull/4049): Fixed battery capacity from `getPowerSources()` on OpenBSD and NetBSD, and `HWDiskStore.getTransferTime()` on FreeBSD, OpenBSD and NetBSD, reading one low for some decimals; FreeBSD and NetBSD disk byte counts are now rounded rather than truncated ([#4042](https://github.com/oshi/oshi/issues/4042)) - [@enezmeric](https://github.com/enezmeric).
+* [#4049](https://github.com/oshi/oshi/pull/4049): Fixed battery capacity from `getPowerSources()` on OpenBSD, and `HWDiskStore.getTransferTime()` on FreeBSD, OpenBSD and NetBSD, reading one low for some decimals; FreeBSD and NetBSD disk byte counts are now rounded rather than truncated ([#4042](https://github.com/oshi/oshi/issues/4042)) - [@enezmeric](https://github.com/enezmeric).
 
 # 7.9.0 (2026-12-13)
 
