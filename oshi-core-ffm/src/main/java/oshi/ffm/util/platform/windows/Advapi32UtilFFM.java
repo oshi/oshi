@@ -139,7 +139,7 @@ public final class Advapi32UtilFFM {
 
             List<String> keys = new ArrayList<>(subKeyCount);
             for (int i = 0; i < subKeyCount; i++) {
-                MemorySegment nameBuf = arena.allocate((maxNameLen + 1) * 2);
+                MemorySegment nameBuf = arena.allocate((maxNameLen + 1L) * 2L);
                 MemorySegment nameLen = arena.allocate(JAVA_INT);
                 nameLen.set(JAVA_INT, 0, maxNameLen + 1);
 

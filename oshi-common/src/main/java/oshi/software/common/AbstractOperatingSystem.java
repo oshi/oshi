@@ -255,9 +255,11 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
 
         private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
-        // The uptime at the anchor, in nanoseconds, or negative before any value is known
+        // The uptime at the anchor, in nanoseconds, or 0 before any value is known: an anchored uptime is always at
+        // least one second. The field keeps its default value until the first anchor, so that the class needs no
+        // initializer for another thread to see
         @GuardedBy("this")
-        private long anchorUptimeNanos = -1L;
+        private long anchorUptimeNanos;
         @GuardedBy("this")
         private long anchorTicks;
         // Whether the independent source has ever answered
@@ -305,7 +307,7 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
             } else if (!independent) {
                 uptime = fromBootTime;
             }
-            long floorNanos = anchorUptimeNanos < 0L ? -1L : anchorUptimeNanos + Math.max(0L, ticks - anchorTicks);
+            long floorNanos = anchorUptimeNanos == 0L ? -1L : anchorUptimeNanos + Math.max(0L, ticks - anchorTicks);
             if (uptime > 0L && uptime * NANOS_PER_SECOND >= floorNanos) {
                 anchorUptimeNanos = uptime * NANOS_PER_SECOND;
                 anchorTicks = ticks;
