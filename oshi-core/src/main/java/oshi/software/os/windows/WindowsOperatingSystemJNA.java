@@ -240,7 +240,8 @@ public class WindowsOperatingSystemJNA extends WindowsOperatingSystem {
                     BootEventSelector selector = new BootEventSelector();
                     while (iter.hasNext()) {
                         EventLogRecord logRecord = iter.next();
-                        if (selector.offer(logRecord.getEventId(), logRecord.getRecord().TimeGenerated.longValue())) {
+                        if (selector.offer(logRecord.getInstanceId(),
+                                logRecord.getRecord().TimeGenerated.longValue())) {
                             break;
                         }
                     }
