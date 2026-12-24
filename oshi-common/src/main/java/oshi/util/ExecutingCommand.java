@@ -182,12 +182,13 @@ public final class ExecutingCommand {
             // Ensure all resources are released
             if (p != null) {
                 destroyProcess(p);
-            }
-            // One still running has not been stopped by the timeout yet, which only an interrupted read gets ahead of.
-            // Its stop is left scheduled, since destroyProcess only asks it to end and a command that ignores that
-            // would otherwise outlive the limit it was given: cancelling here would drop the forced stop behind it
-            if (timer != null && (p == null || !p.isAlive())) {
-                timer.cancel(false);
+                // One still running has not been stopped by the timeout yet, which only an interrupted read gets ahead
+                // of. Its stop is left scheduled, since destroyProcess only asks it to end and a command that ignores
+                // that would otherwise outlive the limit it was given: cancelling here would drop the forced stop
+                // behind it. A timer exists only once the command has started.
+                if (timer != null && !p.isAlive()) {
+                    timer.cancel(false);
+                }
             }
         }
         return null;
