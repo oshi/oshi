@@ -136,6 +136,12 @@ class MacOSProcessTest {
         byte[] emptyArg = procargs(2, EXEC, "", "MallocNanoZone=1", "B=2", "", "ptr_munge=");
         env = MacOSProcess.parseProcArgs(emptyArg, emptyArg.length).getB();
         assertThat("after an empty argument", env, is(aMapWithSize(2)));
+
+        // Nor is an empty string between two variables
+        byte[] emptyEntry = procargs(1, EXEC, "A=1", "", "MallocNanoZone=1", "B=2", "", "ptr_munge=");
+        env = MacOSProcess.parseProcArgs(emptyEntry, emptyEntry.length).getB();
+        assertThat("after an empty variable", env, is(aMapWithSize(3)));
+        assertThat("MallocNanoZone", env, hasEntry("MallocNanoZone", "1"));
     }
 
     /**

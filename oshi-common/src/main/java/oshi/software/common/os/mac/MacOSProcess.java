@@ -68,8 +68,8 @@ public abstract class MacOSProcess extends AbstractOSProcess {
     // ptr_munge and main_stack remain.
     private static final Pattern KERNEL_STRING = Pattern
             .compile("(?:pfz|stack_guard|malloc_entropy|ptr_munge|main_stack)=(?:0x.*)?");
-    // The kernel may add this one after pfz=, which the process clears. Users can set the same variable, so it only
-    // counts as a kernel string after an empty string.
+    // The kernel may add this one between pfz=, which the process clears, and the strings above. Users can set the same
+    // variable, so it only counts as a kernel string after an empty string and before another kernel string.
     private static final String KERNEL_NANO_ZONE = "MallocNanoZone=1";
 
     protected final int majorVersion;
@@ -330,7 +330,8 @@ public abstract class MacOSProcess extends AbstractOSProcess {
                         break;
                     }
                     String entry = decode(procargs, offset, end);
-                    if (KERNEL_STRING.matcher(entry).matches() || KERNEL_NANO_ZONE.equals(entry) && offset - gap > 1) {
+                    if (KERNEL_STRING.matcher(entry).matches() || (KERNEL_NANO_ZONE.equals(entry) && offset - gap > 1
+                            && isKernelStringNext(procargs, end, limit))) {
                         // The environment ends here
                         break;
                     }
@@ -343,6 +344,19 @@ public abstract class MacOSProcess extends AbstractOSProcess {
             }
         }
         return new Pair<>(Collections.unmodifiableList(args), Collections.unmodifiableMap(env));
+    }
+
+    /**
+     * Returns whether the first complete entry after {@code from} is a kernel string. If there is none, the reported
+     * size cut through the kernel strings, which always end the buffer.
+     */
+    private static boolean isKernelStringNext(byte[] buf, int from, int limit) {
+        int start = from;
+        while (start < limit && buf[start] == 0) {
+            start++;
+        }
+        int end = nextNull(buf, start, limit);
+        return end == limit || KERNEL_STRING.matcher(decode(buf, start, end)).matches();
     }
 
     /**
