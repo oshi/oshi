@@ -68,6 +68,9 @@ public abstract class MacOSProcess extends AbstractOSProcess {
     // ptr_munge and main_stack remain.
     private static final Pattern KERNEL_STRING = Pattern
             .compile("(?:pfz|stack_guard|malloc_entropy|ptr_munge|main_stack)=(?:0x.*)?");
+    // The kernel may add this one after pfz=, which the process clears. Users can set the same variable, so it only
+    // counts as a kernel string after an empty string.
+    private static final String KERNEL_NANO_ZONE = "MallocNanoZone=1";
 
     protected final int majorVersion;
     protected final int minorVersion;
@@ -314,6 +317,7 @@ public abstract class MacOSProcess extends AbstractOSProcess {
                 }
                 // The environment entries follow, separated by nulls
                 while (offset < limit) {
+                    int gap = offset;
                     while (offset < limit && procargs[offset] == 0) {
                         offset++;
                     }
@@ -326,7 +330,7 @@ public abstract class MacOSProcess extends AbstractOSProcess {
                         break;
                     }
                     String entry = decode(procargs, offset, end);
-                    if (KERNEL_STRING.matcher(entry).matches()) {
+                    if (KERNEL_STRING.matcher(entry).matches() || KERNEL_NANO_ZONE.equals(entry) && offset - gap > 1) {
                         // The environment ends here
                         break;
                     }

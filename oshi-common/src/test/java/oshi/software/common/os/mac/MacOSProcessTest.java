@@ -118,6 +118,27 @@ class MacOSProcessTest {
     }
 
     /**
+     * The kernel's MallocNanoZone=1 must not replace the value the process was given.
+     */
+    @Test
+    void testKernelNanoZoneIsNotEnvironment() {
+        byte[] buf = procargs(1, EXEC, "MallocNanoZone=0", "B=2", "", "", "MallocNanoZone=1", "", "ptr_munge=");
+        Map<String, String> env = MacOSProcess.parseProcArgs(buf, buf.length).getB();
+        assertThat("environment", env, is(aMapWithSize(2)));
+        assertThat("MallocNanoZone", env, hasEntry("MallocNanoZone", "0"));
+
+        byte[] user = procargs(1, EXEC, "A=1", "MallocNanoZone=1", "B=2", "", "ptr_munge=");
+        env = MacOSProcess.parseProcArgs(user, user.length).getB();
+        assertThat("user variable", env, is(aMapWithSize(3)));
+        assertThat("MallocNanoZone", env, hasEntry("MallocNanoZone", "1"));
+
+        // An empty last argument is not the empty string that pfz= leaves
+        byte[] emptyArg = procargs(2, EXEC, "", "MallocNanoZone=1", "B=2", "", "ptr_munge=");
+        env = MacOSProcess.parseProcArgs(emptyArg, emptyArg.length).getB();
+        assertThat("after an empty argument", env, is(aMapWithSize(2)));
+    }
+
+    /**
      * Neither an empty string between two variables nor a variable that shares its name with a kernel string ends the
      * environment.
      */
