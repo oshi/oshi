@@ -34,7 +34,6 @@
 * [#4052](https://github.com/oshi/oshi/pull/4052): Fixed `getCpuTemperature()` on Linux reporting a below-zero Raspberry Pi firmware temperature, such as `-5.2` from `temp=-5.2'C`, as positive, and `getCpuVoltage()` returning 0 when that temperature is exactly 0 ([#4042](https://github.com/oshi/oshi/issues/4042)) - [@abhilashp44](https://github.com/abhilashp44).
 * [#4053](https://github.com/oshi/oshi/pull/4053): Fixed `getGraphicsCards()` and `getSoundCards()` on Windows throwing an exception when a device's registry entry cannot be read; that device is now skipped and the rest are returned ([#4042](https://github.com/oshi/oshi/issues/4042)) - [@abhilashp44](https://github.com/abhilashp44).
 * [#4054](https://github.com/oshi/oshi/pull/4054): Fixed `ParseUtil.parseByteArrayToStringMap()` and `parseCharArrayToStringMap()` keeping a final entry that has no terminating null and may be cut short, such as a truncated environment variable; `getEnvironmentVariables()` now drops it as macOS already did ([#4042](https://github.com/oshi/oshi/issues/4042)) - [@enezmeric](https://github.com/enezmeric).
-* [#4058](https://github.com/oshi/oshi/pull/4058): Fixed `OSProcess.getEnvironmentVariables()` on macOS including strings the kernel passes to the dynamic linker, such as `executable_file` and `ptr_munge` - [@DaniilPak](https://github.com/DaniilPak).
 
 # 7.9.0 (2026-12-13)
 

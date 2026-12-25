@@ -15,6 +15,8 @@ import static org.hamcrest.Matchers.is;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -94,27 +96,84 @@ class MacOSProcessTest {
         assertThat("FOO", result.getB(), hasEntry("FOO", "bar"));
     }
 
+    /** The strings the kernel adds after the environment, as they are before the process clears the first ones. */
+    private static final List<String> KERNEL_STRINGS = List.of("pfz=0xfffffc4b0", "stack_guard=0xd8c2f1a07b3e0051",
+            "malloc_entropy=0x9f3c51e2a7b8d604,0x41d2e6b7980f3c5a", "ptr_munge=0x6b1f09d3c8e5a274",
+            "main_stack=0x16f0e4000,0x7fc000,0x16b0e4000,0x4000000", "executable_file=0x1a0100000e,0xb555512",
+            "dyld_file=0x1a0100000e,0xfffffff0011b3a7", "th_port=0x103");
+
     /**
-     * The kernel puts strings for the dynamic linker after the environment. The process clears the first ones at
-     * startup, which leaves empty strings in their place.
+     * Returns the environment followed by the kernel's strings as they are once the process has cleared the first ones:
+     * zeroed in place, which leaves as many nulls, but for the anchors only their values.
      */
+    private static String[] withClearedKernelStrings(String... env) {
+        List<String> entries = new ArrayList<>(List.of(env));
+        for (String kernelString : KERNEL_STRINGS) {
+            boolean anchor = kernelString.startsWith("ptr_munge=") || kernelString.startsWith("main_stack=");
+            entries.add(cleared(kernelString, anchor ? kernelString.indexOf('=') + 1 : 0));
+        }
+        return entries.toArray(new String[0]);
+    }
+
+    private static String cleared(String kernelString, int from) {
+        return kernelString.substring(0, from) + "\0".repeat(kernelString.length() - from);
+    }
+
+    /** Returns the environment followed by the kernel's strings as they are before the process has cleared any. */
+    private static String[] withKernelStrings(String... env) {
+        List<String> entries = new ArrayList<>(List.of(env));
+        entries.addAll(KERNEL_STRINGS);
+        return entries.toArray(new String[0]);
+    }
+
+    private static Map<String, String> parseEnv(String... entries) {
+        List<String> all = new ArrayList<>(List.of(EXEC));
+        all.addAll(List.of(entries));
+        byte[] buf = procargs(1, all.toArray(new String[0]));
+        return MacOSProcess.parseProcArgs(buf, buf.length).getB();
+    }
+
     @Test
     void testKernelStringsAreNotEnvironment() {
-        byte[] buf = procargs(1, EXEC, "FOO=bar", "EMPTY=", "", "", "ptr_munge=", "", "main_stack=", "",
-                "executable_file=0x1a0100000e,0xb555512", "th_port=");
-        Map<String, String> env = MacOSProcess.parseProcArgs(buf, buf.length).getB();
-        assertThat("environment", env, is(aMapWithSize(2)));
-        assertThat("FOO", env, hasEntry("FOO", "bar"));
-        assertThat("EMPTY", env, hasEntry("EMPTY", ""));
+        Map<String, String> expected = Map.of("FOO", "bar", "EMPTY", "");
+        assertThat("cleared", parseEnv(withClearedKernelStrings("FOO=bar", "EMPTY=")), is(expected));
+        assertThat("not cleared yet", parseEnv(withKernelStrings("FOO=bar", "EMPTY=")), is(expected));
+        assertThat("no environment, cleared", parseEnv(withClearedKernelStrings()), is(anEmptyMap()));
+        assertThat("no environment, not cleared yet", parseEnv(withKernelStrings()), is(anEmptyMap()));
 
-        byte[] noEnv = procargs(1, EXEC, "", "", "ptr_munge=", "", "main_stack=");
-        assertThat("no environment", MacOSProcess.parseProcArgs(noEnv, noEnv.length).getB(), is(anEmptyMap()));
+        // Only pfz is cleared so far
+        String[] entries = withKernelStrings("FOO=bar", "EMPTY=");
+        entries[2] = cleared(entries[2], 0);
+        assertThat("partly cleared", parseEnv(entries), is(expected));
+    }
 
-        // Read before the process has cleared them, with no alignment padding in front
-        byte[] starting = procargs(1, EXEC, "A=xxxx", "pfz=0xffff94000", "stack_guard=0xe1", "ptr_munge=0x1");
-        env = MacOSProcess.parseProcArgs(starting, starting.length).getB();
-        assertThat("starting process", env, is(aMapWithSize(1)));
-        assertThat("A", env, hasEntry("A", "xxxx"));
+    /**
+     * macOS versions before 10.14 have no ptr_munge.
+     */
+    @Test
+    void testKernelStringsWithoutPtrMunge() {
+        List<String> cleared = new ArrayList<>(List.of(withClearedKernelStrings("A=1", "main_stack=", "B=2")));
+        cleared.removeIf(entry -> entry.startsWith("ptr_munge="));
+        assertThat("cleared", parseEnv(cleared.toArray(new String[0])),
+                is(Map.of("A", "1", "main_stack", "", "B", "2")));
+
+        assertThat("no anchor", parseEnv("A=1", "pfz=0x1", "stack_guard=0x1"),
+                is(Map.of("A", "1", "pfz", "0x1", "stack_guard", "0x1")));
+    }
+
+    /**
+     * A variable that looks like a kernel string does not cut off the variables after it.
+     */
+    @Test
+    void testVariablesThatLookLikeKernelStrings() {
+        assertThat("pfz", parseEnv(withClearedKernelStrings("A=1", "pfz=0x1", "B=2")),
+                is(Map.of("A", "1", "pfz", "0x1", "B", "2")));
+        assertThat("pfz, not cleared yet", parseEnv(withKernelStrings("A=1", "pfz=0x1", "B=2")),
+                is(Map.of("A", "1", "pfz", "0x1", "B", "2")));
+        assertThat("ptr_munge", parseEnv(withClearedKernelStrings("A=1", "ptr_munge=", "B=2")),
+                is(Map.of("A", "1", "ptr_munge", "", "B", "2")));
+        assertThat("empty entry", parseEnv(withClearedKernelStrings("A=1", "", "B=2", "pfz=application")),
+                is(Map.of("A", "1", "B", "2", "pfz", "application")));
     }
 
     /**
@@ -122,40 +181,32 @@ class MacOSProcessTest {
      */
     @Test
     void testKernelNanoZoneIsNotEnvironment() {
-        byte[] buf = procargs(1, EXEC, "MallocNanoZone=0", "B=2", "", "", "MallocNanoZone=1", "", "ptr_munge=");
-        Map<String, String> env = MacOSProcess.parseProcArgs(buf, buf.length).getB();
-        assertThat("environment", env, is(aMapWithSize(2)));
-        assertThat("MallocNanoZone", env, hasEntry("MallocNanoZone", "0"));
+        List<String> cleared = new ArrayList<>(List.of(withClearedKernelStrings("MallocNanoZone=0", "B=2")));
+        // It follows pfz, which comes after the two variables
+        cleared.add(3, "MallocNanoZone=1");
+        assertThat("cleared", parseEnv(cleared.toArray(new String[0])), is(Map.of("MallocNanoZone", "0", "B", "2")));
 
-        byte[] user = procargs(1, EXEC, "A=1", "MallocNanoZone=1", "B=2", "", "ptr_munge=");
-        env = MacOSProcess.parseProcArgs(user, user.length).getB();
-        assertThat("user variable", env, is(aMapWithSize(3)));
-        assertThat("MallocNanoZone", env, hasEntry("MallocNanoZone", "1"));
-
-        // An empty last argument is not the empty string that pfz= leaves
-        byte[] emptyArg = procargs(2, EXEC, "", "MallocNanoZone=1", "B=2", "", "ptr_munge=");
-        env = MacOSProcess.parseProcArgs(emptyArg, emptyArg.length).getB();
-        assertThat("after an empty argument", env, is(aMapWithSize(2)));
-
-        // Nor is an empty string between two variables
-        byte[] emptyEntry = procargs(1, EXEC, "A=1", "", "MallocNanoZone=1", "B=2", "", "ptr_munge=");
-        env = MacOSProcess.parseProcArgs(emptyEntry, emptyEntry.length).getB();
-        assertThat("after an empty variable", env, is(aMapWithSize(3)));
-        assertThat("MallocNanoZone", env, hasEntry("MallocNanoZone", "1"));
+        List<String> starting = new ArrayList<>(List.of(withKernelStrings("MallocNanoZone=0", "B=2")));
+        starting.add(3, "MallocNanoZone=1");
+        assertThat("not cleared yet", parseEnv(starting.toArray(new String[0])),
+                is(Map.of("MallocNanoZone", "0", "B", "2")));
     }
 
-    /**
-     * Neither an empty string between two variables nor a variable that shares its name with a kernel string ends the
-     * environment.
-     */
     @Test
-    void testEnvironmentContinuesUntilKernelStrings() {
-        byte[] buf = procargs(1, EXEC, "A=1", "", "B=2", "pfz=application", "C=3", "", "ptr_munge=", "", "main_stack=");
-        Map<String, String> env = MacOSProcess.parseProcArgs(buf, buf.length).getB();
-        assertThat("environment", env, is(aMapWithSize(4)));
-        assertThat("B", env, hasEntry("B", "2"));
-        assertThat("pfz", env, hasEntry("pfz", "application"));
-        assertThat("C", env, hasEntry("C", "3"));
+    void testUserNanoZoneIsEnvironment() {
+        Map<String, String> expected = Map.of("A", "1", "MallocNanoZone", "1");
+        assertThat("last variable", parseEnv(withClearedKernelStrings("A=1", "MallocNanoZone=1")), is(expected));
+        assertThat("after an empty entry", parseEnv(withClearedKernelStrings("A=1", "", "MallocNanoZone=1")),
+                is(expected));
+        assertThat("first variable", parseEnv(withClearedKernelStrings("MallocNanoZone=1", "A=1")), is(expected));
+
+        // Empty arguments in front of it are not the nulls that pfz leaves
+        List<String> entries = new ArrayList<>(List.of(EXEC));
+        entries.addAll(Collections.nCopies(10, ""));
+        entries.addAll(List.of(withClearedKernelStrings("MallocNanoZone=1")));
+        byte[] buf = procargs(11, entries.toArray(new String[0]));
+        assertThat("after empty arguments", MacOSProcess.parseProcArgs(buf, buf.length).getB(),
+                is(Map.of("MallocNanoZone", "1")));
     }
 
     /**
