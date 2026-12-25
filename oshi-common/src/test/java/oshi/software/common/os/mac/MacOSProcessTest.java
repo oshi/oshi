@@ -95,6 +95,29 @@ class MacOSProcessTest {
     }
 
     /**
+     * The kernel puts strings for the dynamic linker after the environment. The process clears the first ones at
+     * startup, which leaves empty strings in their place.
+     */
+    @Test
+    void testKernelStringsAreNotEnvironment() {
+        byte[] buf = procargs(1, EXEC, "FOO=bar", "EMPTY=", "", "", "ptr_munge=", "", "main_stack=", "",
+                "executable_file=0x1a0100000e,0xb555512", "th_port=");
+        Map<String, String> env = MacOSProcess.parseProcArgs(buf, buf.length).getB();
+        assertThat("environment", env, is(aMapWithSize(2)));
+        assertThat("FOO", env, hasEntry("FOO", "bar"));
+        assertThat("EMPTY", env, hasEntry("EMPTY", ""));
+
+        byte[] noEnv = procargs(1, EXEC, "", "", "ptr_munge=", "", "main_stack=");
+        assertThat("no environment", MacOSProcess.parseProcArgs(noEnv, noEnv.length).getB(), is(anEmptyMap()));
+
+        // Read before the process has cleared them, with no alignment padding in front
+        byte[] starting = procargs(1, EXEC, "A=xxxx", "pfz=0xffff94000", "stack_guard=0xe1", "ptr_munge=0x1");
+        env = MacOSProcess.parseProcArgs(starting, starting.length).getB();
+        assertThat("starting process", env, is(aMapWithSize(1)));
+        assertThat("A", env, hasEntry("A", "xxxx"));
+    }
+
+    /**
      * An empty string is a legal argv entry. Treating its terminator as padding would both drop it and shift an
      * environment entry into the argument list.
      */

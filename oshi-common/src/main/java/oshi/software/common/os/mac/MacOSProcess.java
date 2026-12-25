@@ -15,10 +15,13 @@ import static oshi.util.Memoizer.memoize;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
@@ -61,6 +64,11 @@ public abstract class MacOSProcess extends AbstractOSProcess {
     private static final int SIDL = 4; // intermediate state in process creation
     private static final int SZOMB = 5; // intermediate state in process termination
     private static final int SSTOP = 6; // process being traced
+
+    // The first strings the kernel adds after the environment, see exec_add_apple_strings() in XNU's kern_exec.c.
+    // The process clears some of them at startup, but ptr_munge= always remains.
+    private static final Set<String> KERNEL_STRINGS = new HashSet<>(
+            Arrays.asList("pfz", "stack_guard", "malloc_entropy", "ptr_munge"));
 
     protected final int majorVersion;
     protected final int minorVersion;
@@ -268,7 +276,8 @@ public abstract class MacOSProcess extends AbstractOSProcess {
      * <p>
      * The buffer holds an {@code int} argument count, a null-terminated {@code exec_path} string, null padding, then
      * exactly that many contiguous null-terminated arguments (the first of which repeats {@code exec_path}), then the
-     * null-terminated environment entries.
+     * null-terminated environment entries. After those come strings the kernel passes to the dynamic linker, which are
+     * not part of the environment.
      *
      * @param procargs the raw sysctl buffer
      * @param size     the number of valid bytes in {@code procargs}, as reported by the sysctl
@@ -304,14 +313,12 @@ public abstract class MacOSProcess extends AbstractOSProcess {
                     args.add(decode(procargs, offset, end));
                     offset = end + 1;
                 }
-                // The environment entries follow, separated by nulls
-                while (offset < limit) {
-                    while (offset < limit && procargs[offset] == 0) {
-                        offset++;
-                    }
-                    if (offset >= limit) {
-                        break;
-                    }
+                // A process that rewrites its own title, as Node.js can, may leave nulls before the environment
+                while (offset < limit && procargs[offset] == 0) {
+                    offset++;
+                }
+                // The environment entries are contiguous. An empty string or the first kernel string ends them.
+                while (offset < limit && procargs[offset] != 0) {
                     int end = nextNull(procargs, offset, limit);
                     if (end == limit) {
                         // Unterminated, as above: a truncated value is worse than a missing one
@@ -320,9 +327,13 @@ public abstract class MacOSProcess extends AbstractOSProcess {
                     String entry = decode(procargs, offset, end);
                     int idx = entry.indexOf('=');
                     if (idx > 0) {
-                        env.put(entry.substring(0, idx), entry.substring(idx + 1));
+                        String name = entry.substring(0, idx);
+                        if (KERNEL_STRINGS.contains(name)) {
+                            break;
+                        }
+                        env.put(name, entry.substring(idx + 1));
                     }
-                    offset = end;
+                    offset = end + 1;
                 }
             }
         }
