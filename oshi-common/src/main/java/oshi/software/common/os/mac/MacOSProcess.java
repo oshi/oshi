@@ -15,16 +15,14 @@ import static oshi.util.Memoizer.memoize;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -66,9 +64,10 @@ public abstract class MacOSProcess extends AbstractOSProcess {
     private static final int SSTOP = 6; // process being traced
 
     // The first strings the kernel adds after the environment, see exec_add_apple_strings() in XNU's kern_exec.c.
-    // The process clears some of them at startup, but ptr_munge= always remains.
-    private static final Set<String> KERNEL_STRINGS = new HashSet<>(
-            Arrays.asList("pfz", "stack_guard", "malloc_entropy", "ptr_munge"));
+    // Their values are hex numbers. The process clears some of the strings and values at startup, but the names
+    // ptr_munge and main_stack remain.
+    private static final Pattern KERNEL_STRING = Pattern
+            .compile("(?:pfz|stack_guard|malloc_entropy|ptr_munge|main_stack)=(?:0x.*)?");
 
     protected final int majorVersion;
     protected final int minorVersion;
@@ -313,27 +312,29 @@ public abstract class MacOSProcess extends AbstractOSProcess {
                     args.add(decode(procargs, offset, end));
                     offset = end + 1;
                 }
-                // A process that rewrites its own title, as Node.js can, may leave nulls before the environment
-                while (offset < limit && procargs[offset] == 0) {
-                    offset++;
-                }
-                // The environment entries are contiguous. An empty string or the first kernel string ends them.
-                while (offset < limit && procargs[offset] != 0) {
+                // The environment entries follow, separated by nulls
+                while (offset < limit) {
+                    while (offset < limit && procargs[offset] == 0) {
+                        offset++;
+                    }
+                    if (offset >= limit) {
+                        break;
+                    }
                     int end = nextNull(procargs, offset, limit);
                     if (end == limit) {
                         // Unterminated, as above: a truncated value is worse than a missing one
                         break;
                     }
                     String entry = decode(procargs, offset, end);
+                    if (KERNEL_STRING.matcher(entry).matches()) {
+                        // The environment ends here
+                        break;
+                    }
                     int idx = entry.indexOf('=');
                     if (idx > 0) {
-                        String name = entry.substring(0, idx);
-                        if (KERNEL_STRINGS.contains(name)) {
-                            break;
-                        }
-                        env.put(name, entry.substring(idx + 1));
+                        env.put(entry.substring(0, idx), entry.substring(idx + 1));
                     }
-                    offset = end + 1;
+                    offset = end;
                 }
             }
         }

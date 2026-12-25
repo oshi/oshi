@@ -118,6 +118,20 @@ class MacOSProcessTest {
     }
 
     /**
+     * Neither an empty string between two variables nor a variable that shares its name with a kernel string ends the
+     * environment.
+     */
+    @Test
+    void testEnvironmentContinuesUntilKernelStrings() {
+        byte[] buf = procargs(1, EXEC, "A=1", "", "B=2", "pfz=application", "C=3", "", "ptr_munge=", "", "main_stack=");
+        Map<String, String> env = MacOSProcess.parseProcArgs(buf, buf.length).getB();
+        assertThat("environment", env, is(aMapWithSize(4)));
+        assertThat("B", env, hasEntry("B", "2"));
+        assertThat("pfz", env, hasEntry("pfz", "application"));
+        assertThat("C", env, hasEntry("C", "3"));
+    }
+
+    /**
      * An empty string is a legal argv entry. Treating its terminator as padding would both drop it and shift an
      * environment entry into the argument list.
      */
