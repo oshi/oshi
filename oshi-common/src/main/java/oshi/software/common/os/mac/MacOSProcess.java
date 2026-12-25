@@ -377,14 +377,12 @@ public abstract class MacOSProcess extends AbstractOSProcess {
         // Drop the strings between the environment and the anchor that the process has not cleared, each at most once
         for (int i = KERNEL_STRINGS_BEFORE_ANCHOR.size() - 1; i >= 0 && size > 0; i--) {
             String kernelString = KERNEL_STRINGS_BEFORE_ANCHOR.get(i);
-            String entry = entries.get(size - 1);
-            boolean fromKernel;
+            // The process clears these strings in order, so nothing after one that is still there has been cleared
+            boolean fromKernel = entries.get(size - 1).startsWith(kernelString) && gaps.get(size) == 1;
             if (KERNEL_NANO_ZONE.equals(kernelString)) {
-                // The kernel's own always follows pfz, or the nulls that are left of it
-                fromKernel = entry.equals(kernelString) && (gaps.get(size - 1) >= MIN_CLEARED_PFZ_NULLS
-                        || (size > 1 && entries.get(size - 2).startsWith(KERNEL_PFZ)));
-            } else {
-                fromKernel = entry.startsWith(kernelString);
+                // This one is never cleared. The kernel's own always follows pfz, or the nulls that are left of it.
+                fromKernel = entries.get(size - 1).equals(kernelString) && (gaps.get(size - 1) >= MIN_CLEARED_PFZ_NULLS
+                        || (fromKernel && size > 1 && entries.get(size - 2).startsWith(KERNEL_PFZ)));
             }
             if (fromKernel) {
                 size--;

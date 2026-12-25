@@ -177,6 +177,27 @@ class MacOSProcessTest {
     }
 
     /**
+     * Once the process has cleared the kernel's strings, a variable in front of them is not one of them.
+     */
+    @Test
+    void testLastVariablesThatLookLikeKernelStrings() {
+        assertThat("pfz and nano zone", parseEnv(withClearedKernelStrings("A=1", "pfz=0x1", "MallocNanoZone=1")),
+                is(Map.of("A", "1", "pfz", "0x1", "MallocNanoZone", "1")));
+        assertThat("pfz and nano zone, not cleared yet",
+                parseEnv(withKernelStrings("A=1", "pfz=0x1", "MallocNanoZone=1")),
+                is(Map.of("A", "1", "pfz", "0x1", "MallocNanoZone", "1")));
+        assertThat("pfz", parseEnv(withClearedKernelStrings("A=1", "pfz=0x1")), is(Map.of("A", "1", "pfz", "0x1")));
+        assertThat("stack_guard", parseEnv(withClearedKernelStrings("A=1", "stack_guard=0x1")),
+                is(Map.of("A", "1", "stack_guard", "0x1")));
+
+        // The kernel's own MallocNanoZone=1 is dropped, the variable in front of it is not
+        List<String> cleared = new ArrayList<>(List.of(withClearedKernelStrings("A=1", "pfz=0x1")));
+        cleared.add(3, "MallocNanoZone=1");
+        assertThat("pfz before the kernel's nano zone", parseEnv(cleared.toArray(new String[0])),
+                is(Map.of("A", "1", "pfz", "0x1")));
+    }
+
+    /**
      * The kernel's MallocNanoZone=1 must not replace the value the process was given.
      */
     @Test
