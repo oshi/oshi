@@ -770,7 +770,7 @@
 <a class="jxr_linenumber" name="L762" href="#L762">762</a>             cpuFamily = i &lt; 0 ? <span class="jxr_string">""</span> : Integer.toString(i);
 <a class="jxr_linenumber" name="L763" href="#L763">763</a>             <strong class="jxr_keyword">long</strong> processorIdBits = 0L;
 <a class="jxr_linenumber" name="L764" href="#L764">764</a>             processorIdBits |= sysctlInt(<span class="jxr_string">"machdep.cpu.signature"</span>, 0);
-<a class="jxr_linenumber" name="L765" href="#L765">765</a>             processorIdBits |= (sysctlLong(<span class="jxr_string">"machdep.cpu.feature_bits"</span>, 0L) &amp; 0xffffffff) &lt;&lt; 32;
+<a class="jxr_linenumber" name="L765" href="#L765">765</a>             processorIdBits |= (sysctlLong(<span class="jxr_string">"machdep.cpu.feature_bits"</span>, 0L) &amp; 0xffffffffL) &lt;&lt; 32;
 <a class="jxr_linenumber" name="L766" href="#L766">766</a>             processorID = String.format(Locale.ROOT, <span class="jxr_string">"%016x"</span>, processorIdBits);
 <a class="jxr_linenumber" name="L767" href="#L767">767</a>         }
 <a class="jxr_linenumber" name="L768" href="#L768">768</a>         <strong class="jxr_keyword">long</strong> cpuFreq = isArmCpu ? getPerformanceCoreFrequency() : sysctlLong(<span class="jxr_string">"hw.cpufrequency"</span>, 0L);
@@ -793,333 +793,352 @@
 <a class="jxr_linenumber" name="L785" href="#L785">785</a>             logProcs.add(<strong class="jxr_keyword">new</strong> LogicalProcessor(i, coreId, pkgId));
 <a class="jxr_linenumber" name="L786" href="#L786">786</a>             pkgCoreKeys.add((pkgId &lt;&lt; 16) + coreId);
 <a class="jxr_linenumber" name="L787" href="#L787">787</a>         }
-<a class="jxr_linenumber" name="L788" href="#L788">788</a>         Map&lt;Integer, Pair&lt;@Nullable String, @Nullable String&gt;&gt; coreProps = queryCoreProperties();
+<a class="jxr_linenumber" name="L788" href="#L788">788</a>         Map&lt;Integer, Pair&lt;@Nullable String, @Nullable String&gt;&gt; propsByCoreNumber = queryCoreProperties();
 <a class="jxr_linenumber" name="L789" href="#L789">789</a>         <strong class="jxr_keyword">int</strong> perflevels = Math.max(1, sysctlIntNoWarn(<span class="jxr_string">"hw.nperflevels"</span>, 1));
 <a class="jxr_linenumber" name="L790" href="#L790">790</a>         <strong class="jxr_keyword">int</strong>[] perfLevelCores = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">int</strong>[perflevels];
 <a class="jxr_linenumber" name="L791" href="#L791">791</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; perflevels; i++) {
 <a class="jxr_linenumber" name="L792" href="#L792">792</a>             perfLevelCores[i] = sysctlIntNoWarn(<span class="jxr_string">"hw.perflevel"</span> + i + <span class="jxr_string">".physicalcpu"</span>, 0);
 <a class="jxr_linenumber" name="L793" href="#L793">793</a>         }
 <a class="jxr_linenumber" name="L794" href="#L794">794</a>         List&lt;Integer&gt; coreKeys = pkgCoreKeys.stream().sorted().collect(Collectors.toList());
-<a class="jxr_linenumber" name="L795" href="#L795">795</a>         Map&lt;Integer, Integer&gt; efficiencyMap = deriveEfficiencyClasses(coreKeys, coreProps, perfLevelCores);
-<a class="jxr_linenumber" name="L796" href="#L796">796</a>         List&lt;PhysicalProcessor&gt; physProcs = <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;(coreKeys.size());
-<a class="jxr_linenumber" name="L797" href="#L797">797</a>         <strong class="jxr_keyword">for</strong> (Integer k : coreKeys) {
-<a class="jxr_linenumber" name="L798" href="#L798">798</a>             Pair&lt;@Nullable String, @Nullable String&gt; props = coreProps.get(k);
-<a class="jxr_linenumber" name="L799" href="#L799">799</a>             String compat = props == <strong class="jxr_keyword">null</strong> || props.getA() == <strong class="jxr_keyword">null</strong> ? <span class="jxr_string">""</span> : props.getA().toLowerCase(Locale.ROOT);
-<a class="jxr_linenumber" name="L800" href="#L800">800</a>             physProcs.add(<strong class="jxr_keyword">new</strong> PhysicalProcessor(k &gt;&gt; 16, k &amp; 0xffff, efficiencyMap.getOrDefault(k, 0), compat));
-<a class="jxr_linenumber" name="L801" href="#L801">801</a>         }
-<a class="jxr_linenumber" name="L802" href="#L802">802</a>         List&lt;ProcessorCache&gt; caches = orderedProcCaches(getCacheValues(perflevels));
-<a class="jxr_linenumber" name="L803" href="#L803">803</a>         List&lt;String&gt; featureFlags = getFeatureFlagsFromSysctl();
-<a class="jxr_linenumber" name="L804" href="#L804">804</a>         <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Quartet&lt;&gt;(logProcs, physProcs, caches, featureFlags);
-<a class="jxr_linenumber" name="L805" href="#L805">805</a>     }
-<a class="jxr_linenumber" name="L806" href="#L806">806</a> 
-<a class="jxr_linenumber" name="L807" href="#L807">807</a>     <strong class="jxr_keyword">private</strong> Set&lt;ProcessorCache&gt; getCacheValues(<strong class="jxr_keyword">int</strong> perflevels) {
-<a class="jxr_linenumber" name="L808" href="#L808">808</a>         <strong class="jxr_keyword">int</strong> linesize = (<strong class="jxr_keyword">int</strong>) sysctlLong(<span class="jxr_string">"hw.cachelinesize"</span>, 0L);
-<a class="jxr_linenumber" name="L809" href="#L809">809</a>         <strong class="jxr_keyword">int</strong> l1associativity = sysctlIntNoWarn(<span class="jxr_string">"machdep.cpu.cache.L1_associativity"</span>, 0);
-<a class="jxr_linenumber" name="L810" href="#L810">810</a>         <strong class="jxr_keyword">int</strong> l2associativity = sysctlIntNoWarn(<span class="jxr_string">"machdep.cpu.cache.L2_associativity"</span>, 0);
-<a class="jxr_linenumber" name="L811" href="#L811">811</a>         Set&lt;ProcessorCache&gt; caches = <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;();
-<a class="jxr_linenumber" name="L812" href="#L812">812</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; perflevels; i++) {
-<a class="jxr_linenumber" name="L813" href="#L813">813</a>             <strong class="jxr_keyword">int</strong> size = sysctlIntNoWarn(<span class="jxr_string">"hw.perflevel"</span> + i + <span class="jxr_string">".l1icachesize"</span>, 0);
-<a class="jxr_linenumber" name="L814" href="#L814">814</a>             <strong class="jxr_keyword">if</strong> (size &gt; 0) {
-<a class="jxr_linenumber" name="L815" href="#L815">815</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(1, l1associativity, linesize, size, ProcessorCache.Type.INSTRUCTION));
-<a class="jxr_linenumber" name="L816" href="#L816">816</a>             }
-<a class="jxr_linenumber" name="L817" href="#L817">817</a>             size = sysctlIntNoWarn(<span class="jxr_string">"hw.perflevel"</span> + i + <span class="jxr_string">".l1dcachesize"</span>, 0);
-<a class="jxr_linenumber" name="L818" href="#L818">818</a>             <strong class="jxr_keyword">if</strong> (size &gt; 0) {
-<a class="jxr_linenumber" name="L819" href="#L819">819</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(1, l1associativity, linesize, size, ProcessorCache.Type.DATA));
-<a class="jxr_linenumber" name="L820" href="#L820">820</a>             }
-<a class="jxr_linenumber" name="L821" href="#L821">821</a>             size = sysctlIntNoWarn(<span class="jxr_string">"hw.perflevel"</span> + i + <span class="jxr_string">".l2cachesize"</span>, 0);
-<a class="jxr_linenumber" name="L822" href="#L822">822</a>             <strong class="jxr_keyword">if</strong> (size &gt; 0) {
-<a class="jxr_linenumber" name="L823" href="#L823">823</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(2, l2associativity, linesize, size, ProcessorCache.Type.UNIFIED));
-<a class="jxr_linenumber" name="L824" href="#L824">824</a>             }
-<a class="jxr_linenumber" name="L825" href="#L825">825</a>             size = sysctlIntNoWarn(<span class="jxr_string">"hw.perflevel"</span> + i + <span class="jxr_string">".l3cachesize"</span>, 0);
-<a class="jxr_linenumber" name="L826" href="#L826">826</a>             <strong class="jxr_keyword">if</strong> (size &gt; 0) {
-<a class="jxr_linenumber" name="L827" href="#L827">827</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(3, 0, linesize, size, ProcessorCache.Type.UNIFIED));
-<a class="jxr_linenumber" name="L828" href="#L828">828</a>             }
-<a class="jxr_linenumber" name="L829" href="#L829">829</a>         }
-<a class="jxr_linenumber" name="L830" href="#L830">830</a>         <strong class="jxr_keyword">return</strong> caches;
-<a class="jxr_linenumber" name="L831" href="#L831">831</a>     }
-<a class="jxr_linenumber" name="L832" href="#L832">832</a> 
-<a class="jxr_linenumber" name="L833" href="#L833">833</a>     <strong class="jxr_keyword">private</strong> List&lt;String&gt; getFeatureFlagsFromSysctl() {
-<a class="jxr_linenumber" name="L834" href="#L834">834</a>         List&lt;String&gt; x86Features = parseX86FeatureFlags();
-<a class="jxr_linenumber" name="L835" href="#L835">835</a>         <strong class="jxr_keyword">return</strong> x86Features.isEmpty() ? ExecutingCommand.runNative(<span class="jxr_string">"sysctl -a hw.optional"</span>) : x86Features;
-<a class="jxr_linenumber" name="L836" href="#L836">836</a>     }
-<a class="jxr_linenumber" name="L837" href="#L837">837</a> 
-<a class="jxr_linenumber" name="L838" href="#L838">838</a>     List&lt;String&gt; parseX86FeatureFlags() {
-<a class="jxr_linenumber" name="L839" href="#L839">839</a>         <strong class="jxr_keyword">return</strong> Stream.of(<span class="jxr_string">"features"</span>, <span class="jxr_string">"extfeatures"</span>, <span class="jxr_string">"leaf7_features"</span>).map(f -&gt; {
-<a class="jxr_linenumber" name="L840" href="#L840">840</a>             String key = <span class="jxr_string">"machdep.cpu."</span> + f;
-<a class="jxr_linenumber" name="L841" href="#L841">841</a>             String features = sysctlStringNoWarn(key, <span class="jxr_string">""</span>);
-<a class="jxr_linenumber" name="L842" href="#L842">842</a>             <strong class="jxr_keyword">return</strong> Util.isBlank(features) ? <strong class="jxr_keyword">null</strong> : (key + <span class="jxr_string">": "</span> + features);
-<a class="jxr_linenumber" name="L843" href="#L843">843</a>         }).filter(Objects::nonNull).collect(Collectors.toList());
-<a class="jxr_linenumber" name="L844" href="#L844">844</a>     }
-<a class="jxr_linenumber" name="L845" href="#L845">845</a> 
-<a class="jxr_linenumber" name="L846" href="#L846">846</a>     @Override
-<a class="jxr_linenumber" name="L847" href="#L847">847</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong>[] queryCurrentFreq() {
-<a class="jxr_linenumber" name="L848" href="#L848">848</a>         <strong class="jxr_keyword">if</strong> (isArmCpu) {
-<a class="jxr_linenumber" name="L849" href="#L849">849</a>             <strong class="jxr_keyword">long</strong>[] byClass = nominalFrequencies.get();
-<a class="jxr_linenumber" name="L850" href="#L850">850</a>             <strong class="jxr_keyword">long</strong> topFreq = byClass[byClass.length - 1];
-<a class="jxr_linenumber" name="L851" href="#L851">851</a>             Map&lt;Integer, Long&gt; physFreqMap = <strong class="jxr_keyword">new</strong> HashMap&lt;&gt;();
-<a class="jxr_linenumber" name="L852" href="#L852">852</a>             <em class="jxr_comment">// A class outside the array cannot happen, since the array was sized from the classes the cores report,</em>
-<a class="jxr_linenumber" name="L853" href="#L853">853</a>             <em class="jxr_comment">// but clamping keeps a future mismatch from becoming an exception on a path callers poll</em>
-<a class="jxr_linenumber" name="L854" href="#L854">854</a>             getPhysicalProcessors().forEach(p -&gt; physFreqMap.put(p.getPhysicalProcessorNumber(),
-<a class="jxr_linenumber" name="L855" href="#L855">855</a>                     byClass[Math.min(Math.max(p.getEfficiency(), 0), byClass.length - 1)]));
-<a class="jxr_linenumber" name="L856" href="#L856">856</a>             applyLiveFrequencies(physFreqMap);
-<a class="jxr_linenumber" name="L857" href="#L857">857</a>             <strong class="jxr_keyword">return</strong> getLogicalProcessors().stream().map(LogicalProcessor::getPhysicalProcessorNumber)
-<a class="jxr_linenumber" name="L858" href="#L858">858</a>                     .map(p -&gt; physFreqMap.getOrDefault(p, topFreq)).mapToLong(f -&gt; f).toArray();
-<a class="jxr_linenumber" name="L859" href="#L859">859</a>         }
-<a class="jxr_linenumber" name="L860" href="#L860">860</a>         <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[] { getProcessorIdentifier().getVendorFreq() };
-<a class="jxr_linenumber" name="L861" href="#L861">861</a>     }
-<a class="jxr_linenumber" name="L862" href="#L862">862</a> 
-<a class="jxr_linenumber" name="L863" href="#L863">863</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L864" href="#L864">864</a> <em class="jxr_javadoccomment">     * Replaces nominal core frequencies with the frequency each core actually ran at since the previous call, where</em>
-<a class="jxr_linenumber" name="L865" href="#L865">865</a> <em class="jxr_javadoccomment">     * IOReport can supply it. A core whose residency cannot be paired with a frequency table keeps its nominal</em>
-<a class="jxr_linenumber" name="L866" href="#L866">866</a> <em class="jxr_javadoccomment">     * frequency, as do all of them if no sample is available or if the channels cannot be matched to the cores.</em>
-<a class="jxr_linenumber" name="L867" href="#L867">867</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L868" href="#L868">868</a> <em class="jxr_javadoccomment">     * @param physFreqMap the frequency in Hz of each physical processor, updated in place</em>
-<a class="jxr_linenumber" name="L869" href="#L869">869</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L870" href="#L870">870</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">void</strong> applyLiveFrequencies(Map&lt;Integer, Long&gt; physFreqMap) {
-<a class="jxr_linenumber" name="L871" href="#L871">871</a>         <a name="IOReportCpuSampler" href="../../../../../oshi/hardware/common/platform/mac/IOReportCpuSampler.html#IOReportCpuSampler">IOReportCpuSampler</a> sampler = cpuSampler.get();
-<a class="jxr_linenumber" name="L872" href="#L872">872</a>         <strong class="jxr_keyword">if</strong> (sampler == <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L873" href="#L873">873</a>             <strong class="jxr_keyword">return</strong>;
-<a class="jxr_linenumber" name="L874" href="#L874">874</a>         }
-<a class="jxr_linenumber" name="L875" href="#L875">875</a>         <a name="CpuResidencySample" href="../../../../../oshi/hardware/common/platform/mac/CpuResidencySample.html#CpuResidencySample">CpuResidencySample</a> sample = sampler.sampleResidencyDelta();
-<a class="jxr_linenumber" name="L876" href="#L876">876</a>         <strong class="jxr_keyword">if</strong> (sample == <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L877" href="#L877">877</a>             <em class="jxr_comment">// No previous sample to subtract from, as on the first call</em>
-<a class="jxr_linenumber" name="L878" href="#L878">878</a>             <strong class="jxr_keyword">return</strong>;
-<a class="jxr_linenumber" name="L879" href="#L879">879</a>         }
-<a class="jxr_linenumber" name="L880" href="#L880">880</a>         Map&lt;String, Map&lt;String, Long&gt;&gt; residency = sample.getCoreStates();
-<a class="jxr_linenumber" name="L881" href="#L881">881</a>         <strong class="jxr_keyword">if</strong> (residency.isEmpty()) {
-<a class="jxr_linenumber" name="L882" href="#L882">882</a>             <strong class="jxr_keyword">return</strong>;
-<a class="jxr_linenumber" name="L883" href="#L883">883</a>         }
-<a class="jxr_linenumber" name="L884" href="#L884">884</a>         <em class="jxr_comment">// Both lists run in ascending performance order, so they line up only if they describe the same chip. Any</em>
-<a class="jxr_linenumber" name="L885" href="#L885">885</a>         <em class="jxr_comment">// disagreement leaves the nominal frequencies in place rather than risk charging a core with another cluster's</em>
-<a class="jxr_linenumber" name="L886" href="#L886">886</a>         <em class="jxr_comment">// frequency table, which would report a plausible but wrong number.</em>
-<a class="jxr_linenumber" name="L887" href="#L887">887</a>         Map&lt;Integer, List&lt;String&gt;&gt; channelGroups = groupChannelsByCoreType(residency.keySet());
-<a class="jxr_linenumber" name="L888" href="#L888">888</a>         Map&lt;Integer, List&lt;PhysicalProcessor&gt;&gt; coreGroups = groupCoresByEfficiencyClass();
-<a class="jxr_linenumber" name="L889" href="#L889">889</a>         <strong class="jxr_keyword">if</strong> (channelGroups.containsKey(CpuFrequencyResidency.UNKNOWN_RANK)) {
-<a class="jxr_linenumber" name="L890" href="#L890">890</a>             <em class="jxr_comment">// A core type this release does not know. Where it belongs among the ones it does know is a guess, and</em>
-<a class="jxr_linenumber" name="L891" href="#L891">891</a>             <em class="jxr_comment">// guessing wrong charges a core with another cluster's frequency table.</em>
-<a class="jxr_linenumber" name="L892" href="#L892">892</a>             LOG.debug(<span class="jxr_string">"IOReport reports a CPU core type this release does not recognize: {}"</span>,
-<a class="jxr_linenumber" name="L893" href="#L893">893</a>                     channelGroups.get(CpuFrequencyResidency.UNKNOWN_RANK));
-<a class="jxr_linenumber" name="L894" href="#L894">894</a>             <strong class="jxr_keyword">return</strong>;
-<a class="jxr_linenumber" name="L895" href="#L895">895</a>         }
-<a class="jxr_linenumber" name="L896" href="#L896">896</a>         <strong class="jxr_keyword">if</strong> (channelGroups.size() != coreGroups.size()) {
-<a class="jxr_linenumber" name="L897" href="#L897">897</a>             LOG.debug(<span class="jxr_string">"IOReport reports {} core types but this processor has {} efficiency classes."</span>,
-<a class="jxr_linenumber" name="L898" href="#L898">898</a>                     channelGroups.size(), coreGroups.size());
-<a class="jxr_linenumber" name="L899" href="#L899">899</a>             <strong class="jxr_keyword">return</strong>;
-<a class="jxr_linenumber" name="L900" href="#L900">900</a>         }
-<a class="jxr_linenumber" name="L901" href="#L901">901</a>         Iterator&lt;List&lt;String&gt;&gt; channelIterator = channelGroups.values().iterator();
-<a class="jxr_linenumber" name="L902" href="#L902">902</a>         <strong class="jxr_keyword">for</strong> (Map.Entry&lt;Integer, List&lt;PhysicalProcessor&gt;&gt; cores : coreGroups.entrySet()) {
-<a class="jxr_linenumber" name="L903" href="#L903">903</a>             List&lt;String&gt; channels = channelIterator.next();
-<a class="jxr_linenumber" name="L904" href="#L904">904</a>             <strong class="jxr_keyword">if</strong> (channels.size() != cores.getValue().size()) {
-<a class="jxr_linenumber" name="L905" href="#L905">905</a>                 LOG.debug(<span class="jxr_string">"IOReport reports {} cores of one type but efficiency class {} has {}."</span>, channels.size(),
-<a class="jxr_linenumber" name="L906" href="#L906">906</a>                         cores.getKey(), cores.getValue().size());
-<a class="jxr_linenumber" name="L907" href="#L907">907</a>                 <strong class="jxr_keyword">return</strong>;
-<a class="jxr_linenumber" name="L908" href="#L908">908</a>             }
-<a class="jxr_linenumber" name="L909" href="#L909">909</a>         }
-<a class="jxr_linenumber" name="L910" href="#L910">910</a>         <em class="jxr_comment">// The state each cluster's hardware actually ran at, which is what any core in it ran at while it was running.</em>
-<a class="jxr_linenumber" name="L911" href="#L911">911</a>         <em class="jxr_comment">// Only usable if the clusters reported are the core types reported, since otherwise which table weights which</em>
-<a class="jxr_linenumber" name="L912" href="#L912">912</a>         <em class="jxr_comment">// cluster is a guess.</em>
-<a class="jxr_linenumber" name="L913" href="#L913">913</a>         Map&lt;Integer, Map&lt;String, Long&gt;&gt; complexByRank = <a name="CpuFrequencyResidency" href="../../../../../oshi/driver/common/mac/CpuFrequencyResidency.html#CpuFrequencyResidency">CpuFrequencyResidency</a>
-<a class="jxr_linenumber" name="L914" href="#L914">914</a>                 .realizedComplexStates(sample.getComplexStates());
-<a class="jxr_linenumber" name="L915" href="#L915">915</a>         <strong class="jxr_keyword">boolean</strong> complexMatchesCores = complexByRank.keySet().equals(channelGroups.keySet());
-<a class="jxr_linenumber" name="L916" href="#L916">916</a>         <strong class="jxr_keyword">long</strong>[][] tables = nominalFrequencyTables.get();
-<a class="jxr_linenumber" name="L917" href="#L917">917</a>         Iterator&lt;Map.Entry&lt;Integer, List&lt;String&gt;&gt;&gt; channelEntries = channelGroups.entrySet().iterator();
-<a class="jxr_linenumber" name="L918" href="#L918">918</a>         <strong class="jxr_keyword">for</strong> (Map.Entry&lt;Integer, List&lt;PhysicalProcessor&gt;&gt; cores : coreGroups.entrySet()) {
-<a class="jxr_linenumber" name="L919" href="#L919">919</a>             Map.Entry&lt;Integer, List&lt;String&gt;&gt; channelEntry = channelEntries.next();
-<a class="jxr_linenumber" name="L920" href="#L920">920</a>             List&lt;String&gt; channels = channelEntry.getValue();
-<a class="jxr_linenumber" name="L921" href="#L921">921</a>             <strong class="jxr_keyword">long</strong>[] table = tables[Math.min(Math.max(cores.getKey(), 0), tables.length - 1)];
-<a class="jxr_linenumber" name="L922" href="#L922">922</a>             Map&lt;String, Long&gt; cluster = complexMatchesCores ? complexByRank.get(channelEntry.getKey()) : <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L923" href="#L923">923</a>             <strong class="jxr_keyword">long</strong> realized = cluster == <strong class="jxr_keyword">null</strong> ? 0L : CpuFrequencyResidency.activeWeightedFrequency(cluster, table);
-<a class="jxr_linenumber" name="L924" href="#L924">924</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; channels.size(); i++) {
-<a class="jxr_linenumber" name="L925" href="#L925">925</a>                 Map&lt;String, Long&gt; states = residency.get(channels.get(i));
-<a class="jxr_linenumber" name="L926" href="#L926">926</a>                 <strong class="jxr_keyword">long</strong> frequency = states == <strong class="jxr_keyword">null</strong> ? 0L : CpuFrequencyResidency.activeWeightedFrequency(states, table);
-<a class="jxr_linenumber" name="L927" href="#L927">927</a>                 <strong class="jxr_keyword">if</strong> (frequency == 0L) {
-<a class="jxr_linenumber" name="L928" href="#L928">928</a>                     <em class="jxr_comment">// Nothing was observed, or the core's states are not a list this table can be paired with</em>
-<a class="jxr_linenumber" name="L929" href="#L929">929</a>                     <strong class="jxr_keyword">continue</strong>;
-<a class="jxr_linenumber" name="L930" href="#L930">930</a>                 }
-<a class="jxr_linenumber" name="L931" href="#L931">931</a>                 <strong class="jxr_keyword">if</strong> (realized &gt; 0 &amp;&amp; frequency != table[0]) {
-<a class="jxr_linenumber" name="L932" href="#L932">932</a>                     <em class="jxr_comment">// A core's own residency names the state it asked for, which is the fastest one whenever it has</em>
-<a class="jxr_linenumber" name="L933" href="#L933">933</a>                     <em class="jxr_comment">// work, so under a power or thermal cap it reads high by as much as the cap. Where the cluster can</em>
-<a class="jxr_linenumber" name="L934" href="#L934">934</a>                     <em class="jxr_comment">// be read it says what the core got instead, and only a core that did not run at all keeps the</em>
-<a class="jxr_linenumber" name="L935" href="#L935">935</a>                     <em class="jxr_comment">// lowest frequency its cluster can run at rather than being credited with its siblings' work.</em>
-<a class="jxr_linenumber" name="L936" href="#L936">936</a>                     frequency = realized;
-<a class="jxr_linenumber" name="L937" href="#L937">937</a>                 }
-<a class="jxr_linenumber" name="L938" href="#L938">938</a>                 physFreqMap.put(cores.getValue().get(i).getPhysicalProcessorNumber(), frequency);
-<a class="jxr_linenumber" name="L939" href="#L939">939</a>             }
-<a class="jxr_linenumber" name="L940" href="#L940">940</a>         }
-<a class="jxr_linenumber" name="L941" href="#L941">941</a>     }
-<a class="jxr_linenumber" name="L942" href="#L942">942</a> 
-<a class="jxr_linenumber" name="L943" href="#L943">943</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L944" href="#L944">944</a> <em class="jxr_javadoccomment">     * Groups the IOReport channel names by the core type they report, in ascending performance order.</em>
-<a class="jxr_linenumber" name="L945" href="#L945">945</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L946" href="#L946">946</a> <em class="jxr_javadoccomment">     * @param channelNames the channel names sampled</em>
-<a class="jxr_linenumber" name="L947" href="#L947">947</a> <em class="jxr_javadoccomment">     * @return the channel names of each core type, keyed by that type's rank, with the names of one type in core order</em>
-<a class="jxr_linenumber" name="L948" href="#L948">948</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L949" href="#L949">949</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> Map&lt;Integer, List&lt;String&gt;&gt; groupChannelsByCoreType(Collection&lt;String&gt; channelNames) {
-<a class="jxr_linenumber" name="L950" href="#L950">950</a>         Map&lt;Integer, List&lt;String&gt;&gt; groups = <strong class="jxr_keyword">new</strong> TreeMap&lt;&gt;();
-<a class="jxr_linenumber" name="L951" href="#L951">951</a>         <strong class="jxr_keyword">for</strong> (String channel : CpuFrequencyResidency.orderChannels(channelNames)) {
-<a class="jxr_linenumber" name="L952" href="#L952">952</a>             <strong class="jxr_keyword">int</strong> rank = CpuFrequencyResidency.prefixRank(channel);
-<a class="jxr_linenumber" name="L953" href="#L953">953</a>             groups.computeIfAbsent(rank, k -&gt; <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;()).add(channel);
-<a class="jxr_linenumber" name="L954" href="#L954">954</a>         }
-<a class="jxr_linenumber" name="L955" href="#L955">955</a>         <strong class="jxr_keyword">return</strong> groups;
-<a class="jxr_linenumber" name="L956" href="#L956">956</a>     }
-<a class="jxr_linenumber" name="L957" href="#L957">957</a> 
-<a class="jxr_linenumber" name="L958" href="#L958">958</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L959" href="#L959">959</a> <em class="jxr_javadoccomment">     * Groups this processor's physical cores by efficiency class, in ascending performance order.</em>
-<a class="jxr_linenumber" name="L960" href="#L960">960</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L961" href="#L961">961</a> <em class="jxr_javadoccomment">     * @return the cores of each class, keyed by class, with the cores of one class in processor number order. A class</em>
-<a class="jxr_linenumber" name="L962" href="#L962">962</a> <em class="jxr_javadoccomment">     *         with no cores is absent.</em>
-<a class="jxr_linenumber" name="L963" href="#L963">963</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L964" href="#L964">964</a>     <strong class="jxr_keyword">private</strong> Map&lt;Integer, List&lt;PhysicalProcessor&gt;&gt; groupCoresByEfficiencyClass() {
-<a class="jxr_linenumber" name="L965" href="#L965">965</a>         Map&lt;Integer, List&lt;PhysicalProcessor&gt;&gt; groups = <strong class="jxr_keyword">new</strong> TreeMap&lt;&gt;();
-<a class="jxr_linenumber" name="L966" href="#L966">966</a>         <strong class="jxr_keyword">for</strong> (PhysicalProcessor processor : getPhysicalProcessors()) {
-<a class="jxr_linenumber" name="L967" href="#L967">967</a>             <strong class="jxr_keyword">int</strong> efficiency = Math.max(processor.getEfficiency(), 0);
-<a class="jxr_linenumber" name="L968" href="#L968">968</a>             groups.computeIfAbsent(efficiency, k -&gt; <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;()).add(processor);
-<a class="jxr_linenumber" name="L969" href="#L969">969</a>         }
-<a class="jxr_linenumber" name="L970" href="#L970">970</a>         <strong class="jxr_keyword">for</strong> (List&lt;PhysicalProcessor&gt; group : groups.values()) {
-<a class="jxr_linenumber" name="L971" href="#L971">971</a>             group.sort((a, b) -&gt; Integer.compare(a.getPhysicalProcessorNumber(), b.getPhysicalProcessorNumber()));
-<a class="jxr_linenumber" name="L972" href="#L972">972</a>         }
-<a class="jxr_linenumber" name="L973" href="#L973">973</a>         <strong class="jxr_keyword">return</strong> groups;
-<a class="jxr_linenumber" name="L974" href="#L974">974</a>     }
-<a class="jxr_linenumber" name="L975" href="#L975">975</a> 
-<a class="jxr_linenumber" name="L976" href="#L976">976</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L977" href="#L977">977</a> <em class="jxr_javadoccomment">     * Subscribes to the IOReport CPU performance state channels, if a live frequency was asked for and this chip</em>
-<a class="jxr_linenumber" name="L978" href="#L978">978</a> <em class="jxr_javadoccomment">     * publishes them.</em>
+<a class="jxr_linenumber" name="L795" href="#L795">795</a>         <em class="jxr_comment">// The IORegistry numbers its cpuN nodes across the whole machine, while a core key carries the core's package</em>
+<a class="jxr_linenumber" name="L796" href="#L796">796</a>         <em class="jxr_comment">// in its high bits, so the two agree only on a single-package machine. Re-keying by core number lets a core in</em>
+<a class="jxr_linenumber" name="L797" href="#L797">797</a>         <em class="jxr_comment">// a second package be described by its own node rather than by none, which left it with no codename, no</em>
+<a class="jxr_linenumber" name="L798" href="#L798">798</a>         <em class="jxr_comment">// cluster type, and an empty ID string that reads as a non-ARM core.</em>
+<a class="jxr_linenumber" name="L799" href="#L799">799</a>         Map&lt;Integer, Pair&lt;@Nullable String, @Nullable String&gt;&gt; coreProps = <strong class="jxr_keyword">new</strong> HashMap&lt;&gt;();
+<a class="jxr_linenumber" name="L800" href="#L800">800</a>         <strong class="jxr_keyword">for</strong> (Integer k : coreKeys) {
+<a class="jxr_linenumber" name="L801" href="#L801">801</a>             Pair&lt;@Nullable String, @Nullable String&gt; props = propsByCoreNumber.get(k &amp; 0xffff);
+<a class="jxr_linenumber" name="L802" href="#L802">802</a>             <strong class="jxr_keyword">if</strong> (props != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L803" href="#L803">803</a>                 coreProps.put(k, props);
+<a class="jxr_linenumber" name="L804" href="#L804">804</a>             }
+<a class="jxr_linenumber" name="L805" href="#L805">805</a>         }
+<a class="jxr_linenumber" name="L806" href="#L806">806</a>         Map&lt;Integer, Integer&gt; efficiencyMap = deriveEfficiencyClasses(coreKeys, coreProps, perfLevelCores);
+<a class="jxr_linenumber" name="L807" href="#L807">807</a>         List&lt;PhysicalProcessor&gt; physProcs = <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;(coreKeys.size());
+<a class="jxr_linenumber" name="L808" href="#L808">808</a>         <strong class="jxr_keyword">for</strong> (Integer k : coreKeys) {
+<a class="jxr_linenumber" name="L809" href="#L809">809</a>             Pair&lt;@Nullable String, @Nullable String&gt; props = coreProps.get(k);
+<a class="jxr_linenumber" name="L810" href="#L810">810</a>             String compat = props == <strong class="jxr_keyword">null</strong> || props.getA() == <strong class="jxr_keyword">null</strong> ? <span class="jxr_string">""</span> : props.getA().toLowerCase(Locale.ROOT);
+<a class="jxr_linenumber" name="L811" href="#L811">811</a>             physProcs.add(<strong class="jxr_keyword">new</strong> PhysicalProcessor(k &gt;&gt; 16, k &amp; 0xffff, efficiencyMap.getOrDefault(k, 0), compat));
+<a class="jxr_linenumber" name="L812" href="#L812">812</a>         }
+<a class="jxr_linenumber" name="L813" href="#L813">813</a>         List&lt;ProcessorCache&gt; caches = orderedProcCaches(getCacheValues(perflevels));
+<a class="jxr_linenumber" name="L814" href="#L814">814</a>         List&lt;String&gt; featureFlags = getFeatureFlagsFromSysctl();
+<a class="jxr_linenumber" name="L815" href="#L815">815</a>         <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Quartet&lt;&gt;(logProcs, physProcs, caches, featureFlags);
+<a class="jxr_linenumber" name="L816" href="#L816">816</a>     }
+<a class="jxr_linenumber" name="L817" href="#L817">817</a> 
+<a class="jxr_linenumber" name="L818" href="#L818">818</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L819" href="#L819">819</a> <em class="jxr_javadoccomment">     * Builds the cache set from the per-performance-level cache size sysctls. A level reporting a size of zero</em>
+<a class="jxr_linenumber" name="L820" href="#L820">820</a> <em class="jxr_javadoccomment">     * publishes no cache of that kind, and two levels reporting the same size publish the same cache, which the set</em>
+<a class="jxr_linenumber" name="L821" href="#L821">821</a> <em class="jxr_javadoccomment">     * collapses to one entry.</em>
+<a class="jxr_linenumber" name="L822" href="#L822">822</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L823" href="#L823">823</a> <em class="jxr_javadoccomment">     * @param perflevels the number of performance levels to read</em>
+<a class="jxr_linenumber" name="L824" href="#L824">824</a> <em class="jxr_javadoccomment">     * @return the distinct caches</em>
+<a class="jxr_linenumber" name="L825" href="#L825">825</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L826" href="#L826">826</a>     Set&lt;ProcessorCache&gt; getCacheValues(<strong class="jxr_keyword">int</strong> perflevels) {
+<a class="jxr_linenumber" name="L827" href="#L827">827</a>         <strong class="jxr_keyword">int</strong> linesize = (<strong class="jxr_keyword">int</strong>) sysctlLong(<span class="jxr_string">"hw.cachelinesize"</span>, 0L);
+<a class="jxr_linenumber" name="L828" href="#L828">828</a>         <strong class="jxr_keyword">int</strong> l1associativity = sysctlIntNoWarn(<span class="jxr_string">"machdep.cpu.cache.L1_associativity"</span>, 0);
+<a class="jxr_linenumber" name="L829" href="#L829">829</a>         <strong class="jxr_keyword">int</strong> l2associativity = sysctlIntNoWarn(<span class="jxr_string">"machdep.cpu.cache.L2_associativity"</span>, 0);
+<a class="jxr_linenumber" name="L830" href="#L830">830</a>         Set&lt;ProcessorCache&gt; caches = <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;();
+<a class="jxr_linenumber" name="L831" href="#L831">831</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; perflevels; i++) {
+<a class="jxr_linenumber" name="L832" href="#L832">832</a>             <strong class="jxr_keyword">int</strong> size = sysctlIntNoWarn(<span class="jxr_string">"hw.perflevel"</span> + i + <span class="jxr_string">".l1icachesize"</span>, 0);
+<a class="jxr_linenumber" name="L833" href="#L833">833</a>             <strong class="jxr_keyword">if</strong> (size &gt; 0) {
+<a class="jxr_linenumber" name="L834" href="#L834">834</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(1, l1associativity, linesize, size, ProcessorCache.Type.INSTRUCTION));
+<a class="jxr_linenumber" name="L835" href="#L835">835</a>             }
+<a class="jxr_linenumber" name="L836" href="#L836">836</a>             size = sysctlIntNoWarn(<span class="jxr_string">"hw.perflevel"</span> + i + <span class="jxr_string">".l1dcachesize"</span>, 0);
+<a class="jxr_linenumber" name="L837" href="#L837">837</a>             <strong class="jxr_keyword">if</strong> (size &gt; 0) {
+<a class="jxr_linenumber" name="L838" href="#L838">838</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(1, l1associativity, linesize, size, ProcessorCache.Type.DATA));
+<a class="jxr_linenumber" name="L839" href="#L839">839</a>             }
+<a class="jxr_linenumber" name="L840" href="#L840">840</a>             size = sysctlIntNoWarn(<span class="jxr_string">"hw.perflevel"</span> + i + <span class="jxr_string">".l2cachesize"</span>, 0);
+<a class="jxr_linenumber" name="L841" href="#L841">841</a>             <strong class="jxr_keyword">if</strong> (size &gt; 0) {
+<a class="jxr_linenumber" name="L842" href="#L842">842</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(2, l2associativity, linesize, size, ProcessorCache.Type.UNIFIED));
+<a class="jxr_linenumber" name="L843" href="#L843">843</a>             }
+<a class="jxr_linenumber" name="L844" href="#L844">844</a>             size = sysctlIntNoWarn(<span class="jxr_string">"hw.perflevel"</span> + i + <span class="jxr_string">".l3cachesize"</span>, 0);
+<a class="jxr_linenumber" name="L845" href="#L845">845</a>             <strong class="jxr_keyword">if</strong> (size &gt; 0) {
+<a class="jxr_linenumber" name="L846" href="#L846">846</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(3, 0, linesize, size, ProcessorCache.Type.UNIFIED));
+<a class="jxr_linenumber" name="L847" href="#L847">847</a>             }
+<a class="jxr_linenumber" name="L848" href="#L848">848</a>         }
+<a class="jxr_linenumber" name="L849" href="#L849">849</a>         <strong class="jxr_keyword">return</strong> caches;
+<a class="jxr_linenumber" name="L850" href="#L850">850</a>     }
+<a class="jxr_linenumber" name="L851" href="#L851">851</a> 
+<a class="jxr_linenumber" name="L852" href="#L852">852</a>     <strong class="jxr_keyword">private</strong> List&lt;String&gt; getFeatureFlagsFromSysctl() {
+<a class="jxr_linenumber" name="L853" href="#L853">853</a>         List&lt;String&gt; x86Features = parseX86FeatureFlags();
+<a class="jxr_linenumber" name="L854" href="#L854">854</a>         <strong class="jxr_keyword">return</strong> x86Features.isEmpty() ? ExecutingCommand.runNative(<span class="jxr_string">"sysctl -a hw.optional"</span>) : x86Features;
+<a class="jxr_linenumber" name="L855" href="#L855">855</a>     }
+<a class="jxr_linenumber" name="L856" href="#L856">856</a> 
+<a class="jxr_linenumber" name="L857" href="#L857">857</a>     List&lt;String&gt; parseX86FeatureFlags() {
+<a class="jxr_linenumber" name="L858" href="#L858">858</a>         <strong class="jxr_keyword">return</strong> Stream.of(<span class="jxr_string">"features"</span>, <span class="jxr_string">"extfeatures"</span>, <span class="jxr_string">"leaf7_features"</span>).map(f -&gt; {
+<a class="jxr_linenumber" name="L859" href="#L859">859</a>             String key = <span class="jxr_string">"machdep.cpu."</span> + f;
+<a class="jxr_linenumber" name="L860" href="#L860">860</a>             String features = sysctlStringNoWarn(key, <span class="jxr_string">""</span>);
+<a class="jxr_linenumber" name="L861" href="#L861">861</a>             <strong class="jxr_keyword">return</strong> Util.isBlank(features) ? <strong class="jxr_keyword">null</strong> : (key + <span class="jxr_string">": "</span> + features);
+<a class="jxr_linenumber" name="L862" href="#L862">862</a>         }).filter(Objects::nonNull).collect(Collectors.toList());
+<a class="jxr_linenumber" name="L863" href="#L863">863</a>     }
+<a class="jxr_linenumber" name="L864" href="#L864">864</a> 
+<a class="jxr_linenumber" name="L865" href="#L865">865</a>     @Override
+<a class="jxr_linenumber" name="L866" href="#L866">866</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong>[] queryCurrentFreq() {
+<a class="jxr_linenumber" name="L867" href="#L867">867</a>         <strong class="jxr_keyword">if</strong> (isArmCpu) {
+<a class="jxr_linenumber" name="L868" href="#L868">868</a>             <strong class="jxr_keyword">long</strong>[] byClass = nominalFrequencies.get();
+<a class="jxr_linenumber" name="L869" href="#L869">869</a>             <strong class="jxr_keyword">long</strong> topFreq = byClass[byClass.length - 1];
+<a class="jxr_linenumber" name="L870" href="#L870">870</a>             Map&lt;Integer, Long&gt; physFreqMap = <strong class="jxr_keyword">new</strong> HashMap&lt;&gt;();
+<a class="jxr_linenumber" name="L871" href="#L871">871</a>             <em class="jxr_comment">// A class outside the array cannot happen, since the array was sized from the classes the cores report,</em>
+<a class="jxr_linenumber" name="L872" href="#L872">872</a>             <em class="jxr_comment">// but clamping keeps a future mismatch from becoming an exception on a path callers poll</em>
+<a class="jxr_linenumber" name="L873" href="#L873">873</a>             getPhysicalProcessors().forEach(p -&gt; physFreqMap.put(p.getPhysicalProcessorNumber(),
+<a class="jxr_linenumber" name="L874" href="#L874">874</a>                     byClass[Math.min(Math.max(p.getEfficiency(), 0), byClass.length - 1)]));
+<a class="jxr_linenumber" name="L875" href="#L875">875</a>             applyLiveFrequencies(physFreqMap);
+<a class="jxr_linenumber" name="L876" href="#L876">876</a>             <strong class="jxr_keyword">return</strong> getLogicalProcessors().stream().map(LogicalProcessor::getPhysicalProcessorNumber)
+<a class="jxr_linenumber" name="L877" href="#L877">877</a>                     .map(p -&gt; physFreqMap.getOrDefault(p, topFreq)).mapToLong(f -&gt; f).toArray();
+<a class="jxr_linenumber" name="L878" href="#L878">878</a>         }
+<a class="jxr_linenumber" name="L879" href="#L879">879</a>         <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[] { getProcessorIdentifier().getVendorFreq() };
+<a class="jxr_linenumber" name="L880" href="#L880">880</a>     }
+<a class="jxr_linenumber" name="L881" href="#L881">881</a> 
+<a class="jxr_linenumber" name="L882" href="#L882">882</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L883" href="#L883">883</a> <em class="jxr_javadoccomment">     * Replaces nominal core frequencies with the frequency each core actually ran at since the previous call, where</em>
+<a class="jxr_linenumber" name="L884" href="#L884">884</a> <em class="jxr_javadoccomment">     * IOReport can supply it. A core whose residency cannot be paired with a frequency table keeps its nominal</em>
+<a class="jxr_linenumber" name="L885" href="#L885">885</a> <em class="jxr_javadoccomment">     * frequency, as do all of them if no sample is available or if the channels cannot be matched to the cores.</em>
+<a class="jxr_linenumber" name="L886" href="#L886">886</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L887" href="#L887">887</a> <em class="jxr_javadoccomment">     * @param physFreqMap the frequency in Hz of each physical processor, updated in place</em>
+<a class="jxr_linenumber" name="L888" href="#L888">888</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L889" href="#L889">889</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">void</strong> applyLiveFrequencies(Map&lt;Integer, Long&gt; physFreqMap) {
+<a class="jxr_linenumber" name="L890" href="#L890">890</a>         <a name="IOReportCpuSampler" href="../../../../../oshi/hardware/common/platform/mac/IOReportCpuSampler.html#IOReportCpuSampler">IOReportCpuSampler</a> sampler = cpuSampler.get();
+<a class="jxr_linenumber" name="L891" href="#L891">891</a>         <strong class="jxr_keyword">if</strong> (sampler == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L892" href="#L892">892</a>             <strong class="jxr_keyword">return</strong>;
+<a class="jxr_linenumber" name="L893" href="#L893">893</a>         }
+<a class="jxr_linenumber" name="L894" href="#L894">894</a>         <a name="CpuResidencySample" href="../../../../../oshi/hardware/common/platform/mac/CpuResidencySample.html#CpuResidencySample">CpuResidencySample</a> sample = sampler.sampleResidencyDelta();
+<a class="jxr_linenumber" name="L895" href="#L895">895</a>         <strong class="jxr_keyword">if</strong> (sample == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L896" href="#L896">896</a>             <em class="jxr_comment">// No previous sample to subtract from, as on the first call</em>
+<a class="jxr_linenumber" name="L897" href="#L897">897</a>             <strong class="jxr_keyword">return</strong>;
+<a class="jxr_linenumber" name="L898" href="#L898">898</a>         }
+<a class="jxr_linenumber" name="L899" href="#L899">899</a>         Map&lt;String, Map&lt;String, Long&gt;&gt; residency = sample.getCoreStates();
+<a class="jxr_linenumber" name="L900" href="#L900">900</a>         <strong class="jxr_keyword">if</strong> (residency.isEmpty()) {
+<a class="jxr_linenumber" name="L901" href="#L901">901</a>             <strong class="jxr_keyword">return</strong>;
+<a class="jxr_linenumber" name="L902" href="#L902">902</a>         }
+<a class="jxr_linenumber" name="L903" href="#L903">903</a>         <em class="jxr_comment">// Both lists run in ascending performance order, so they line up only if they describe the same chip. Any</em>
+<a class="jxr_linenumber" name="L904" href="#L904">904</a>         <em class="jxr_comment">// disagreement leaves the nominal frequencies in place rather than risk charging a core with another cluster's</em>
+<a class="jxr_linenumber" name="L905" href="#L905">905</a>         <em class="jxr_comment">// frequency table, which would report a plausible but wrong number.</em>
+<a class="jxr_linenumber" name="L906" href="#L906">906</a>         Map&lt;Integer, List&lt;String&gt;&gt; channelGroups = groupChannelsByCoreType(residency.keySet());
+<a class="jxr_linenumber" name="L907" href="#L907">907</a>         Map&lt;Integer, List&lt;PhysicalProcessor&gt;&gt; coreGroups = groupCoresByEfficiencyClass();
+<a class="jxr_linenumber" name="L908" href="#L908">908</a>         <strong class="jxr_keyword">if</strong> (channelGroups.containsKey(CpuFrequencyResidency.UNKNOWN_RANK)) {
+<a class="jxr_linenumber" name="L909" href="#L909">909</a>             <em class="jxr_comment">// A core type this release does not know. Where it belongs among the ones it does know is a guess, and</em>
+<a class="jxr_linenumber" name="L910" href="#L910">910</a>             <em class="jxr_comment">// guessing wrong charges a core with another cluster's frequency table.</em>
+<a class="jxr_linenumber" name="L911" href="#L911">911</a>             LOG.debug(<span class="jxr_string">"IOReport reports a CPU core type this release does not recognize: {}"</span>,
+<a class="jxr_linenumber" name="L912" href="#L912">912</a>                     channelGroups.get(CpuFrequencyResidency.UNKNOWN_RANK));
+<a class="jxr_linenumber" name="L913" href="#L913">913</a>             <strong class="jxr_keyword">return</strong>;
+<a class="jxr_linenumber" name="L914" href="#L914">914</a>         }
+<a class="jxr_linenumber" name="L915" href="#L915">915</a>         <strong class="jxr_keyword">if</strong> (channelGroups.size() != coreGroups.size()) {
+<a class="jxr_linenumber" name="L916" href="#L916">916</a>             LOG.debug(<span class="jxr_string">"IOReport reports {} core types but this processor has {} efficiency classes."</span>,
+<a class="jxr_linenumber" name="L917" href="#L917">917</a>                     channelGroups.size(), coreGroups.size());
+<a class="jxr_linenumber" name="L918" href="#L918">918</a>             <strong class="jxr_keyword">return</strong>;
+<a class="jxr_linenumber" name="L919" href="#L919">919</a>         }
+<a class="jxr_linenumber" name="L920" href="#L920">920</a>         Iterator&lt;List&lt;String&gt;&gt; channelIterator = channelGroups.values().iterator();
+<a class="jxr_linenumber" name="L921" href="#L921">921</a>         <strong class="jxr_keyword">for</strong> (Map.Entry&lt;Integer, List&lt;PhysicalProcessor&gt;&gt; cores : coreGroups.entrySet()) {
+<a class="jxr_linenumber" name="L922" href="#L922">922</a>             List&lt;String&gt; channels = channelIterator.next();
+<a class="jxr_linenumber" name="L923" href="#L923">923</a>             <strong class="jxr_keyword">if</strong> (channels.size() != cores.getValue().size()) {
+<a class="jxr_linenumber" name="L924" href="#L924">924</a>                 LOG.debug(<span class="jxr_string">"IOReport reports {} cores of one type but efficiency class {} has {}."</span>, channels.size(),
+<a class="jxr_linenumber" name="L925" href="#L925">925</a>                         cores.getKey(), cores.getValue().size());
+<a class="jxr_linenumber" name="L926" href="#L926">926</a>                 <strong class="jxr_keyword">return</strong>;
+<a class="jxr_linenumber" name="L927" href="#L927">927</a>             }
+<a class="jxr_linenumber" name="L928" href="#L928">928</a>         }
+<a class="jxr_linenumber" name="L929" href="#L929">929</a>         <em class="jxr_comment">// The state each cluster's hardware actually ran at, which is what any core in it ran at while it was running.</em>
+<a class="jxr_linenumber" name="L930" href="#L930">930</a>         <em class="jxr_comment">// Only usable if the clusters reported are the core types reported, since otherwise which table weights which</em>
+<a class="jxr_linenumber" name="L931" href="#L931">931</a>         <em class="jxr_comment">// cluster is a guess.</em>
+<a class="jxr_linenumber" name="L932" href="#L932">932</a>         Map&lt;Integer, Map&lt;String, Long&gt;&gt; complexByRank = <a name="CpuFrequencyResidency" href="../../../../../oshi/driver/common/mac/CpuFrequencyResidency.html#CpuFrequencyResidency">CpuFrequencyResidency</a>
+<a class="jxr_linenumber" name="L933" href="#L933">933</a>                 .realizedComplexStates(sample.getComplexStates());
+<a class="jxr_linenumber" name="L934" href="#L934">934</a>         <strong class="jxr_keyword">boolean</strong> complexMatchesCores = complexByRank.keySet().equals(channelGroups.keySet());
+<a class="jxr_linenumber" name="L935" href="#L935">935</a>         <strong class="jxr_keyword">long</strong>[][] tables = nominalFrequencyTables.get();
+<a class="jxr_linenumber" name="L936" href="#L936">936</a>         Iterator&lt;Map.Entry&lt;Integer, List&lt;String&gt;&gt;&gt; channelEntries = channelGroups.entrySet().iterator();
+<a class="jxr_linenumber" name="L937" href="#L937">937</a>         <strong class="jxr_keyword">for</strong> (Map.Entry&lt;Integer, List&lt;PhysicalProcessor&gt;&gt; cores : coreGroups.entrySet()) {
+<a class="jxr_linenumber" name="L938" href="#L938">938</a>             Map.Entry&lt;Integer, List&lt;String&gt;&gt; channelEntry = channelEntries.next();
+<a class="jxr_linenumber" name="L939" href="#L939">939</a>             List&lt;String&gt; channels = channelEntry.getValue();
+<a class="jxr_linenumber" name="L940" href="#L940">940</a>             <strong class="jxr_keyword">long</strong>[] table = tables[Math.min(Math.max(cores.getKey(), 0), tables.length - 1)];
+<a class="jxr_linenumber" name="L941" href="#L941">941</a>             Map&lt;String, Long&gt; cluster = complexMatchesCores ? complexByRank.get(channelEntry.getKey()) : <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L942" href="#L942">942</a>             <strong class="jxr_keyword">long</strong> realized = cluster == <strong class="jxr_keyword">null</strong> ? 0L : CpuFrequencyResidency.activeWeightedFrequency(cluster, table);
+<a class="jxr_linenumber" name="L943" href="#L943">943</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; channels.size(); i++) {
+<a class="jxr_linenumber" name="L944" href="#L944">944</a>                 Map&lt;String, Long&gt; states = residency.get(channels.get(i));
+<a class="jxr_linenumber" name="L945" href="#L945">945</a>                 <strong class="jxr_keyword">long</strong> frequency = states == <strong class="jxr_keyword">null</strong> ? 0L : CpuFrequencyResidency.activeWeightedFrequency(states, table);
+<a class="jxr_linenumber" name="L946" href="#L946">946</a>                 <strong class="jxr_keyword">if</strong> (frequency == 0L) {
+<a class="jxr_linenumber" name="L947" href="#L947">947</a>                     <em class="jxr_comment">// Nothing was observed, or the core's states are not a list this table can be paired with</em>
+<a class="jxr_linenumber" name="L948" href="#L948">948</a>                     <strong class="jxr_keyword">continue</strong>;
+<a class="jxr_linenumber" name="L949" href="#L949">949</a>                 }
+<a class="jxr_linenumber" name="L950" href="#L950">950</a>                 <strong class="jxr_keyword">if</strong> (realized &gt; 0 &amp;&amp; frequency != table[0]) {
+<a class="jxr_linenumber" name="L951" href="#L951">951</a>                     <em class="jxr_comment">// A core's own residency names the state it asked for, which is the fastest one whenever it has</em>
+<a class="jxr_linenumber" name="L952" href="#L952">952</a>                     <em class="jxr_comment">// work, so under a power or thermal cap it reads high by as much as the cap. Where the cluster can</em>
+<a class="jxr_linenumber" name="L953" href="#L953">953</a>                     <em class="jxr_comment">// be read it says what the core got instead, and only a core that did not run at all keeps the</em>
+<a class="jxr_linenumber" name="L954" href="#L954">954</a>                     <em class="jxr_comment">// lowest frequency its cluster can run at rather than being credited with its siblings' work.</em>
+<a class="jxr_linenumber" name="L955" href="#L955">955</a>                     frequency = realized;
+<a class="jxr_linenumber" name="L956" href="#L956">956</a>                 }
+<a class="jxr_linenumber" name="L957" href="#L957">957</a>                 physFreqMap.put(cores.getValue().get(i).getPhysicalProcessorNumber(), frequency);
+<a class="jxr_linenumber" name="L958" href="#L958">958</a>             }
+<a class="jxr_linenumber" name="L959" href="#L959">959</a>         }
+<a class="jxr_linenumber" name="L960" href="#L960">960</a>     }
+<a class="jxr_linenumber" name="L961" href="#L961">961</a> 
+<a class="jxr_linenumber" name="L962" href="#L962">962</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L963" href="#L963">963</a> <em class="jxr_javadoccomment">     * Groups the IOReport channel names by the core type they report, in ascending performance order.</em>
+<a class="jxr_linenumber" name="L964" href="#L964">964</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L965" href="#L965">965</a> <em class="jxr_javadoccomment">     * @param channelNames the channel names sampled</em>
+<a class="jxr_linenumber" name="L966" href="#L966">966</a> <em class="jxr_javadoccomment">     * @return the channel names of each core type, keyed by that type's rank, with the names of one type in core order</em>
+<a class="jxr_linenumber" name="L967" href="#L967">967</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L968" href="#L968">968</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> Map&lt;Integer, List&lt;String&gt;&gt; groupChannelsByCoreType(Collection&lt;String&gt; channelNames) {
+<a class="jxr_linenumber" name="L969" href="#L969">969</a>         Map&lt;Integer, List&lt;String&gt;&gt; groups = <strong class="jxr_keyword">new</strong> TreeMap&lt;&gt;();
+<a class="jxr_linenumber" name="L970" href="#L970">970</a>         <strong class="jxr_keyword">for</strong> (String channel : CpuFrequencyResidency.orderChannels(channelNames)) {
+<a class="jxr_linenumber" name="L971" href="#L971">971</a>             <strong class="jxr_keyword">int</strong> rank = CpuFrequencyResidency.prefixRank(channel);
+<a class="jxr_linenumber" name="L972" href="#L972">972</a>             groups.computeIfAbsent(rank, k -&gt; <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;()).add(channel);
+<a class="jxr_linenumber" name="L973" href="#L973">973</a>         }
+<a class="jxr_linenumber" name="L974" href="#L974">974</a>         <strong class="jxr_keyword">return</strong> groups;
+<a class="jxr_linenumber" name="L975" href="#L975">975</a>     }
+<a class="jxr_linenumber" name="L976" href="#L976">976</a> 
+<a class="jxr_linenumber" name="L977" href="#L977">977</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L978" href="#L978">978</a> <em class="jxr_javadoccomment">     * Groups this processor's physical cores by efficiency class, in ascending performance order.</em>
 <a class="jxr_linenumber" name="L979" href="#L979">979</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L980" href="#L980">980</a> <em class="jxr_javadoccomment">     * @return the sampler, or null if a live frequency is unavailable</em>
-<a class="jxr_linenumber" name="L981" href="#L981">981</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L982" href="#L982">982</a>     <strong class="jxr_keyword">private</strong> @Nullable <a name="IOReportCpuSampler" href="../../../../../oshi/hardware/common/platform/mac/IOReportCpuSampler.html#IOReportCpuSampler">IOReportCpuSampler</a> cpuFrequencySampler() {
-<a class="jxr_linenumber" name="L983" href="#L983">983</a>         <strong class="jxr_keyword">if</strong> (!isArmCpu || !GlobalConfig.get(GlobalConfig.OSHI_OS_MAC_CPU_FREQUENCY_IOREPORT, false)) {
-<a class="jxr_linenumber" name="L984" href="#L984">984</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L985" href="#L985">985</a>         }
-<a class="jxr_linenumber" name="L986" href="#L986">986</a>         <a name="IOReportCpuSampler" href="../../../../../oshi/hardware/common/platform/mac/IOReportCpuSampler.html#IOReportCpuSampler">IOReportCpuSampler</a> sampler = createCpuFrequencySampler();
-<a class="jxr_linenumber" name="L987" href="#L987">987</a>         <strong class="jxr_keyword">if</strong> (sampler == <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L988" href="#L988">988</a>             LOG.warn(<span class="jxr_string">"Unable to subscribe to the IOReport CPU performance states."</span>
-<a class="jxr_linenumber" name="L989" href="#L989">989</a>                     + <span class="jxr_string">" Reporting nominal cluster frequencies instead."</span>);
-<a class="jxr_linenumber" name="L990" href="#L990">990</a>         }
-<a class="jxr_linenumber" name="L991" href="#L991">991</a>         <strong class="jxr_keyword">return</strong> sampler;
-<a class="jxr_linenumber" name="L992" href="#L992">992</a>     }
-<a class="jxr_linenumber" name="L993" href="#L993">993</a> 
-<a class="jxr_linenumber" name="L994" href="#L994">994</a>     @Override
-<a class="jxr_linenumber" name="L995" href="#L995">995</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong> queryMaxFreq() {
-<a class="jxr_linenumber" name="L996" href="#L996">996</a>         <strong class="jxr_keyword">if</strong> (isArmCpu) {
-<a class="jxr_linenumber" name="L997" href="#L997">997</a>             <strong class="jxr_keyword">return</strong> getPerformanceCoreFrequency();
-<a class="jxr_linenumber" name="L998" href="#L998">998</a>         }
-<a class="jxr_linenumber" name="L999" href="#L999">999</a>         <strong class="jxr_keyword">return</strong> sysctlLong(<span class="jxr_string">"hw.cpufrequency_max"</span>, getProcessorIdentifier().getVendorFreq());
-<a class="jxr_linenumber" name="L1000" href="#L1000">1000</a>     }
-<a class="jxr_linenumber" name="L1001" href="#L1001">1001</a> 
-<a class="jxr_linenumber" name="L1002" href="#L1002">1002</a>     @Override
-<a class="jxr_linenumber" name="L1003" href="#L1003">1003</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong> queryContextSwitches() {
-<a class="jxr_linenumber" name="L1004" href="#L1004">1004</a>         <strong class="jxr_keyword">return</strong> 0L;
-<a class="jxr_linenumber" name="L1005" href="#L1005">1005</a>     }
-<a class="jxr_linenumber" name="L1006" href="#L1006">1006</a> 
-<a class="jxr_linenumber" name="L1007" href="#L1007">1007</a>     @Override
-<a class="jxr_linenumber" name="L1008" href="#L1008">1008</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong> queryInterrupts() {
-<a class="jxr_linenumber" name="L1009" href="#L1009">1009</a>         <strong class="jxr_keyword">return</strong> 0L;
-<a class="jxr_linenumber" name="L1010" href="#L1010">1010</a>     }
-<a class="jxr_linenumber" name="L1011" href="#L1011">1011</a> 
-<a class="jxr_linenumber" name="L1012" href="#L1012">1012</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">boolean</strong> isArmCpu() {
-<a class="jxr_linenumber" name="L1013" href="#L1013">1013</a>         <strong class="jxr_keyword">return</strong> getPhysicalProcessors().stream().map(PhysicalProcessor::getIdString).anyMatch(id -&gt; id.contains(<span class="jxr_string">"arm"</span>));
-<a class="jxr_linenumber" name="L1014" href="#L1014">1014</a>     }
-<a class="jxr_linenumber" name="L1015" href="#L1015">1015</a> 
-<a class="jxr_linenumber" name="L1016" href="#L1016">1016</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L1017" href="#L1017">1017</a> <em class="jxr_javadoccomment">     * Extracts the maximum frequency from a voltage state table property. Each entry pairs a frequency with the voltage</em>
-<a class="jxr_linenumber" name="L1018" href="#L1018">1018</a> <em class="jxr_javadoccomment">     * needed to reach it, in ascending order, so the last entry holds the maximum.</em>
-<a class="jxr_linenumber" name="L1019" href="#L1019">1019</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L1020" href="#L1020">1020</a> <em class="jxr_javadoccomment">     * @param data the byte array from IOKit</em>
-<a class="jxr_linenumber" name="L1021" href="#L1021">1021</a> <em class="jxr_javadoccomment">     * @return the frequency in Hz, or DEFAULT_FREQUENCY if unavailable</em>
-<a class="jxr_linenumber" name="L1022" href="#L1022">1022</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L1023" href="#L1023">1023</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">long</strong> getMaxFreqFromByteArray(byte[] data) {
-<a class="jxr_linenumber" name="L1024" href="#L1024">1024</a>         <strong class="jxr_keyword">long</strong>[] table = parseFrequencyTable(data);
-<a class="jxr_linenumber" name="L1025" href="#L1025">1025</a>         <strong class="jxr_keyword">return</strong> table.length == 0 ? DEFAULT_FREQUENCY : table[table.length - 1];
-<a class="jxr_linenumber" name="L1026" href="#L1026">1026</a>     }
-<a class="jxr_linenumber" name="L1027" href="#L1027">1027</a> 
-<a class="jxr_linenumber" name="L1028" href="#L1028">1028</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L1029" href="#L1029">1029</a> <em class="jxr_javadoccomment">     * Converts a voltage state table frequency to Hz.</em>
-<a class="jxr_linenumber" name="L1030" href="#L1030">1030</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
-<a class="jxr_linenumber" name="L1031" href="#L1031">1031</a> <em class="jxr_javadoccomment">     * The M4 changed the unit of the CPU tables from Hz to kHz, which is why an unconverted value reads as a few</em>
-<a class="jxr_linenumber" name="L1032" href="#L1032">1032</a> <em class="jxr_javadoccomment">     * megahertz. The unit is inferred from the magnitude rather than from the chip, because the two units are nearly</em>
-<a class="jxr_linenumber" name="L1033" href="#L1033">1033</a> <em class="jxr_javadoccomment">     * two orders of magnitude apart and because they are not consistent across the tables of one chip: on the M4 the</em>
-<a class="jxr_linenumber" name="L1034" href="#L1034">1034</a> <em class="jxr_javadoccomment">     * CPU tables are in kHz while the GPU table is still in Hz.</em>
-<a class="jxr_linenumber" name="L1035" href="#L1035">1035</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L1036" href="#L1036">1036</a> <em class="jxr_javadoccomment">     * @param frequency the raw table value</em>
-<a class="jxr_linenumber" name="L1037" href="#L1037">1037</a> <em class="jxr_javadoccomment">     * @return the frequency in Hz</em>
-<a class="jxr_linenumber" name="L1038" href="#L1038">1038</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L1039" href="#L1039">1039</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">long</strong> toHz(<strong class="jxr_keyword">long</strong> frequency) {
-<a class="jxr_linenumber" name="L1040" href="#L1040">1040</a>         <strong class="jxr_keyword">return</strong> frequency &gt; 0 &amp;&amp; frequency &lt; MIN_PLAUSIBLE_HZ ? frequency * 1000L : frequency;
-<a class="jxr_linenumber" name="L1041" href="#L1041">1041</a>     }
-<a class="jxr_linenumber" name="L1042" href="#L1042">1042</a> 
-<a class="jxr_linenumber" name="L1043" href="#L1043">1043</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L1044" href="#L1044">1044</a> <em class="jxr_javadoccomment">     * Reads the system-wide {@code host_cpu_load_info} CPU-tick counters.</em>
-<a class="jxr_linenumber" name="L1045" href="#L1045">1045</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L1046" href="#L1046">1046</a> <em class="jxr_javadoccomment">     * @return the {@code CPU_STATE_MAX} raw tick values, or a shorter/empty array on failure</em>
-<a class="jxr_linenumber" name="L1047" href="#L1047">1047</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L1048" href="#L1048">1048</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> <strong class="jxr_keyword">int</strong>[] queryHostCpuLoadTicks();
-<a class="jxr_linenumber" name="L1049" href="#L1049">1049</a> 
-<a class="jxr_linenumber" name="L1050" href="#L1050">1050</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L1051" href="#L1051">1051</a> <em class="jxr_javadoccomment">     * Reads the per-processor {@code processor_cpu_load_info} CPU-tick counters as a flat array of</em>
-<a class="jxr_linenumber" name="L1052" href="#L1052">1052</a> <em class="jxr_javadoccomment">     * {@code processorCount * CPU_STATE_MAX} values. Implementations copy the values out of native memory and release</em>
-<a class="jxr_linenumber" name="L1053" href="#L1053">1053</a> <em class="jxr_javadoccomment">     * the kernel-allocated buffer before returning.</em>
+<a class="jxr_linenumber" name="L980" href="#L980">980</a> <em class="jxr_javadoccomment">     * @return the cores of each class, keyed by class, with the cores of one class in processor number order. A class</em>
+<a class="jxr_linenumber" name="L981" href="#L981">981</a> <em class="jxr_javadoccomment">     *         with no cores is absent.</em>
+<a class="jxr_linenumber" name="L982" href="#L982">982</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L983" href="#L983">983</a>     <strong class="jxr_keyword">private</strong> Map&lt;Integer, List&lt;PhysicalProcessor&gt;&gt; groupCoresByEfficiencyClass() {
+<a class="jxr_linenumber" name="L984" href="#L984">984</a>         Map&lt;Integer, List&lt;PhysicalProcessor&gt;&gt; groups = <strong class="jxr_keyword">new</strong> TreeMap&lt;&gt;();
+<a class="jxr_linenumber" name="L985" href="#L985">985</a>         <strong class="jxr_keyword">for</strong> (PhysicalProcessor processor : getPhysicalProcessors()) {
+<a class="jxr_linenumber" name="L986" href="#L986">986</a>             <strong class="jxr_keyword">int</strong> efficiency = Math.max(processor.getEfficiency(), 0);
+<a class="jxr_linenumber" name="L987" href="#L987">987</a>             groups.computeIfAbsent(efficiency, k -&gt; <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;()).add(processor);
+<a class="jxr_linenumber" name="L988" href="#L988">988</a>         }
+<a class="jxr_linenumber" name="L989" href="#L989">989</a>         <strong class="jxr_keyword">for</strong> (List&lt;PhysicalProcessor&gt; group : groups.values()) {
+<a class="jxr_linenumber" name="L990" href="#L990">990</a>             group.sort((a, b) -&gt; Integer.compare(a.getPhysicalProcessorNumber(), b.getPhysicalProcessorNumber()));
+<a class="jxr_linenumber" name="L991" href="#L991">991</a>         }
+<a class="jxr_linenumber" name="L992" href="#L992">992</a>         <strong class="jxr_keyword">return</strong> groups;
+<a class="jxr_linenumber" name="L993" href="#L993">993</a>     }
+<a class="jxr_linenumber" name="L994" href="#L994">994</a> 
+<a class="jxr_linenumber" name="L995" href="#L995">995</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L996" href="#L996">996</a> <em class="jxr_javadoccomment">     * Subscribes to the IOReport CPU performance state channels, if a live frequency was asked for and this chip</em>
+<a class="jxr_linenumber" name="L997" href="#L997">997</a> <em class="jxr_javadoccomment">     * publishes them.</em>
+<a class="jxr_linenumber" name="L998" href="#L998">998</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L999" href="#L999">999</a> <em class="jxr_javadoccomment">     * @return the sampler, or null if a live frequency is unavailable</em>
+<a class="jxr_linenumber" name="L1000" href="#L1000">1000</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1001" href="#L1001">1001</a>     <strong class="jxr_keyword">private</strong> @Nullable <a name="IOReportCpuSampler" href="../../../../../oshi/hardware/common/platform/mac/IOReportCpuSampler.html#IOReportCpuSampler">IOReportCpuSampler</a> cpuFrequencySampler() {
+<a class="jxr_linenumber" name="L1002" href="#L1002">1002</a>         <strong class="jxr_keyword">if</strong> (!isArmCpu || !GlobalConfig.get(GlobalConfig.OSHI_OS_MAC_CPU_FREQUENCY_IOREPORT, false)) {
+<a class="jxr_linenumber" name="L1003" href="#L1003">1003</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L1004" href="#L1004">1004</a>         }
+<a class="jxr_linenumber" name="L1005" href="#L1005">1005</a>         <a name="IOReportCpuSampler" href="../../../../../oshi/hardware/common/platform/mac/IOReportCpuSampler.html#IOReportCpuSampler">IOReportCpuSampler</a> sampler = createCpuFrequencySampler();
+<a class="jxr_linenumber" name="L1006" href="#L1006">1006</a>         <strong class="jxr_keyword">if</strong> (sampler == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L1007" href="#L1007">1007</a>             LOG.warn(<span class="jxr_string">"Unable to subscribe to the IOReport CPU performance states."</span>
+<a class="jxr_linenumber" name="L1008" href="#L1008">1008</a>                     + <span class="jxr_string">" Reporting nominal cluster frequencies instead."</span>);
+<a class="jxr_linenumber" name="L1009" href="#L1009">1009</a>         }
+<a class="jxr_linenumber" name="L1010" href="#L1010">1010</a>         <strong class="jxr_keyword">return</strong> sampler;
+<a class="jxr_linenumber" name="L1011" href="#L1011">1011</a>     }
+<a class="jxr_linenumber" name="L1012" href="#L1012">1012</a> 
+<a class="jxr_linenumber" name="L1013" href="#L1013">1013</a>     @Override
+<a class="jxr_linenumber" name="L1014" href="#L1014">1014</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong> queryMaxFreq() {
+<a class="jxr_linenumber" name="L1015" href="#L1015">1015</a>         <strong class="jxr_keyword">if</strong> (isArmCpu) {
+<a class="jxr_linenumber" name="L1016" href="#L1016">1016</a>             <strong class="jxr_keyword">return</strong> getPerformanceCoreFrequency();
+<a class="jxr_linenumber" name="L1017" href="#L1017">1017</a>         }
+<a class="jxr_linenumber" name="L1018" href="#L1018">1018</a>         <strong class="jxr_keyword">return</strong> sysctlLong(<span class="jxr_string">"hw.cpufrequency_max"</span>, getProcessorIdentifier().getVendorFreq());
+<a class="jxr_linenumber" name="L1019" href="#L1019">1019</a>     }
+<a class="jxr_linenumber" name="L1020" href="#L1020">1020</a> 
+<a class="jxr_linenumber" name="L1021" href="#L1021">1021</a>     @Override
+<a class="jxr_linenumber" name="L1022" href="#L1022">1022</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong> queryContextSwitches() {
+<a class="jxr_linenumber" name="L1023" href="#L1023">1023</a>         <strong class="jxr_keyword">return</strong> 0L;
+<a class="jxr_linenumber" name="L1024" href="#L1024">1024</a>     }
+<a class="jxr_linenumber" name="L1025" href="#L1025">1025</a> 
+<a class="jxr_linenumber" name="L1026" href="#L1026">1026</a>     @Override
+<a class="jxr_linenumber" name="L1027" href="#L1027">1027</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong> queryInterrupts() {
+<a class="jxr_linenumber" name="L1028" href="#L1028">1028</a>         <strong class="jxr_keyword">return</strong> 0L;
+<a class="jxr_linenumber" name="L1029" href="#L1029">1029</a>     }
+<a class="jxr_linenumber" name="L1030" href="#L1030">1030</a> 
+<a class="jxr_linenumber" name="L1031" href="#L1031">1031</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">boolean</strong> isArmCpu() {
+<a class="jxr_linenumber" name="L1032" href="#L1032">1032</a>         <strong class="jxr_keyword">return</strong> getPhysicalProcessors().stream().map(PhysicalProcessor::getIdString).anyMatch(id -&gt; id.contains(<span class="jxr_string">"arm"</span>));
+<a class="jxr_linenumber" name="L1033" href="#L1033">1033</a>     }
+<a class="jxr_linenumber" name="L1034" href="#L1034">1034</a> 
+<a class="jxr_linenumber" name="L1035" href="#L1035">1035</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1036" href="#L1036">1036</a> <em class="jxr_javadoccomment">     * Extracts the maximum frequency from a voltage state table property. Each entry pairs a frequency with the voltage</em>
+<a class="jxr_linenumber" name="L1037" href="#L1037">1037</a> <em class="jxr_javadoccomment">     * needed to reach it, in ascending order, so the last entry holds the maximum.</em>
+<a class="jxr_linenumber" name="L1038" href="#L1038">1038</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L1039" href="#L1039">1039</a> <em class="jxr_javadoccomment">     * @param data the byte array from IOKit</em>
+<a class="jxr_linenumber" name="L1040" href="#L1040">1040</a> <em class="jxr_javadoccomment">     * @return the frequency in Hz, or DEFAULT_FREQUENCY if unavailable</em>
+<a class="jxr_linenumber" name="L1041" href="#L1041">1041</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1042" href="#L1042">1042</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">long</strong> getMaxFreqFromByteArray(byte[] data) {
+<a class="jxr_linenumber" name="L1043" href="#L1043">1043</a>         <strong class="jxr_keyword">long</strong>[] table = parseFrequencyTable(data);
+<a class="jxr_linenumber" name="L1044" href="#L1044">1044</a>         <strong class="jxr_keyword">return</strong> table.length == 0 ? DEFAULT_FREQUENCY : table[table.length - 1];
+<a class="jxr_linenumber" name="L1045" href="#L1045">1045</a>     }
+<a class="jxr_linenumber" name="L1046" href="#L1046">1046</a> 
+<a class="jxr_linenumber" name="L1047" href="#L1047">1047</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1048" href="#L1048">1048</a> <em class="jxr_javadoccomment">     * Converts a voltage state table frequency to Hz.</em>
+<a class="jxr_linenumber" name="L1049" href="#L1049">1049</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L1050" href="#L1050">1050</a> <em class="jxr_javadoccomment">     * The M4 changed the unit of the CPU tables from Hz to kHz, which is why an unconverted value reads as a few</em>
+<a class="jxr_linenumber" name="L1051" href="#L1051">1051</a> <em class="jxr_javadoccomment">     * megahertz. The unit is inferred from the magnitude rather than from the chip, because the two units are nearly</em>
+<a class="jxr_linenumber" name="L1052" href="#L1052">1052</a> <em class="jxr_javadoccomment">     * two orders of magnitude apart and because they are not consistent across the tables of one chip: on the M4 the</em>
+<a class="jxr_linenumber" name="L1053" href="#L1053">1053</a> <em class="jxr_javadoccomment">     * CPU tables are in kHz while the GPU table is still in Hz.</em>
 <a class="jxr_linenumber" name="L1054" href="#L1054">1054</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L1055" href="#L1055">1055</a> <em class="jxr_javadoccomment">     * @return the flat per-processor tick values, or an empty array on failure</em>
-<a class="jxr_linenumber" name="L1056" href="#L1056">1056</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L1057" href="#L1057">1057</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> <strong class="jxr_keyword">int</strong>[] queryProcessorCpuTicks();
-<a class="jxr_linenumber" name="L1058" href="#L1058">1058</a> 
-<a class="jxr_linenumber" name="L1059" href="#L1059">1059</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L1060" href="#L1060">1060</a> <em class="jxr_javadoccomment">     * Native {@code getloadavg(3)} call, filling {@code loadavg} with up to {@code nelem} samples.</em>
-<a class="jxr_linenumber" name="L1061" href="#L1061">1061</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L1062" href="#L1062">1062</a> <em class="jxr_javadoccomment">     * @param loadavg the array to populate</em>
-<a class="jxr_linenumber" name="L1063" href="#L1063">1063</a> <em class="jxr_javadoccomment">     * @param nelem   the number of elements requested</em>
-<a class="jxr_linenumber" name="L1064" href="#L1064">1064</a> <em class="jxr_javadoccomment">     * @return the number of samples retrieved, or a negative value on failure</em>
-<a class="jxr_linenumber" name="L1065" href="#L1065">1065</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L1066" href="#L1066">1066</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> <strong class="jxr_keyword">int</strong> getloadavgNative(<strong class="jxr_keyword">double</strong>[] loadavg, <strong class="jxr_keyword">int</strong> nelem);
-<a class="jxr_linenumber" name="L1067" href="#L1067">1067</a> 
-<a class="jxr_linenumber" name="L1068" href="#L1068">1068</a>     @Override
-<a class="jxr_linenumber" name="L1069" href="#L1069">1069</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong>[] querySystemCpuLoadTicks() {
-<a class="jxr_linenumber" name="L1070" href="#L1070">1070</a>         <strong class="jxr_keyword">long</strong>[] ticks = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[TickType.values().length];
-<a class="jxr_linenumber" name="L1071" href="#L1071">1071</a>         <strong class="jxr_keyword">int</strong>[] cpuTicks = queryHostCpuLoadTicks();
-<a class="jxr_linenumber" name="L1072" href="#L1072">1072</a>         <strong class="jxr_keyword">if</strong> (cpuTicks.length &lt; CPU_STATE_MAX) {
-<a class="jxr_linenumber" name="L1073" href="#L1073">1073</a>             <strong class="jxr_keyword">return</strong> ticks;
-<a class="jxr_linenumber" name="L1074" href="#L1074">1074</a>         }
-<a class="jxr_linenumber" name="L1075" href="#L1075">1075</a>         ticks[TickType.USER.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[CPU_STATE_USER]);
-<a class="jxr_linenumber" name="L1076" href="#L1076">1076</a>         ticks[TickType.NICE.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[CPU_STATE_NICE]);
-<a class="jxr_linenumber" name="L1077" href="#L1077">1077</a>         ticks[TickType.SYSTEM.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[CPU_STATE_SYSTEM]);
-<a class="jxr_linenumber" name="L1078" href="#L1078">1078</a>         ticks[TickType.IDLE.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[CPU_STATE_IDLE]);
-<a class="jxr_linenumber" name="L1079" href="#L1079">1079</a>         <strong class="jxr_keyword">return</strong> ticks;
-<a class="jxr_linenumber" name="L1080" href="#L1080">1080</a>     }
-<a class="jxr_linenumber" name="L1081" href="#L1081">1081</a> 
-<a class="jxr_linenumber" name="L1082" href="#L1082">1082</a>     @Override
-<a class="jxr_linenumber" name="L1083" href="#L1083">1083</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong>[][] queryProcessorCpuLoadTicks() {
-<a class="jxr_linenumber" name="L1084" href="#L1084">1084</a>         <strong class="jxr_keyword">long</strong>[][] ticks = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[getLogicalProcessorCount()][TickType.values().length];
-<a class="jxr_linenumber" name="L1085" href="#L1085">1085</a>         <strong class="jxr_keyword">int</strong>[] cpuTicks = queryProcessorCpuTicks();
-<a class="jxr_linenumber" name="L1086" href="#L1086">1086</a>         <strong class="jxr_keyword">int</strong> procCount = cpuTicks.length / CPU_STATE_MAX;
-<a class="jxr_linenumber" name="L1087" href="#L1087">1087</a>         <strong class="jxr_keyword">if</strong> (procCount &gt; ticks.length) {
-<a class="jxr_linenumber" name="L1088" href="#L1088">1088</a>             LOG.warn(<span class="jxr_string">"processor_cpu_load_info returned {} CPUs but expected {}; capping iteration"</span>, procCount,
-<a class="jxr_linenumber" name="L1089" href="#L1089">1089</a>                     ticks.length);
-<a class="jxr_linenumber" name="L1090" href="#L1090">1090</a>         }
-<a class="jxr_linenumber" name="L1091" href="#L1091">1091</a>         <strong class="jxr_keyword">int</strong> cpuLimit = Math.min(procCount, ticks.length);
-<a class="jxr_linenumber" name="L1092" href="#L1092">1092</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> cpu = 0; cpu &lt; cpuLimit; cpu++) {
-<a class="jxr_linenumber" name="L1093" href="#L1093">1093</a>             <strong class="jxr_keyword">int</strong> offset = cpu * CPU_STATE_MAX;
-<a class="jxr_linenumber" name="L1094" href="#L1094">1094</a>             ticks[cpu][TickType.USER.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[offset + CPU_STATE_USER]);
-<a class="jxr_linenumber" name="L1095" href="#L1095">1095</a>             ticks[cpu][TickType.NICE.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[offset + CPU_STATE_NICE]);
-<a class="jxr_linenumber" name="L1096" href="#L1096">1096</a>             ticks[cpu][TickType.SYSTEM.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[offset + CPU_STATE_SYSTEM]);
-<a class="jxr_linenumber" name="L1097" href="#L1097">1097</a>             ticks[cpu][TickType.IDLE.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[offset + CPU_STATE_IDLE]);
-<a class="jxr_linenumber" name="L1098" href="#L1098">1098</a>         }
-<a class="jxr_linenumber" name="L1099" href="#L1099">1099</a>         <strong class="jxr_keyword">return</strong> ticks;
-<a class="jxr_linenumber" name="L1100" href="#L1100">1100</a>     }
-<a class="jxr_linenumber" name="L1101" href="#L1101">1101</a> 
-<a class="jxr_linenumber" name="L1102" href="#L1102">1102</a>     @Override
-<a class="jxr_linenumber" name="L1103" href="#L1103">1103</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">double</strong>[] getSystemLoadAverage(<strong class="jxr_keyword">int</strong> nelem) {
-<a class="jxr_linenumber" name="L1104" href="#L1104">1104</a>         <strong class="jxr_keyword">if</strong> (nelem &lt; 1 || nelem &gt; 3) {
-<a class="jxr_linenumber" name="L1105" href="#L1105">1105</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"Must include from one to three elements."</span>);
-<a class="jxr_linenumber" name="L1106" href="#L1106">1106</a>         }
-<a class="jxr_linenumber" name="L1107" href="#L1107">1107</a>         <strong class="jxr_keyword">double</strong>[] average = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[nelem];
-<a class="jxr_linenumber" name="L1108" href="#L1108">1108</a>         <strong class="jxr_keyword">int</strong> retval = getloadavgNative(average, nelem);
-<a class="jxr_linenumber" name="L1109" href="#L1109">1109</a>         <strong class="jxr_keyword">if</strong> (retval &lt; nelem) {
-<a class="jxr_linenumber" name="L1110" href="#L1110">1110</a>             Arrays.fill(average, -1d);
-<a class="jxr_linenumber" name="L1111" href="#L1111">1111</a>         }
-<a class="jxr_linenumber" name="L1112" href="#L1112">1112</a>         <strong class="jxr_keyword">return</strong> average;
-<a class="jxr_linenumber" name="L1113" href="#L1113">1113</a>     }
-<a class="jxr_linenumber" name="L1114" href="#L1114">1114</a> }
+<a class="jxr_linenumber" name="L1055" href="#L1055">1055</a> <em class="jxr_javadoccomment">     * @param frequency the raw table value</em>
+<a class="jxr_linenumber" name="L1056" href="#L1056">1056</a> <em class="jxr_javadoccomment">     * @return the frequency in Hz</em>
+<a class="jxr_linenumber" name="L1057" href="#L1057">1057</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1058" href="#L1058">1058</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">long</strong> toHz(<strong class="jxr_keyword">long</strong> frequency) {
+<a class="jxr_linenumber" name="L1059" href="#L1059">1059</a>         <strong class="jxr_keyword">return</strong> frequency &gt; 0 &amp;&amp; frequency &lt; MIN_PLAUSIBLE_HZ ? frequency * 1000L : frequency;
+<a class="jxr_linenumber" name="L1060" href="#L1060">1060</a>     }
+<a class="jxr_linenumber" name="L1061" href="#L1061">1061</a> 
+<a class="jxr_linenumber" name="L1062" href="#L1062">1062</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1063" href="#L1063">1063</a> <em class="jxr_javadoccomment">     * Reads the system-wide {@code host_cpu_load_info} CPU-tick counters.</em>
+<a class="jxr_linenumber" name="L1064" href="#L1064">1064</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L1065" href="#L1065">1065</a> <em class="jxr_javadoccomment">     * @return the {@code CPU_STATE_MAX} raw tick values, or a shorter/empty array on failure</em>
+<a class="jxr_linenumber" name="L1066" href="#L1066">1066</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1067" href="#L1067">1067</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> <strong class="jxr_keyword">int</strong>[] queryHostCpuLoadTicks();
+<a class="jxr_linenumber" name="L1068" href="#L1068">1068</a> 
+<a class="jxr_linenumber" name="L1069" href="#L1069">1069</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1070" href="#L1070">1070</a> <em class="jxr_javadoccomment">     * Reads the per-processor {@code processor_cpu_load_info} CPU-tick counters as a flat array of</em>
+<a class="jxr_linenumber" name="L1071" href="#L1071">1071</a> <em class="jxr_javadoccomment">     * {@code processorCount * CPU_STATE_MAX} values. Implementations copy the values out of native memory and release</em>
+<a class="jxr_linenumber" name="L1072" href="#L1072">1072</a> <em class="jxr_javadoccomment">     * the kernel-allocated buffer before returning.</em>
+<a class="jxr_linenumber" name="L1073" href="#L1073">1073</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L1074" href="#L1074">1074</a> <em class="jxr_javadoccomment">     * @return the flat per-processor tick values, or an empty array on failure</em>
+<a class="jxr_linenumber" name="L1075" href="#L1075">1075</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1076" href="#L1076">1076</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> <strong class="jxr_keyword">int</strong>[] queryProcessorCpuTicks();
+<a class="jxr_linenumber" name="L1077" href="#L1077">1077</a> 
+<a class="jxr_linenumber" name="L1078" href="#L1078">1078</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1079" href="#L1079">1079</a> <em class="jxr_javadoccomment">     * Native {@code getloadavg(3)} call, filling {@code loadavg} with up to {@code nelem} samples.</em>
+<a class="jxr_linenumber" name="L1080" href="#L1080">1080</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L1081" href="#L1081">1081</a> <em class="jxr_javadoccomment">     * @param loadavg the array to populate</em>
+<a class="jxr_linenumber" name="L1082" href="#L1082">1082</a> <em class="jxr_javadoccomment">     * @param nelem   the number of elements requested</em>
+<a class="jxr_linenumber" name="L1083" href="#L1083">1083</a> <em class="jxr_javadoccomment">     * @return the number of samples retrieved, or a negative value on failure</em>
+<a class="jxr_linenumber" name="L1084" href="#L1084">1084</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1085" href="#L1085">1085</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> <strong class="jxr_keyword">int</strong> getloadavgNative(<strong class="jxr_keyword">double</strong>[] loadavg, <strong class="jxr_keyword">int</strong> nelem);
+<a class="jxr_linenumber" name="L1086" href="#L1086">1086</a> 
+<a class="jxr_linenumber" name="L1087" href="#L1087">1087</a>     @Override
+<a class="jxr_linenumber" name="L1088" href="#L1088">1088</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong>[] querySystemCpuLoadTicks() {
+<a class="jxr_linenumber" name="L1089" href="#L1089">1089</a>         <strong class="jxr_keyword">long</strong>[] ticks = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[TickType.values().length];
+<a class="jxr_linenumber" name="L1090" href="#L1090">1090</a>         <strong class="jxr_keyword">int</strong>[] cpuTicks = queryHostCpuLoadTicks();
+<a class="jxr_linenumber" name="L1091" href="#L1091">1091</a>         <strong class="jxr_keyword">if</strong> (cpuTicks.length &lt; CPU_STATE_MAX) {
+<a class="jxr_linenumber" name="L1092" href="#L1092">1092</a>             <strong class="jxr_keyword">return</strong> ticks;
+<a class="jxr_linenumber" name="L1093" href="#L1093">1093</a>         }
+<a class="jxr_linenumber" name="L1094" href="#L1094">1094</a>         ticks[TickType.USER.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[CPU_STATE_USER]);
+<a class="jxr_linenumber" name="L1095" href="#L1095">1095</a>         ticks[TickType.NICE.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[CPU_STATE_NICE]);
+<a class="jxr_linenumber" name="L1096" href="#L1096">1096</a>         ticks[TickType.SYSTEM.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[CPU_STATE_SYSTEM]);
+<a class="jxr_linenumber" name="L1097" href="#L1097">1097</a>         ticks[TickType.IDLE.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[CPU_STATE_IDLE]);
+<a class="jxr_linenumber" name="L1098" href="#L1098">1098</a>         <strong class="jxr_keyword">return</strong> ticks;
+<a class="jxr_linenumber" name="L1099" href="#L1099">1099</a>     }
+<a class="jxr_linenumber" name="L1100" href="#L1100">1100</a> 
+<a class="jxr_linenumber" name="L1101" href="#L1101">1101</a>     @Override
+<a class="jxr_linenumber" name="L1102" href="#L1102">1102</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">long</strong>[][] queryProcessorCpuLoadTicks() {
+<a class="jxr_linenumber" name="L1103" href="#L1103">1103</a>         <strong class="jxr_keyword">long</strong>[][] ticks = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">long</strong>[getLogicalProcessorCount()][TickType.values().length];
+<a class="jxr_linenumber" name="L1104" href="#L1104">1104</a>         <strong class="jxr_keyword">int</strong>[] cpuTicks = queryProcessorCpuTicks();
+<a class="jxr_linenumber" name="L1105" href="#L1105">1105</a>         <strong class="jxr_keyword">int</strong> procCount = cpuTicks.length / CPU_STATE_MAX;
+<a class="jxr_linenumber" name="L1106" href="#L1106">1106</a>         <strong class="jxr_keyword">if</strong> (procCount &gt; ticks.length) {
+<a class="jxr_linenumber" name="L1107" href="#L1107">1107</a>             LOG.warn(<span class="jxr_string">"processor_cpu_load_info returned {} CPUs but expected {}; capping iteration"</span>, procCount,
+<a class="jxr_linenumber" name="L1108" href="#L1108">1108</a>                     ticks.length);
+<a class="jxr_linenumber" name="L1109" href="#L1109">1109</a>         }
+<a class="jxr_linenumber" name="L1110" href="#L1110">1110</a>         <strong class="jxr_keyword">int</strong> cpuLimit = Math.min(procCount, ticks.length);
+<a class="jxr_linenumber" name="L1111" href="#L1111">1111</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> cpu = 0; cpu &lt; cpuLimit; cpu++) {
+<a class="jxr_linenumber" name="L1112" href="#L1112">1112</a>             <strong class="jxr_keyword">int</strong> offset = cpu * CPU_STATE_MAX;
+<a class="jxr_linenumber" name="L1113" href="#L1113">1113</a>             ticks[cpu][TickType.USER.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[offset + CPU_STATE_USER]);
+<a class="jxr_linenumber" name="L1114" href="#L1114">1114</a>             ticks[cpu][TickType.NICE.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[offset + CPU_STATE_NICE]);
+<a class="jxr_linenumber" name="L1115" href="#L1115">1115</a>             ticks[cpu][TickType.SYSTEM.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[offset + CPU_STATE_SYSTEM]);
+<a class="jxr_linenumber" name="L1116" href="#L1116">1116</a>             ticks[cpu][TickType.IDLE.getIndex()] = FormatUtil.getUnsignedInt(cpuTicks[offset + CPU_STATE_IDLE]);
+<a class="jxr_linenumber" name="L1117" href="#L1117">1117</a>         }
+<a class="jxr_linenumber" name="L1118" href="#L1118">1118</a>         <strong class="jxr_keyword">return</strong> ticks;
+<a class="jxr_linenumber" name="L1119" href="#L1119">1119</a>     }
+<a class="jxr_linenumber" name="L1120" href="#L1120">1120</a> 
+<a class="jxr_linenumber" name="L1121" href="#L1121">1121</a>     @Override
+<a class="jxr_linenumber" name="L1122" href="#L1122">1122</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">double</strong>[] getSystemLoadAverage(<strong class="jxr_keyword">int</strong> nelem) {
+<a class="jxr_linenumber" name="L1123" href="#L1123">1123</a>         <strong class="jxr_keyword">if</strong> (nelem &lt; 1 || nelem &gt; 3) {
+<a class="jxr_linenumber" name="L1124" href="#L1124">1124</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"Must include from one to three elements."</span>);
+<a class="jxr_linenumber" name="L1125" href="#L1125">1125</a>         }
+<a class="jxr_linenumber" name="L1126" href="#L1126">1126</a>         <strong class="jxr_keyword">double</strong>[] average = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[nelem];
+<a class="jxr_linenumber" name="L1127" href="#L1127">1127</a>         <strong class="jxr_keyword">int</strong> retval = getloadavgNative(average, nelem);
+<a class="jxr_linenumber" name="L1128" href="#L1128">1128</a>         <strong class="jxr_keyword">if</strong> (retval &lt; nelem) {
+<a class="jxr_linenumber" name="L1129" href="#L1129">1129</a>             Arrays.fill(average, -1d);
+<a class="jxr_linenumber" name="L1130" href="#L1130">1130</a>         }
+<a class="jxr_linenumber" name="L1131" href="#L1131">1131</a>         <strong class="jxr_keyword">return</strong> average;
+<a class="jxr_linenumber" name="L1132" href="#L1132">1132</a>     }
+<a class="jxr_linenumber" name="L1133" href="#L1133">1133</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

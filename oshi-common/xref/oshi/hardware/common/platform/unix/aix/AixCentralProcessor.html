@@ -217,7 +217,7 @@
 <a class="jxr_linenumber" name="L209" href="#L209">209</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(1, 8, 128, 32 &lt;&lt; 10, ProcessorCache.Type.INSTRUCTION));
 <a class="jxr_linenumber" name="L210" href="#L210">210</a>                 <strong class="jxr_keyword">break</strong>;
 <a class="jxr_linenumber" name="L211" href="#L211">211</a>             <strong class="jxr_keyword">case</strong> 9:
-<a class="jxr_linenumber" name="L212" href="#L212">212</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(3, 20, 128, (cores * 10) &lt;&lt; 20, ProcessorCache.Type.UNIFIED));
+<a class="jxr_linenumber" name="L212" href="#L212">212</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(3, 20, 128, (cores * 10L) &lt;&lt; 20, ProcessorCache.Type.UNIFIED));
 <a class="jxr_linenumber" name="L213" href="#L213">213</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(2, 8, 128, 512 &lt;&lt; 10, ProcessorCache.Type.UNIFIED));
 <a class="jxr_linenumber" name="L214" href="#L214">214</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(1, 8, 128, 32 &lt;&lt; 10, ProcessorCache.Type.DATA));
 <a class="jxr_linenumber" name="L215" href="#L215">215</a>                 caches.add(<strong class="jxr_keyword">new</strong> ProcessorCache(1, 8, 128, 32 &lt;&lt; 10, ProcessorCache.Type.INSTRUCTION));
@@ -359,58 +359,63 @@
 <a class="jxr_linenumber" name="L351" href="#L351">351</a>     <em class="jxr_javadoccomment">/**</em>
 <a class="jxr_linenumber" name="L352" href="#L352">352</a> <em class="jxr_javadoccomment">     * Measures the timebase frequency from the timebase counter and the clock ticks since boot, falling back to the</em>
 <a class="jxr_linenumber" name="L353" href="#L353">353</a> <em class="jxr_javadoccomment">     * POWER6 and later frequency when either counter is unavailable.</em>
-<a class="jxr_linenumber" name="L354" href="#L354">354</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L355" href="#L355">355</a> <em class="jxr_javadoccomment">     * @param total the perfstat totals</em>
-<a class="jxr_linenumber" name="L356" href="#L356">356</a> <em class="jxr_javadoccomment">     * @return the timebase frequency in Hz</em>
-<a class="jxr_linenumber" name="L357" href="#L357">357</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L358" href="#L358">358</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">long</strong> timebaseHz(CpuTotalRow total) {
-<a class="jxr_linenumber" name="L359" href="#L359">359</a>         <strong class="jxr_keyword">if</strong> (total.lbolt &lt;= 0 || total.tbLast &lt;= 0) {
-<a class="jxr_linenumber" name="L360" href="#L360">360</a>             <strong class="jxr_keyword">return</strong> DEFAULT_TIMEBASE_HZ;
-<a class="jxr_linenumber" name="L361" href="#L361">361</a>         }
-<a class="jxr_linenumber" name="L362" href="#L362">362</a>         <strong class="jxr_keyword">long</strong> hz = (<strong class="jxr_keyword">long</strong>) (total.tbLast * (<strong class="jxr_keyword">double</strong>) USER_HZ / total.lbolt);
-<a class="jxr_linenumber" name="L363" href="#L363">363</a>         <strong class="jxr_keyword">return</strong> hz &gt;= 1000L ? hz : DEFAULT_TIMEBASE_HZ;
-<a class="jxr_linenumber" name="L364" href="#L364">364</a>     }
-<a class="jxr_linenumber" name="L365" href="#L365">365</a> 
-<a class="jxr_linenumber" name="L366" href="#L366">366</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> querySbits() {
-<a class="jxr_linenumber" name="L367" href="#L367">367</a>         <strong class="jxr_keyword">return</strong> parseSbits(FileUtil.readFile(<span class="jxr_string">"/usr/include/sys/proc.h"</span>));
-<a class="jxr_linenumber" name="L368" href="#L368">368</a>     }
-<a class="jxr_linenumber" name="L369" href="#L369">369</a> 
-<a class="jxr_linenumber" name="L370" href="#L370">370</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L371" href="#L371">371</a> <em class="jxr_javadoccomment">     * Parses the {@code SBITS} {@code #define} value from {@code /usr/include/sys/proc.h}, used to scale load averages.</em>
-<a class="jxr_linenumber" name="L372" href="#L372">372</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L373" href="#L373">373</a> <em class="jxr_javadoccomment">     * @param procH the lines of {@code /usr/include/sys/proc.h}</em>
-<a class="jxr_linenumber" name="L374" href="#L374">374</a> <em class="jxr_javadoccomment">     * @return the SBITS value, or 16 if not found</em>
-<a class="jxr_linenumber" name="L375" href="#L375">375</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L376" href="#L376">376</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> parseSbits(List&lt;String&gt; procH) {
-<a class="jxr_linenumber" name="L377" href="#L377">377</a>         <strong class="jxr_keyword">for</strong> (String s : procH) {
-<a class="jxr_linenumber" name="L378" href="#L378">378</a>             <strong class="jxr_keyword">if</strong> (s.contains(<span class="jxr_string">"SBITS"</span>) &amp;&amp; s.contains(<span class="jxr_string">"#define"</span>)) {
-<a class="jxr_linenumber" name="L379" href="#L379">379</a>                 <strong class="jxr_keyword">return</strong> ParseUtil.parseLastInt(s, 16);
-<a class="jxr_linenumber" name="L380" href="#L380">380</a>             }
-<a class="jxr_linenumber" name="L381" href="#L381">381</a>         }
-<a class="jxr_linenumber" name="L382" href="#L382">382</a>         <strong class="jxr_keyword">return</strong> 16;
-<a class="jxr_linenumber" name="L383" href="#L383">383</a>     }
-<a class="jxr_linenumber" name="L384" href="#L384">384</a> 
-<a class="jxr_linenumber" name="L385" href="#L385">385</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L386" href="#L386">386</a> <em class="jxr_javadoccomment">     * Queries the AIX partition config.</em>
-<a class="jxr_linenumber" name="L387" href="#L387">387</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L388" href="#L388">388</a> <em class="jxr_javadoccomment">     * @return populated partition config (vcpus.max, smtthreads, machineID, processorMHz)</em>
-<a class="jxr_linenumber" name="L389" href="#L389">389</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L390" href="#L390">390</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> PartitionInfo queryPartitionInfo();
-<a class="jxr_linenumber" name="L391" href="#L391">391</a> 
-<a class="jxr_linenumber" name="L392" href="#L392">392</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L393" href="#L393">393</a> <em class="jxr_javadoccomment">     * Queries the aggregate CPU statistics afresh. This class caches the result for the processor's own methods.</em>
-<a class="jxr_linenumber" name="L394" href="#L394">394</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L395" href="#L395">395</a> <em class="jxr_javadoccomment">     * @return aggregate CPU ticks + load avg + freq</em>
-<a class="jxr_linenumber" name="L396" href="#L396">396</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L397" href="#L397">397</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> CpuTotalRow queryCpuTotal();
-<a class="jxr_linenumber" name="L398" href="#L398">398</a> 
-<a class="jxr_linenumber" name="L399" href="#L399">399</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L400" href="#L400">400</a> <em class="jxr_javadoccomment">     * Queries per-CPU statistics afresh. This class caches the result for the processor's own methods.</em>
-<a class="jxr_linenumber" name="L401" href="#L401">401</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L402" href="#L402">402</a> <em class="jxr_javadoccomment">     * @return per-CPU tick rows</em>
-<a class="jxr_linenumber" name="L403" href="#L403">403</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L404" href="#L404">404</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> CpuTickRow[] queryPerCpuTicks();
-<a class="jxr_linenumber" name="L405" href="#L405">405</a> }
+<a class="jxr_linenumber" name="L354" href="#L354">354</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L355" href="#L355">355</a> <em class="jxr_javadoccomment">     * The tick count is a {@code time_t}, which a 32-bit JVM reads as 32 bits. At 100 ticks a second it goes negative</em>
+<a class="jxr_linenumber" name="L356" href="#L356">356</a> <em class="jxr_javadoccomment">     * after about 248 days of uptime, when the fallback frequency is used, and wraps back to a small positive count</em>
+<a class="jxr_linenumber" name="L357" href="#L357">357</a> <em class="jxr_javadoccomment">     * after about 497 days, when the measured frequency is far too high and stolen time is undercounted. A 64-bit JVM</em>
+<a class="jxr_linenumber" name="L358" href="#L358">358</a> <em class="jxr_javadoccomment">     * reads all 64 bits and is unaffected.</em>
+<a class="jxr_linenumber" name="L359" href="#L359">359</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L360" href="#L360">360</a> <em class="jxr_javadoccomment">     * @param total the perfstat totals</em>
+<a class="jxr_linenumber" name="L361" href="#L361">361</a> <em class="jxr_javadoccomment">     * @return the timebase frequency in Hz</em>
+<a class="jxr_linenumber" name="L362" href="#L362">362</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L363" href="#L363">363</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">long</strong> timebaseHz(CpuTotalRow total) {
+<a class="jxr_linenumber" name="L364" href="#L364">364</a>         <strong class="jxr_keyword">if</strong> (total.lbolt &lt;= 0 || total.tbLast &lt;= 0) {
+<a class="jxr_linenumber" name="L365" href="#L365">365</a>             <strong class="jxr_keyword">return</strong> DEFAULT_TIMEBASE_HZ;
+<a class="jxr_linenumber" name="L366" href="#L366">366</a>         }
+<a class="jxr_linenumber" name="L367" href="#L367">367</a>         <strong class="jxr_keyword">long</strong> hz = (<strong class="jxr_keyword">long</strong>) (total.tbLast * (<strong class="jxr_keyword">double</strong>) USER_HZ / total.lbolt);
+<a class="jxr_linenumber" name="L368" href="#L368">368</a>         <strong class="jxr_keyword">return</strong> hz &gt;= 1000L ? hz : DEFAULT_TIMEBASE_HZ;
+<a class="jxr_linenumber" name="L369" href="#L369">369</a>     }
+<a class="jxr_linenumber" name="L370" href="#L370">370</a> 
+<a class="jxr_linenumber" name="L371" href="#L371">371</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> querySbits() {
+<a class="jxr_linenumber" name="L372" href="#L372">372</a>         <strong class="jxr_keyword">return</strong> parseSbits(FileUtil.readFile(<span class="jxr_string">"/usr/include/sys/proc.h"</span>));
+<a class="jxr_linenumber" name="L373" href="#L373">373</a>     }
+<a class="jxr_linenumber" name="L374" href="#L374">374</a> 
+<a class="jxr_linenumber" name="L375" href="#L375">375</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L376" href="#L376">376</a> <em class="jxr_javadoccomment">     * Parses the {@code SBITS} {@code #define} value from {@code /usr/include/sys/proc.h}, used to scale load averages.</em>
+<a class="jxr_linenumber" name="L377" href="#L377">377</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L378" href="#L378">378</a> <em class="jxr_javadoccomment">     * @param procH the lines of {@code /usr/include/sys/proc.h}</em>
+<a class="jxr_linenumber" name="L379" href="#L379">379</a> <em class="jxr_javadoccomment">     * @return the SBITS value, or 16 if not found</em>
+<a class="jxr_linenumber" name="L380" href="#L380">380</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L381" href="#L381">381</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> parseSbits(List&lt;String&gt; procH) {
+<a class="jxr_linenumber" name="L382" href="#L382">382</a>         <strong class="jxr_keyword">for</strong> (String s : procH) {
+<a class="jxr_linenumber" name="L383" href="#L383">383</a>             <strong class="jxr_keyword">if</strong> (s.contains(<span class="jxr_string">"SBITS"</span>) &amp;&amp; s.contains(<span class="jxr_string">"#define"</span>)) {
+<a class="jxr_linenumber" name="L384" href="#L384">384</a>                 <strong class="jxr_keyword">return</strong> ParseUtil.parseLastInt(s, 16);
+<a class="jxr_linenumber" name="L385" href="#L385">385</a>             }
+<a class="jxr_linenumber" name="L386" href="#L386">386</a>         }
+<a class="jxr_linenumber" name="L387" href="#L387">387</a>         <strong class="jxr_keyword">return</strong> 16;
+<a class="jxr_linenumber" name="L388" href="#L388">388</a>     }
+<a class="jxr_linenumber" name="L389" href="#L389">389</a> 
+<a class="jxr_linenumber" name="L390" href="#L390">390</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L391" href="#L391">391</a> <em class="jxr_javadoccomment">     * Queries the AIX partition config.</em>
+<a class="jxr_linenumber" name="L392" href="#L392">392</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L393" href="#L393">393</a> <em class="jxr_javadoccomment">     * @return populated partition config (vcpus.max, smtthreads, machineID, processorMHz)</em>
+<a class="jxr_linenumber" name="L394" href="#L394">394</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L395" href="#L395">395</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> PartitionInfo queryPartitionInfo();
+<a class="jxr_linenumber" name="L396" href="#L396">396</a> 
+<a class="jxr_linenumber" name="L397" href="#L397">397</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L398" href="#L398">398</a> <em class="jxr_javadoccomment">     * Queries the aggregate CPU statistics afresh. This class caches the result for the processor's own methods.</em>
+<a class="jxr_linenumber" name="L399" href="#L399">399</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L400" href="#L400">400</a> <em class="jxr_javadoccomment">     * @return aggregate CPU ticks + load avg + freq</em>
+<a class="jxr_linenumber" name="L401" href="#L401">401</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L402" href="#L402">402</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> CpuTotalRow queryCpuTotal();
+<a class="jxr_linenumber" name="L403" href="#L403">403</a> 
+<a class="jxr_linenumber" name="L404" href="#L404">404</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L405" href="#L405">405</a> <em class="jxr_javadoccomment">     * Queries per-CPU statistics afresh. This class caches the result for the processor's own methods.</em>
+<a class="jxr_linenumber" name="L406" href="#L406">406</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L407" href="#L407">407</a> <em class="jxr_javadoccomment">     * @return per-CPU tick rows</em>
+<a class="jxr_linenumber" name="L408" href="#L408">408</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L409" href="#L409">409</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">abstract</strong> CpuTickRow[] queryPerCpuTicks();
+<a class="jxr_linenumber" name="L410" href="#L410">410</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

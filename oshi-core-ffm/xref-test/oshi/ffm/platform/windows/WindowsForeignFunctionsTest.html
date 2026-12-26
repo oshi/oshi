@@ -34,7 +34,7 @@
 <a class="jxr_linenumber" name="L26" href="#L26">26</a>          assertThat(<span class="jxr_string">"A successful call is reported as successful"</span>,
 <a class="jxr_linenumber" name="L27" href="#L27">27</a>                  WindowsForeignFunctions.succeededOrLog(<strong class="jxr_keyword">true</strong>, LOG, <span class="jxr_string">"SucceedingFunction"</span>), is(<strong class="jxr_keyword">true</strong>));
 <a class="jxr_linenumber" name="L28" href="#L28">28</a>          assertThat(<span class="jxr_string">"A failed call is reported as failed and logs GetLastError"</span>,
-<a class="jxr_linenumber" name="L29" href="#L29">29</a>                  WindowsForeignFunctions.succeededOrLog(false, LOG, <span class="jxr_string">"FailingFunction"</span>), is(false));
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>                  WindowsForeignFunctions.succeededOrLog(false, LOG, <span class="jxr_string">"ExpectedTestFailure"</span>), is(false));
 <a class="jxr_linenumber" name="L30" href="#L30">30</a>      }
 <a class="jxr_linenumber" name="L31" href="#L31">31</a>  
 <a class="jxr_linenumber" name="L32" href="#L32">32</a>      @Test

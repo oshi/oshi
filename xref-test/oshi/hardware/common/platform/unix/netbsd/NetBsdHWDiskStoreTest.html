@@ -60,8 +60,8 @@
 <a class="jxr_linenumber" name="L52" href="#L52">52</a>          assertThat(ld0.getReads(), is(2087L));
 <a class="jxr_linenumber" name="L53" href="#L53">53</a>          assertThat(ld0.getWrites(), is(74725L));
 <a class="jxr_linenumber" name="L54" href="#L54">54</a>          <em class="jxr_comment">// The MB columns, not KB-per-transfer times transfers</em>
-<a class="jxr_linenumber" name="L55" href="#L55">55</a>          assertThat(ld0.getReadBytes(), is((<strong class="jxr_keyword">long</strong>) (53.72 * 1024 * 1024)));
-<a class="jxr_linenumber" name="L56" href="#L56">56</a>          assertThat(ld0.getWriteBytes(), is((<strong class="jxr_keyword">long</strong>) (1855.30 * 1024 * 1024)));
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>          assertThat(ld0.getReadBytes(), is(56_329_503L));
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>          assertThat(ld0.getWriteBytes(), is(1_945_423_053L));
 <a class="jxr_linenumber" name="L57" href="#L57">57</a>          <em class="jxr_comment">// One drive-busy total, not the two identical columns added together</em>
 <a class="jxr_linenumber" name="L58" href="#L58">58</a>          assertThat(ld0.getTransferTime(), is(8230L));
 <a class="jxr_linenumber" name="L59" href="#L59">59</a>          assertThat(ld0.getTimeStamp(), greaterThanOrEqualTo(1L));
@@ -81,143 +81,151 @@
 <a class="jxr_linenumber" name="L73" href="#L73">73</a>      }
 <a class="jxr_linenumber" name="L74" href="#L74">74</a>  
 <a class="jxr_linenumber" name="L75" href="#L75">75</a>      @Test
-<a class="jxr_linenumber" name="L76" href="#L76">76</a>      <strong class="jxr_keyword">void</strong> testIdleAndMissingDrives() {
-<a class="jxr_linenumber" name="L77" href="#L77">77</a>          NetBsdHWDiskStore cd0 = store(<span class="jxr_string">"cd0"</span>, FIRST);
-<a class="jxr_linenumber" name="L78" href="#L78">78</a>          assertTrue(cd0.updateAttributes());
-<a class="jxr_linenumber" name="L79" href="#L79">79</a>          assertThat(cd0.getReadBytes(), is(0L));
-<a class="jxr_linenumber" name="L80" href="#L80">80</a>          assertThat(cd0.getWriteBytes(), is(0L));
-<a class="jxr_linenumber" name="L81" href="#L81">81</a>          assertThat(cd0.getTransferTime(), is(0L));
+<a class="jxr_linenumber" name="L76" href="#L76">76</a>      <strong class="jxr_keyword">void</strong> testTransferTimeConvertsDecimalsExactly() {
+<a class="jxr_linenumber" name="L77" href="#L77">77</a>          NetBsdHWDiskStore ld0 = store(<span class="jxr_string">"ld0"</span>,
+<a class="jxr_linenumber" name="L78" href="#L78">78</a>                  List.of(<span class="jxr_string">"ld0         26.36   2087   2.01    53.72      25.42  74725   2.01  1855.30"</span>));
+<a class="jxr_linenumber" name="L79" href="#L79">79</a>          assertTrue(ld0.updateAttributes());
+<a class="jxr_linenumber" name="L80" href="#L80">80</a>          assertThat(ld0.getTransferTime(), is(2010L));
+<a class="jxr_linenumber" name="L81" href="#L81">81</a>      }
 <a class="jxr_linenumber" name="L82" href="#L82">82</a>  
-<a class="jxr_linenumber" name="L83" href="#L83">83</a>          NetBsdHWDiskStore absent = store(<span class="jxr_string">"sd9"</span>, FIRST);
-<a class="jxr_linenumber" name="L84" href="#L84">84</a>          assertFalse(absent.updateAttributes());
-<a class="jxr_linenumber" name="L85" href="#L85">85</a>      }
-<a class="jxr_linenumber" name="L86" href="#L86">86</a>  
-<a class="jxr_linenumber" name="L87" href="#L87">87</a>      <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L88" href="#L88">88</a>  <em class="jxr_javadoccomment">     * The boot copy of the kernel messages from NetBSD 10.1 on cfarm428, followed by its live buffer, which repeats it</em>
-<a class="jxr_linenumber" name="L89" href="#L89">89</a>  <em class="jxr_javadoccomment">     * with timestamps. The wedges on sd0 and sd1 are invented: one on a 4096-byte-sector disk, one named by a GPT label</em>
-<a class="jxr_linenumber" name="L90" href="#L90">90</a>  <em class="jxr_javadoccomment">     * rather than its GUID, and one deleted since boot.</em>
-<a class="jxr_linenumber" name="L91" href="#L91">91</a>  <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L92" href="#L92">92</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> List&lt;String&gt; DMESG = <span class="jxr_string">""</span><span class="jxr_string">"
-<a class="jxr_linenumber" name="L93" href="#L93">93</a>              ld4: 65536 MB, 16383 cyl, 16 head, 63 sec, 512 bytes/sect x 134217728 sectors
-<a class="jxr_linenumber" name="L94" href="#L94">94</a>              dk0 at ld4: <span class="jxr_string">"7c94c5a0-89a4-42c2-8088-0f88dd11e8fa"</span>, 409600 blocks at 64, type: ntfs
-<a class="jxr_linenumber" name="L95" href="#L95">95</a>              dk1 at ld4: <span class="jxr_string">"bce3cb3f-b5ff-4aac-8049-5f748b710db0"</span>, 133807967 blocks at 409728, type: ffs
-<a class="jxr_linenumber" name="L96" href="#L96">96</a>              dk5 at ld4: <span class="jxr_string">"c4040fb3-6246-4f8a-9718-9d613c827f82"</span>, 2048 blocks at 133807967, type: ffs
-<a class="jxr_linenumber" name="L97" href="#L97">97</a>              boot device: dk1
-<a class="jxr_linenumber" name="L98" href="#L98">98</a>              [     1.000004] ld4: 65536 MB, 16383 cyl, 16 head, 63 sec, 512 bytes/sect x 134217728 sectors
-<a class="jxr_linenumber" name="L99" href="#L99">99</a>              [     1.000004] ld6: 4096 MB, 8322 cyl, 16 head, 63 sec, 512 bytes/sect x 8388608 sectors
-<a class="jxr_linenumber" name="L100" href="#L100">100</a>             [     1.000004] sd0: 1863 GB, 243201 cyl, 255 head, 63 sec, 4096 bytes/sect x 488378646 sectors
-<a class="jxr_linenumber" name="L101" href="#L101">101</a>             [     1.373709] ld4: GPT GUID: 13c767b2-2c2a-46d9-8095-22064f48ade5
-<a class="jxr_linenumber" name="L102" href="#L102">102</a>             [     1.373709] dk0 at ld4: <span class="jxr_string">"7c94c5a0-89a4-42c2-8088-0f88dd11e8fa"</span>, 409600 blocks at 64, type: ntfs
-<a class="jxr_linenumber" name="L103" href="#L103">103</a>             [     1.373709] dk1 at ld4: <span class="jxr_string">"bce3cb3f-b5ff-4aac-8049-5f748b710db0"</span>, 133807967 blocks at 409728, type: ffs
-<a class="jxr_linenumber" name="L104" href="#L104">104</a>             [     1.390720] dk3 at ld6: <span class="jxr_string">"ece9f3bb-9a88-4229-845c-4b23a4a00bc6"</span>, 8388528 blocks at 40, type: swap
-<a class="jxr_linenumber" name="L105" href="#L105">105</a>             [     1.390720] dk4 at sd0: <span class="jxr_string">"data, old"</span>, 1000 blocks at 6, type: ffs
-<a class="jxr_linenumber" name="L106" href="#L106">106</a>             [    88.120004] dk6 at sd1: <span class="jxr_string">"backup"</span>, 2000 blocks at 34, type: ffs
-<a class="jxr_linenumber" name="L107" href="#L107">107</a>             <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
-<a class="jxr_linenumber" name="L108" href="#L108">108</a> 
-<a class="jxr_linenumber" name="L109" href="#L109">109</a>     <em class="jxr_javadoccomment">/** The devices in {@code hw.disknames}: dk5 has been deleted, and sd1 detached without its wedge going away. */</em>
-<a class="jxr_linenumber" name="L110" href="#L110">110</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> List&lt;String&gt; DEVICES = List.of(<span class="jxr_string">"ld4"</span>, <span class="jxr_string">"ld6"</span>, <span class="jxr_string">"sd0"</span>, <span class="jxr_string">"dk0"</span>, <span class="jxr_string">"dk1"</span>, <span class="jxr_string">"dk3"</span>, <span class="jxr_string">"dk4"</span>, <span class="jxr_string">"dk6"</span>);
-<a class="jxr_linenumber" name="L111" href="#L111">111</a> 
-<a class="jxr_linenumber" name="L112" href="#L112">112</a>     <em class="jxr_javadoccomment">/** {@code df} on the same machine. */</em>
-<a class="jxr_linenumber" name="L113" href="#L113">113</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> List&lt;String&gt; DF = <span class="jxr_string">""</span><span class="jxr_string">"
-<a class="jxr_linenumber" name="L114" href="#L114">114</a>             Filesystem     512-blocks         Used        Avail %Cap Mounted on
-<a class="jxr_linenumber" name="L115" href="#L115">115</a>             /dev/dk1        129729712     36578376     86664852  29% /
-<a class="jxr_linenumber" name="L116" href="#L116">116</a>             /dev/dk0           409160        20904       388256   5% /boot
-<a class="jxr_linenumber" name="L117" href="#L117">117</a>             tmpfs             8375792        37496      8338296   0% /tmp
-<a class="jxr_linenumber" name="L118" href="#L118">118</a>             /dev/dk4             8000         1000         7000  13% /mnt/old disk
-<a class="jxr_linenumber" name="L119" href="#L119">119</a>             <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
-<a class="jxr_linenumber" name="L120" href="#L120">120</a> 
-<a class="jxr_linenumber" name="L121" href="#L121">121</a>     @Test
-<a class="jxr_linenumber" name="L122" href="#L122">122</a>     <strong class="jxr_keyword">void</strong> testParseMounts() {
-<a class="jxr_linenumber" name="L123" href="#L123">123</a>         Map&lt;String, String&gt; mounts = NetBsdHWDiskStore.parseMounts(DF);
-<a class="jxr_linenumber" name="L124" href="#L124">124</a>         assertThat(mounts.size(), is(3));
-<a class="jxr_linenumber" name="L125" href="#L125">125</a>         assertThat(mounts.get(<span class="jxr_string">"dk1"</span>), is(<span class="jxr_string">"/"</span>));
-<a class="jxr_linenumber" name="L126" href="#L126">126</a>         assertThat(mounts.get(<span class="jxr_string">"dk0"</span>), is(<span class="jxr_string">"/boot"</span>));
-<a class="jxr_linenumber" name="L127" href="#L127">127</a>         assertThat(mounts.get(<span class="jxr_string">"dk4"</span>), is(<span class="jxr_string">"/mnt/old disk"</span>));
-<a class="jxr_linenumber" name="L128" href="#L128">128</a>     }
-<a class="jxr_linenumber" name="L129" href="#L129">129</a> 
-<a class="jxr_linenumber" name="L130" href="#L130">130</a>     @Test
-<a class="jxr_linenumber" name="L131" href="#L131">131</a>     <strong class="jxr_keyword">void</strong> testParseWedges() {
-<a class="jxr_linenumber" name="L132" href="#L132">132</a>         Map&lt;String, List&lt;HWPartition&gt;&gt; wedges = NetBsdHWDiskStore.parseWedges(DMESG, DEVICES,
-<a class="jxr_linenumber" name="L133" href="#L133">133</a>                 NetBsdHWDiskStore.parseMounts(DF), (disk, part) -&gt; <strong class="jxr_keyword">new</strong> Pair&lt;&gt;(168, ParseUtil.getFirstIntValue(disk)));
-<a class="jxr_linenumber" name="L134" href="#L134">134</a>         assertThat(wedges.keySet(), contains(<span class="jxr_string">"ld4"</span>, <span class="jxr_string">"ld6"</span>, <span class="jxr_string">"sd0"</span>));
-<a class="jxr_linenumber" name="L135" href="#L135">135</a> 
-<a class="jxr_linenumber" name="L136" href="#L136">136</a>         <em class="jxr_comment">// Each wedge once, though the live buffer repeats two of them, and not dk5, deleted since boot. Nor dk6, whose</em>
-<a class="jxr_linenumber" name="L137" href="#L137">137</a>         <em class="jxr_comment">// parent is gone and which is left for getDisks to list as a disk</em>
-<a class="jxr_linenumber" name="L138" href="#L138">138</a>         List&lt;HWPartition&gt; ld4 = wedges.get(<span class="jxr_string">"ld4"</span>);
-<a class="jxr_linenumber" name="L139" href="#L139">139</a>         assertNotNull(ld4);
-<a class="jxr_linenumber" name="L140" href="#L140">140</a>         assertThat(ld4.size(), is(2));
-<a class="jxr_linenumber" name="L141" href="#L141">141</a>         HWPartition dk1 = ld4.get(1);
-<a class="jxr_linenumber" name="L142" href="#L142">142</a>         assertThat(dk1.getIdentification(), is(<span class="jxr_string">"dk1"</span>));
-<a class="jxr_linenumber" name="L143" href="#L143">143</a>         assertThat(dk1.getName(), is(<span class="jxr_string">"dk1"</span>));
-<a class="jxr_linenumber" name="L144" href="#L144">144</a>         assertThat(dk1.getType(), is(<span class="jxr_string">"ffs"</span>));
-<a class="jxr_linenumber" name="L145" href="#L145">145</a>         assertThat(dk1.getUuid(), is(<span class="jxr_string">"bce3cb3f-b5ff-4aac-8049-5f748b710db0"</span>));
-<a class="jxr_linenumber" name="L146" href="#L146">146</a>         assertThat(dk1.getLabel(), is(<span class="jxr_string">""</span>));
-<a class="jxr_linenumber" name="L147" href="#L147">147</a>         assertThat(dk1.getSize(), is(133807967L * 512));
-<a class="jxr_linenumber" name="L148" href="#L148">148</a>         assertThat(dk1.getMajor(), is(168));
-<a class="jxr_linenumber" name="L149" href="#L149">149</a>         assertThat(dk1.getMinor(), is(1));
-<a class="jxr_linenumber" name="L150" href="#L150">150</a>         assertThat(dk1.getMountPoint(), is(<span class="jxr_string">"/"</span>));
-<a class="jxr_linenumber" name="L151" href="#L151">151</a>         assertThat(ld4.get(0).getMountPoint(), is(<span class="jxr_string">"/boot"</span>));
-<a class="jxr_linenumber" name="L152" href="#L152">152</a> 
-<a class="jxr_linenumber" name="L153" href="#L153">153</a>         <em class="jxr_comment">// Swap is not mounted</em>
-<a class="jxr_linenumber" name="L154" href="#L154">154</a>         List&lt;HWPartition&gt; ld6 = wedges.get(<span class="jxr_string">"ld6"</span>);
-<a class="jxr_linenumber" name="L155" href="#L155">155</a>         assertNotNull(ld6);
-<a class="jxr_linenumber" name="L156" href="#L156">156</a>         assertThat(ld6.get(0).getType(), is(<span class="jxr_string">"swap"</span>));
-<a class="jxr_linenumber" name="L157" href="#L157">157</a>         assertThat(ld6.get(0).getMountPoint(), is(<span class="jxr_string">""</span>));
-<a class="jxr_linenumber" name="L158" href="#L158">158</a> 
-<a class="jxr_linenumber" name="L159" href="#L159">159</a>         <em class="jxr_comment">// Sized in the parent's sectors, and named by a label that holds a comma</em>
-<a class="jxr_linenumber" name="L160" href="#L160">160</a>         List&lt;HWPartition&gt; sd0 = wedges.get(<span class="jxr_string">"sd0"</span>);
-<a class="jxr_linenumber" name="L161" href="#L161">161</a>         assertNotNull(sd0);
-<a class="jxr_linenumber" name="L162" href="#L162">162</a>         HWPartition dk4 = sd0.get(0);
-<a class="jxr_linenumber" name="L163" href="#L163">163</a>         assertThat(dk4.getSize(), is(1000L * 4096));
-<a class="jxr_linenumber" name="L164" href="#L164">164</a>         assertThat(dk4.getUuid(), is(<span class="jxr_string">""</span>));
-<a class="jxr_linenumber" name="L165" href="#L165">165</a>         assertThat(dk4.getLabel(), is(<span class="jxr_string">"data, old"</span>));
-<a class="jxr_linenumber" name="L166" href="#L166">166</a>         assertThat(dk4.getMountPoint(), is(<span class="jxr_string">"/mnt/old disk"</span>));
-<a class="jxr_linenumber" name="L167" href="#L167">167</a>     }
-<a class="jxr_linenumber" name="L168" href="#L168">168</a> 
-<a class="jxr_linenumber" name="L169" href="#L169">169</a>     @Test
-<a class="jxr_linenumber" name="L170" href="#L170">170</a>     <strong class="jxr_keyword">void</strong> testParseWedgesLastAnnouncementWins() {
-<a class="jxr_linenumber" name="L171" href="#L171">171</a>         <em class="jxr_comment">// dk2 was deleted and its number reused on another disk after boot</em>
-<a class="jxr_linenumber" name="L172" href="#L172">172</a>         List&lt;String&gt; dmesg = List.of(<span class="jxr_string">"ld5: 1024 GB, 16383 cyl, 16 head, 63 sec, 512 bytes/sect x 2147483648 sectors"</span>,
-<a class="jxr_linenumber" name="L173" href="#L173">173</a>                 <span class="jxr_string">"dk2 at ld5: \&quot;c4040fb3-6246-4f8a-9718-9d613c827f82\&quot;, 2147481567 blocks at 2048, type: ffs"</span>,
-<a class="jxr_linenumber" name="L174" href="#L174">174</a>                 <span class="jxr_string">"[   300.000000] sd2: 7680 MB, 980 cyl, 255 head, 63 sec, 4096 bytes/sect x 1966080 sectors"</span>,
-<a class="jxr_linenumber" name="L175" href="#L175">175</a>                 <span class="jxr_string">"[   300.100000] dk2 at sd2: \&quot;usb\&quot;, 1966000 blocks at 40, type: msdos"</span>);
-<a class="jxr_linenumber" name="L176" href="#L176">176</a>         Map&lt;String, List&lt;HWPartition&gt;&gt; wedges = NetBsdHWDiskStore.parseWedges(dmesg, List.of(<span class="jxr_string">"ld5"</span>, <span class="jxr_string">"sd2"</span>, <span class="jxr_string">"dk2"</span>),
-<a class="jxr_linenumber" name="L177" href="#L177">177</a>                 Map.of(), (disk, part) -&gt; <strong class="jxr_keyword">new</strong> Pair&lt;&gt;(0, 0));
-<a class="jxr_linenumber" name="L178" href="#L178">178</a>         assertThat(wedges.keySet(), contains(<span class="jxr_string">"sd2"</span>));
-<a class="jxr_linenumber" name="L179" href="#L179">179</a>         List&lt;HWPartition&gt; sd2 = wedges.get(<span class="jxr_string">"sd2"</span>);
-<a class="jxr_linenumber" name="L180" href="#L180">180</a>         assertNotNull(sd2);
-<a class="jxr_linenumber" name="L181" href="#L181">181</a>         assertThat(sd2.get(0).getLabel(), is(<span class="jxr_string">"usb"</span>));
-<a class="jxr_linenumber" name="L182" href="#L182">182</a>         assertThat(sd2.get(0).getType(), is(<span class="jxr_string">"msdos"</span>));
-<a class="jxr_linenumber" name="L183" href="#L183">183</a>         assertThat(sd2.get(0).getSize(), is(1966000L * 4096));
-<a class="jxr_linenumber" name="L184" href="#L184">184</a>     }
-<a class="jxr_linenumber" name="L185" href="#L185">185</a> 
-<a class="jxr_linenumber" name="L186" href="#L186">186</a>     @Test
-<a class="jxr_linenumber" name="L187" href="#L187">187</a>     <strong class="jxr_keyword">void</strong> testParseWedgesWithoutParentGeometry() {
-<a class="jxr_linenumber" name="L188" href="#L188">188</a>         <em class="jxr_comment">// A parent whose geometry line is gone from both buffers is assumed to have 512-byte sectors</em>
-<a class="jxr_linenumber" name="L189" href="#L189">189</a>         Map&lt;String, List&lt;HWPartition&gt;&gt; wedges = NetBsdHWDiskStore.parseWedges(
-<a class="jxr_linenumber" name="L190" href="#L190">190</a>                 List.of(<span class="jxr_string">"dk2 at ld5: \&quot;c4040fb3-6246-4f8a-9718-9d613c827f82\&quot;, 2048 blocks at 2048, type: ffs"</span>),
-<a class="jxr_linenumber" name="L191" href="#L191">191</a>                 List.of(<span class="jxr_string">"ld5"</span>, <span class="jxr_string">"dk2"</span>), Map.of(), (disk, part) -&gt; <strong class="jxr_keyword">new</strong> Pair&lt;&gt;(0, 0));
-<a class="jxr_linenumber" name="L192" href="#L192">192</a>         List&lt;HWPartition&gt; ld5 = wedges.get(<span class="jxr_string">"ld5"</span>);
-<a class="jxr_linenumber" name="L193" href="#L193">193</a>         assertNotNull(ld5);
-<a class="jxr_linenumber" name="L194" href="#L194">194</a>         assertThat(ld5.get(0).getSize(), is(2048L * 512));
-<a class="jxr_linenumber" name="L195" href="#L195">195</a>         assertThat(NetBsdHWDiskStore
-<a class="jxr_linenumber" name="L196" href="#L196">196</a>                 .parseWedges(List.of(<span class="jxr_string">"boot device: dk1"</span>), List.of(<span class="jxr_string">"dk1"</span>), Map.of(), (disk, part) -&gt; <strong class="jxr_keyword">new</strong> Pair&lt;&gt;(0, 0))
-<a class="jxr_linenumber" name="L197" href="#L197">197</a>                 .isEmpty(), is(<strong class="jxr_keyword">true</strong>));
-<a class="jxr_linenumber" name="L198" href="#L198">198</a>     }
-<a class="jxr_linenumber" name="L199" href="#L199">199</a> 
-<a class="jxr_linenumber" name="L200" href="#L200">200</a>     @Test
-<a class="jxr_linenumber" name="L201" href="#L201">201</a>     <strong class="jxr_keyword">void</strong> testWithMountPoints() {
-<a class="jxr_linenumber" name="L202" href="#L202">202</a>         List&lt;HWPartition&gt; parts = List.of(<strong class="jxr_keyword">new</strong> HWPartition(<span class="jxr_string">"vnd0a"</span>, <span class="jxr_string">"a"</span>, <span class="jxr_string">"4.2BSD"</span>, <span class="jxr_string">""</span>, 1024L, 0, 0, <span class="jxr_string">""</span>),
-<a class="jxr_linenumber" name="L203" href="#L203">203</a>                 <strong class="jxr_keyword">new</strong> HWPartition(<span class="jxr_string">"vnd0e"</span>, <span class="jxr_string">"e"</span>, <span class="jxr_string">"4.2BSD"</span>, <span class="jxr_string">""</span>, 1024L, 0, 0, <span class="jxr_string">""</span>),
-<a class="jxr_linenumber" name="L204" href="#L204">204</a>                 <strong class="jxr_keyword">new</strong> HWPartition(<span class="jxr_string">"ld0a"</span>, <span class="jxr_string">"a"</span>, <span class="jxr_string">"4.2BSD"</span>, <span class="jxr_string">""</span>, 1024L, 0, 0, <span class="jxr_string">"/kept"</span>));
-<a class="jxr_linenumber" name="L205" href="#L205">205</a>         List&lt;HWPartition&gt; filled = NetBsdHWDiskStore.withMountPoints(parts,
-<a class="jxr_linenumber" name="L206" href="#L206">206</a>                 Map.of(<span class="jxr_string">"vnd0a"</span>, <span class="jxr_string">"/mnt/data"</span>, <span class="jxr_string">"ld0a"</span>, <span class="jxr_string">"/other"</span>));
-<a class="jxr_linenumber" name="L207" href="#L207">207</a>         assertThat(filled.get(0).getMountPoint(), is(<span class="jxr_string">"/mnt/data"</span>));
-<a class="jxr_linenumber" name="L208" href="#L208">208</a>         assertThat(filled.get(0).getSize(), is(1024L));
-<a class="jxr_linenumber" name="L209" href="#L209">209</a>         assertThat(<span class="jxr_string">"Not mounted"</span>, filled.get(1).getMountPoint(), is(<span class="jxr_string">""</span>));
-<a class="jxr_linenumber" name="L210" href="#L210">210</a>         assertThat(<span class="jxr_string">"An existing mount point is kept"</span>, filled.get(2).getMountPoint(), is(<span class="jxr_string">"/kept"</span>));
-<a class="jxr_linenumber" name="L211" href="#L211">211</a>     }
-<a class="jxr_linenumber" name="L212" href="#L212">212</a> }
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>      @Test
+<a class="jxr_linenumber" name="L84" href="#L84">84</a>      <strong class="jxr_keyword">void</strong> testIdleAndMissingDrives() {
+<a class="jxr_linenumber" name="L85" href="#L85">85</a>          NetBsdHWDiskStore cd0 = store(<span class="jxr_string">"cd0"</span>, FIRST);
+<a class="jxr_linenumber" name="L86" href="#L86">86</a>          assertTrue(cd0.updateAttributes());
+<a class="jxr_linenumber" name="L87" href="#L87">87</a>          assertThat(cd0.getReadBytes(), is(0L));
+<a class="jxr_linenumber" name="L88" href="#L88">88</a>          assertThat(cd0.getWriteBytes(), is(0L));
+<a class="jxr_linenumber" name="L89" href="#L89">89</a>          assertThat(cd0.getTransferTime(), is(0L));
+<a class="jxr_linenumber" name="L90" href="#L90">90</a>  
+<a class="jxr_linenumber" name="L91" href="#L91">91</a>          NetBsdHWDiskStore absent = store(<span class="jxr_string">"sd9"</span>, FIRST);
+<a class="jxr_linenumber" name="L92" href="#L92">92</a>          assertFalse(absent.updateAttributes());
+<a class="jxr_linenumber" name="L93" href="#L93">93</a>      }
+<a class="jxr_linenumber" name="L94" href="#L94">94</a>  
+<a class="jxr_linenumber" name="L95" href="#L95">95</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L96" href="#L96">96</a>  <em class="jxr_javadoccomment">     * The boot copy of the kernel messages from NetBSD 10.1 on cfarm428, followed by its live buffer, which repeats it</em>
+<a class="jxr_linenumber" name="L97" href="#L97">97</a>  <em class="jxr_javadoccomment">     * with timestamps. The wedges on sd0 and sd1 are invented: one on a 4096-byte-sector disk, one named by a GPT label</em>
+<a class="jxr_linenumber" name="L98" href="#L98">98</a>  <em class="jxr_javadoccomment">     * rather than its GUID, and one deleted since boot.</em>
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L100" href="#L100">100</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> List&lt;String&gt; DMESG = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L101" href="#L101">101</a>             ld4: 65536 MB, 16383 cyl, 16 head, 63 sec, 512 bytes/sect x 134217728 sectors
+<a class="jxr_linenumber" name="L102" href="#L102">102</a>             dk0 at ld4: <span class="jxr_string">"7c94c5a0-89a4-42c2-8088-0f88dd11e8fa"</span>, 409600 blocks at 64, type: ntfs
+<a class="jxr_linenumber" name="L103" href="#L103">103</a>             dk1 at ld4: <span class="jxr_string">"bce3cb3f-b5ff-4aac-8049-5f748b710db0"</span>, 133807967 blocks at 409728, type: ffs
+<a class="jxr_linenumber" name="L104" href="#L104">104</a>             dk5 at ld4: <span class="jxr_string">"c4040fb3-6246-4f8a-9718-9d613c827f82"</span>, 2048 blocks at 133807967, type: ffs
+<a class="jxr_linenumber" name="L105" href="#L105">105</a>             boot device: dk1
+<a class="jxr_linenumber" name="L106" href="#L106">106</a>             [     1.000004] ld4: 65536 MB, 16383 cyl, 16 head, 63 sec, 512 bytes/sect x 134217728 sectors
+<a class="jxr_linenumber" name="L107" href="#L107">107</a>             [     1.000004] ld6: 4096 MB, 8322 cyl, 16 head, 63 sec, 512 bytes/sect x 8388608 sectors
+<a class="jxr_linenumber" name="L108" href="#L108">108</a>             [     1.000004] sd0: 1863 GB, 243201 cyl, 255 head, 63 sec, 4096 bytes/sect x 488378646 sectors
+<a class="jxr_linenumber" name="L109" href="#L109">109</a>             [     1.373709] ld4: GPT GUID: 13c767b2-2c2a-46d9-8095-22064f48ade5
+<a class="jxr_linenumber" name="L110" href="#L110">110</a>             [     1.373709] dk0 at ld4: <span class="jxr_string">"7c94c5a0-89a4-42c2-8088-0f88dd11e8fa"</span>, 409600 blocks at 64, type: ntfs
+<a class="jxr_linenumber" name="L111" href="#L111">111</a>             [     1.373709] dk1 at ld4: <span class="jxr_string">"bce3cb3f-b5ff-4aac-8049-5f748b710db0"</span>, 133807967 blocks at 409728, type: ffs
+<a class="jxr_linenumber" name="L112" href="#L112">112</a>             [     1.390720] dk3 at ld6: <span class="jxr_string">"ece9f3bb-9a88-4229-845c-4b23a4a00bc6"</span>, 8388528 blocks at 40, type: swap
+<a class="jxr_linenumber" name="L113" href="#L113">113</a>             [     1.390720] dk4 at sd0: <span class="jxr_string">"data, old"</span>, 1000 blocks at 6, type: ffs
+<a class="jxr_linenumber" name="L114" href="#L114">114</a>             [    88.120004] dk6 at sd1: <span class="jxr_string">"backup"</span>, 2000 blocks at 34, type: ffs
+<a class="jxr_linenumber" name="L115" href="#L115">115</a>             <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L116" href="#L116">116</a> 
+<a class="jxr_linenumber" name="L117" href="#L117">117</a>     <em class="jxr_javadoccomment">/** The devices in {@code hw.disknames}: dk5 has been deleted, and sd1 detached without its wedge going away. */</em>
+<a class="jxr_linenumber" name="L118" href="#L118">118</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> List&lt;String&gt; DEVICES = List.of(<span class="jxr_string">"ld4"</span>, <span class="jxr_string">"ld6"</span>, <span class="jxr_string">"sd0"</span>, <span class="jxr_string">"dk0"</span>, <span class="jxr_string">"dk1"</span>, <span class="jxr_string">"dk3"</span>, <span class="jxr_string">"dk4"</span>, <span class="jxr_string">"dk6"</span>);
+<a class="jxr_linenumber" name="L119" href="#L119">119</a> 
+<a class="jxr_linenumber" name="L120" href="#L120">120</a>     <em class="jxr_javadoccomment">/** {@code df} on the same machine. */</em>
+<a class="jxr_linenumber" name="L121" href="#L121">121</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> List&lt;String&gt; DF = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L122" href="#L122">122</a>             Filesystem     512-blocks         Used        Avail %Cap Mounted on
+<a class="jxr_linenumber" name="L123" href="#L123">123</a>             /dev/dk1        129729712     36578376     86664852  29% /
+<a class="jxr_linenumber" name="L124" href="#L124">124</a>             /dev/dk0           409160        20904       388256   5% /boot
+<a class="jxr_linenumber" name="L125" href="#L125">125</a>             tmpfs             8375792        37496      8338296   0% /tmp
+<a class="jxr_linenumber" name="L126" href="#L126">126</a>             /dev/dk4             8000         1000         7000  13% /mnt/old disk
+<a class="jxr_linenumber" name="L127" href="#L127">127</a>             <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L128" href="#L128">128</a> 
+<a class="jxr_linenumber" name="L129" href="#L129">129</a>     @Test
+<a class="jxr_linenumber" name="L130" href="#L130">130</a>     <strong class="jxr_keyword">void</strong> testParseMounts() {
+<a class="jxr_linenumber" name="L131" href="#L131">131</a>         Map&lt;String, String&gt; mounts = NetBsdHWDiskStore.parseMounts(DF);
+<a class="jxr_linenumber" name="L132" href="#L132">132</a>         assertThat(mounts.size(), is(3));
+<a class="jxr_linenumber" name="L133" href="#L133">133</a>         assertThat(mounts.get(<span class="jxr_string">"dk1"</span>), is(<span class="jxr_string">"/"</span>));
+<a class="jxr_linenumber" name="L134" href="#L134">134</a>         assertThat(mounts.get(<span class="jxr_string">"dk0"</span>), is(<span class="jxr_string">"/boot"</span>));
+<a class="jxr_linenumber" name="L135" href="#L135">135</a>         assertThat(mounts.get(<span class="jxr_string">"dk4"</span>), is(<span class="jxr_string">"/mnt/old disk"</span>));
+<a class="jxr_linenumber" name="L136" href="#L136">136</a>     }
+<a class="jxr_linenumber" name="L137" href="#L137">137</a> 
+<a class="jxr_linenumber" name="L138" href="#L138">138</a>     @Test
+<a class="jxr_linenumber" name="L139" href="#L139">139</a>     <strong class="jxr_keyword">void</strong> testParseWedges() {
+<a class="jxr_linenumber" name="L140" href="#L140">140</a>         Map&lt;String, List&lt;HWPartition&gt;&gt; wedges = NetBsdHWDiskStore.parseWedges(DMESG, DEVICES,
+<a class="jxr_linenumber" name="L141" href="#L141">141</a>                 NetBsdHWDiskStore.parseMounts(DF), (disk, part) -&gt; <strong class="jxr_keyword">new</strong> Pair&lt;&gt;(168, ParseUtil.getFirstIntValue(disk)));
+<a class="jxr_linenumber" name="L142" href="#L142">142</a>         assertThat(wedges.keySet(), contains(<span class="jxr_string">"ld4"</span>, <span class="jxr_string">"ld6"</span>, <span class="jxr_string">"sd0"</span>));
+<a class="jxr_linenumber" name="L143" href="#L143">143</a> 
+<a class="jxr_linenumber" name="L144" href="#L144">144</a>         <em class="jxr_comment">// Each wedge once, though the live buffer repeats two of them, and not dk5, deleted since boot. Nor dk6, whose</em>
+<a class="jxr_linenumber" name="L145" href="#L145">145</a>         <em class="jxr_comment">// parent is gone and which is left for getDisks to list as a disk</em>
+<a class="jxr_linenumber" name="L146" href="#L146">146</a>         List&lt;HWPartition&gt; ld4 = wedges.get(<span class="jxr_string">"ld4"</span>);
+<a class="jxr_linenumber" name="L147" href="#L147">147</a>         assertNotNull(ld4);
+<a class="jxr_linenumber" name="L148" href="#L148">148</a>         assertThat(ld4.size(), is(2));
+<a class="jxr_linenumber" name="L149" href="#L149">149</a>         HWPartition dk1 = ld4.get(1);
+<a class="jxr_linenumber" name="L150" href="#L150">150</a>         assertThat(dk1.getIdentification(), is(<span class="jxr_string">"dk1"</span>));
+<a class="jxr_linenumber" name="L151" href="#L151">151</a>         assertThat(dk1.getName(), is(<span class="jxr_string">"dk1"</span>));
+<a class="jxr_linenumber" name="L152" href="#L152">152</a>         assertThat(dk1.getType(), is(<span class="jxr_string">"ffs"</span>));
+<a class="jxr_linenumber" name="L153" href="#L153">153</a>         assertThat(dk1.getUuid(), is(<span class="jxr_string">"bce3cb3f-b5ff-4aac-8049-5f748b710db0"</span>));
+<a class="jxr_linenumber" name="L154" href="#L154">154</a>         assertThat(dk1.getLabel(), is(<span class="jxr_string">""</span>));
+<a class="jxr_linenumber" name="L155" href="#L155">155</a>         assertThat(dk1.getSize(), is(133807967L * 512));
+<a class="jxr_linenumber" name="L156" href="#L156">156</a>         assertThat(dk1.getMajor(), is(168));
+<a class="jxr_linenumber" name="L157" href="#L157">157</a>         assertThat(dk1.getMinor(), is(1));
+<a class="jxr_linenumber" name="L158" href="#L158">158</a>         assertThat(dk1.getMountPoint(), is(<span class="jxr_string">"/"</span>));
+<a class="jxr_linenumber" name="L159" href="#L159">159</a>         assertThat(ld4.get(0).getMountPoint(), is(<span class="jxr_string">"/boot"</span>));
+<a class="jxr_linenumber" name="L160" href="#L160">160</a> 
+<a class="jxr_linenumber" name="L161" href="#L161">161</a>         <em class="jxr_comment">// Swap is not mounted</em>
+<a class="jxr_linenumber" name="L162" href="#L162">162</a>         List&lt;HWPartition&gt; ld6 = wedges.get(<span class="jxr_string">"ld6"</span>);
+<a class="jxr_linenumber" name="L163" href="#L163">163</a>         assertNotNull(ld6);
+<a class="jxr_linenumber" name="L164" href="#L164">164</a>         assertThat(ld6.get(0).getType(), is(<span class="jxr_string">"swap"</span>));
+<a class="jxr_linenumber" name="L165" href="#L165">165</a>         assertThat(ld6.get(0).getMountPoint(), is(<span class="jxr_string">""</span>));
+<a class="jxr_linenumber" name="L166" href="#L166">166</a> 
+<a class="jxr_linenumber" name="L167" href="#L167">167</a>         <em class="jxr_comment">// Sized in the parent's sectors, and named by a label that holds a comma</em>
+<a class="jxr_linenumber" name="L168" href="#L168">168</a>         List&lt;HWPartition&gt; sd0 = wedges.get(<span class="jxr_string">"sd0"</span>);
+<a class="jxr_linenumber" name="L169" href="#L169">169</a>         assertNotNull(sd0);
+<a class="jxr_linenumber" name="L170" href="#L170">170</a>         HWPartition dk4 = sd0.get(0);
+<a class="jxr_linenumber" name="L171" href="#L171">171</a>         assertThat(dk4.getSize(), is(1000L * 4096));
+<a class="jxr_linenumber" name="L172" href="#L172">172</a>         assertThat(dk4.getUuid(), is(<span class="jxr_string">""</span>));
+<a class="jxr_linenumber" name="L173" href="#L173">173</a>         assertThat(dk4.getLabel(), is(<span class="jxr_string">"data, old"</span>));
+<a class="jxr_linenumber" name="L174" href="#L174">174</a>         assertThat(dk4.getMountPoint(), is(<span class="jxr_string">"/mnt/old disk"</span>));
+<a class="jxr_linenumber" name="L175" href="#L175">175</a>     }
+<a class="jxr_linenumber" name="L176" href="#L176">176</a> 
+<a class="jxr_linenumber" name="L177" href="#L177">177</a>     @Test
+<a class="jxr_linenumber" name="L178" href="#L178">178</a>     <strong class="jxr_keyword">void</strong> testParseWedgesLastAnnouncementWins() {
+<a class="jxr_linenumber" name="L179" href="#L179">179</a>         <em class="jxr_comment">// dk2 was deleted and its number reused on another disk after boot</em>
+<a class="jxr_linenumber" name="L180" href="#L180">180</a>         List&lt;String&gt; dmesg = List.of(<span class="jxr_string">"ld5: 1024 GB, 16383 cyl, 16 head, 63 sec, 512 bytes/sect x 2147483648 sectors"</span>,
+<a class="jxr_linenumber" name="L181" href="#L181">181</a>                 <span class="jxr_string">"dk2 at ld5: \&quot;c4040fb3-6246-4f8a-9718-9d613c827f82\&quot;, 2147481567 blocks at 2048, type: ffs"</span>,
+<a class="jxr_linenumber" name="L182" href="#L182">182</a>                 <span class="jxr_string">"[   300.000000] sd2: 7680 MB, 980 cyl, 255 head, 63 sec, 4096 bytes/sect x 1966080 sectors"</span>,
+<a class="jxr_linenumber" name="L183" href="#L183">183</a>                 <span class="jxr_string">"[   300.100000] dk2 at sd2: \&quot;usb\&quot;, 1966000 blocks at 40, type: msdos"</span>);
+<a class="jxr_linenumber" name="L184" href="#L184">184</a>         Map&lt;String, List&lt;HWPartition&gt;&gt; wedges = NetBsdHWDiskStore.parseWedges(dmesg, List.of(<span class="jxr_string">"ld5"</span>, <span class="jxr_string">"sd2"</span>, <span class="jxr_string">"dk2"</span>),
+<a class="jxr_linenumber" name="L185" href="#L185">185</a>                 Map.of(), (disk, part) -&gt; <strong class="jxr_keyword">new</strong> Pair&lt;&gt;(0, 0));
+<a class="jxr_linenumber" name="L186" href="#L186">186</a>         assertThat(wedges.keySet(), contains(<span class="jxr_string">"sd2"</span>));
+<a class="jxr_linenumber" name="L187" href="#L187">187</a>         List&lt;HWPartition&gt; sd2 = wedges.get(<span class="jxr_string">"sd2"</span>);
+<a class="jxr_linenumber" name="L188" href="#L188">188</a>         assertNotNull(sd2);
+<a class="jxr_linenumber" name="L189" href="#L189">189</a>         assertThat(sd2.get(0).getLabel(), is(<span class="jxr_string">"usb"</span>));
+<a class="jxr_linenumber" name="L190" href="#L190">190</a>         assertThat(sd2.get(0).getType(), is(<span class="jxr_string">"msdos"</span>));
+<a class="jxr_linenumber" name="L191" href="#L191">191</a>         assertThat(sd2.get(0).getSize(), is(1966000L * 4096));
+<a class="jxr_linenumber" name="L192" href="#L192">192</a>     }
+<a class="jxr_linenumber" name="L193" href="#L193">193</a> 
+<a class="jxr_linenumber" name="L194" href="#L194">194</a>     @Test
+<a class="jxr_linenumber" name="L195" href="#L195">195</a>     <strong class="jxr_keyword">void</strong> testParseWedgesWithoutParentGeometry() {
+<a class="jxr_linenumber" name="L196" href="#L196">196</a>         <em class="jxr_comment">// A parent whose geometry line is gone from both buffers is assumed to have 512-byte sectors</em>
+<a class="jxr_linenumber" name="L197" href="#L197">197</a>         Map&lt;String, List&lt;HWPartition&gt;&gt; wedges = NetBsdHWDiskStore.parseWedges(
+<a class="jxr_linenumber" name="L198" href="#L198">198</a>                 List.of(<span class="jxr_string">"dk2 at ld5: \&quot;c4040fb3-6246-4f8a-9718-9d613c827f82\&quot;, 2048 blocks at 2048, type: ffs"</span>),
+<a class="jxr_linenumber" name="L199" href="#L199">199</a>                 List.of(<span class="jxr_string">"ld5"</span>, <span class="jxr_string">"dk2"</span>), Map.of(), (disk, part) -&gt; <strong class="jxr_keyword">new</strong> Pair&lt;&gt;(0, 0));
+<a class="jxr_linenumber" name="L200" href="#L200">200</a>         List&lt;HWPartition&gt; ld5 = wedges.get(<span class="jxr_string">"ld5"</span>);
+<a class="jxr_linenumber" name="L201" href="#L201">201</a>         assertNotNull(ld5);
+<a class="jxr_linenumber" name="L202" href="#L202">202</a>         assertThat(ld5.get(0).getSize(), is(2048L * 512));
+<a class="jxr_linenumber" name="L203" href="#L203">203</a>         assertThat(NetBsdHWDiskStore
+<a class="jxr_linenumber" name="L204" href="#L204">204</a>                 .parseWedges(List.of(<span class="jxr_string">"boot device: dk1"</span>), List.of(<span class="jxr_string">"dk1"</span>), Map.of(), (disk, part) -&gt; <strong class="jxr_keyword">new</strong> Pair&lt;&gt;(0, 0))
+<a class="jxr_linenumber" name="L205" href="#L205">205</a>                 .isEmpty(), is(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L206" href="#L206">206</a>     }
+<a class="jxr_linenumber" name="L207" href="#L207">207</a> 
+<a class="jxr_linenumber" name="L208" href="#L208">208</a>     @Test
+<a class="jxr_linenumber" name="L209" href="#L209">209</a>     <strong class="jxr_keyword">void</strong> testWithMountPoints() {
+<a class="jxr_linenumber" name="L210" href="#L210">210</a>         List&lt;HWPartition&gt; parts = List.of(<strong class="jxr_keyword">new</strong> HWPartition(<span class="jxr_string">"vnd0a"</span>, <span class="jxr_string">"a"</span>, <span class="jxr_string">"4.2BSD"</span>, <span class="jxr_string">""</span>, 1024L, 0, 0, <span class="jxr_string">""</span>),
+<a class="jxr_linenumber" name="L211" href="#L211">211</a>                 <strong class="jxr_keyword">new</strong> HWPartition(<span class="jxr_string">"vnd0e"</span>, <span class="jxr_string">"e"</span>, <span class="jxr_string">"4.2BSD"</span>, <span class="jxr_string">""</span>, 1024L, 0, 0, <span class="jxr_string">""</span>),
+<a class="jxr_linenumber" name="L212" href="#L212">212</a>                 <strong class="jxr_keyword">new</strong> HWPartition(<span class="jxr_string">"ld0a"</span>, <span class="jxr_string">"a"</span>, <span class="jxr_string">"4.2BSD"</span>, <span class="jxr_string">""</span>, 1024L, 0, 0, <span class="jxr_string">"/kept"</span>));
+<a class="jxr_linenumber" name="L213" href="#L213">213</a>         List&lt;HWPartition&gt; filled = NetBsdHWDiskStore.withMountPoints(parts,
+<a class="jxr_linenumber" name="L214" href="#L214">214</a>                 Map.of(<span class="jxr_string">"vnd0a"</span>, <span class="jxr_string">"/mnt/data"</span>, <span class="jxr_string">"ld0a"</span>, <span class="jxr_string">"/other"</span>));
+<a class="jxr_linenumber" name="L215" href="#L215">215</a>         assertThat(filled.get(0).getMountPoint(), is(<span class="jxr_string">"/mnt/data"</span>));
+<a class="jxr_linenumber" name="L216" href="#L216">216</a>         assertThat(filled.get(0).getSize(), is(1024L));
+<a class="jxr_linenumber" name="L217" href="#L217">217</a>         assertThat(<span class="jxr_string">"Not mounted"</span>, filled.get(1).getMountPoint(), is(<span class="jxr_string">""</span>));
+<a class="jxr_linenumber" name="L218" href="#L218">218</a>         assertThat(<span class="jxr_string">"An existing mount point is kept"</span>, filled.get(2).getMountPoint(), is(<span class="jxr_string">"/kept"</span>));
+<a class="jxr_linenumber" name="L219" href="#L219">219</a>     }
+<a class="jxr_linenumber" name="L220" href="#L220">220</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

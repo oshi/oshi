@@ -88,10 +88,10 @@
 <a class="jxr_linenumber" name="L80" href="#L80">80</a>      <strong class="jxr_keyword">void</strong> applyIostat(String[] split, <strong class="jxr_keyword">long</strong> now) {
 <a class="jxr_linenumber" name="L81" href="#L81">81</a>          <strong class="jxr_keyword">this</strong>.reads = (<strong class="jxr_keyword">long</strong>) ParseUtil.parseDoubleOrDefault(split[1], 0d);
 <a class="jxr_linenumber" name="L82" href="#L82">82</a>          <strong class="jxr_keyword">this</strong>.writes = (<strong class="jxr_keyword">long</strong>) ParseUtil.parseDoubleOrDefault(split[2], 0d);
-<a class="jxr_linenumber" name="L83" href="#L83">83</a>          <strong class="jxr_keyword">this</strong>.readBytes = (<strong class="jxr_keyword">long</strong>) (ParseUtil.parseDoubleOrDefault(split[3], 0d) * 1024);
-<a class="jxr_linenumber" name="L84" href="#L84">84</a>          <strong class="jxr_keyword">this</strong>.writeBytes = (<strong class="jxr_keyword">long</strong>) (ParseUtil.parseDoubleOrDefault(split[4], 0d) * 1024);
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>          <strong class="jxr_keyword">this</strong>.readBytes = ParseUtil.multiplyDecimal(split[3], 1024, 0L);
+<a class="jxr_linenumber" name="L84" href="#L84">84</a>          <strong class="jxr_keyword">this</strong>.writeBytes = ParseUtil.multiplyDecimal(split[4], 1024, 0L);
 <a class="jxr_linenumber" name="L85" href="#L85">85</a>          <strong class="jxr_keyword">this</strong>.currentQueueLength = ParseUtil.parseLongOrDefault(split[5], 0L);
-<a class="jxr_linenumber" name="L86" href="#L86">86</a>          <strong class="jxr_keyword">this</strong>.transferTime = (<strong class="jxr_keyword">long</strong>) (ParseUtil.parseDoubleOrDefault(split[6], 0d) * 1000);
+<a class="jxr_linenumber" name="L86" href="#L86">86</a>          <strong class="jxr_keyword">this</strong>.transferTime = ParseUtil.multiplyDecimal(split[6], 1000, 0L);
 <a class="jxr_linenumber" name="L87" href="#L87">87</a>          <strong class="jxr_keyword">this</strong>.timeStamp = now;
 <a class="jxr_linenumber" name="L88" href="#L88">88</a>      }
 <a class="jxr_linenumber" name="L89" href="#L89">89</a>  

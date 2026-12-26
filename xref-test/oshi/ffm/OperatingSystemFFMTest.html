@@ -23,61 +23,119 @@
 <a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertNotNull;
 <a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertTrue;
 <a class="jxr_linenumber" name="L17" href="#L17">17</a>  
-<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.Test;
-<a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.TestInstance;
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.TestInstance.Lifecycle;
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.condition.EnabledForJreRange;
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.condition.EnabledIf;
-<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.condition.EnabledOnOs;
-<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.condition.JRE;
-<a class="jxr_linenumber" name="L25" href="#L25">25</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.condition.OS;
-<a class="jxr_linenumber" name="L26" href="#L26">26</a>  
-<a class="jxr_linenumber" name="L27" href="#L27">27</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OSProcess;
-<a class="jxr_linenumber" name="L28" href="#L28">28</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OperatingSystem;
-<a class="jxr_linenumber" name="L29" href="#L29">29</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.mac.MacOperatingSystemFFM;
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> java.io.BufferedReader;
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">import</strong> java.io.IOException;
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> java.nio.charset.StandardCharsets;
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Files;
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Path;
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <strong class="jxr_keyword">import</strong> java.util.ArrayList;
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <strong class="jxr_keyword">import</strong> java.util.LinkedHashMap;
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>  <strong class="jxr_keyword">import</strong> java.util.List;
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>  <strong class="jxr_keyword">import</strong> java.util.Map;
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>  <strong class="jxr_keyword">import</strong> java.util.Objects;
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>  <strong class="jxr_keyword">import</strong> java.util.Set;
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>  <strong class="jxr_keyword">import</strong> java.util.TreeSet;
 <a class="jxr_linenumber" name="L30" href="#L30">30</a>  
-<a class="jxr_linenumber" name="L31" href="#L31">31</a>  @EnabledForJreRange(min = JRE.JAVA_25)
-<a class="jxr_linenumber" name="L32" href="#L32">32</a>  @EnabledIf(<span class="jxr_string">"oshi.ffm.FfmTestConditions#isTestedPlatform"</span>)
-<a class="jxr_linenumber" name="L33" href="#L33">33</a>  @TestInstance(Lifecycle.PER_CLASS)
-<a class="jxr_linenumber" name="L34" href="#L34">34</a>  <strong class="jxr_keyword">class</strong> <a name="OperatingSystemFFMTest" href="../../oshi/ffm/OperatingSystemFFMTest.html#OperatingSystemFFMTest">OperatingSystemFFMTest</a> {
-<a class="jxr_linenumber" name="L35" href="#L35">35</a>  
-<a class="jxr_linenumber" name="L36" href="#L36">36</a>      @Test
-<a class="jxr_linenumber" name="L37" href="#L37">37</a>      <strong class="jxr_keyword">void</strong> testOperatingSystem() {
-<a class="jxr_linenumber" name="L38" href="#L38">38</a>          OperatingSystem os = <strong class="jxr_keyword">new</strong> SystemInfo().getOperatingSystem();
-<a class="jxr_linenumber" name="L39" href="#L39">39</a>          assertThat(<span class="jxr_string">"OS shouldn't be null"</span>, os, is(notNullValue()));
-<a class="jxr_linenumber" name="L40" href="#L40">40</a>          assertThat(<span class="jxr_string">"OS family shouldn't be null"</span>, os.getFamily(), is(notNullValue()));
-<a class="jxr_linenumber" name="L41" href="#L41">41</a>          assertThat(<span class="jxr_string">"OS should have 1 or more currently running processes"</span>, os.getProcessCount(), is(greaterThan(0)));
-<a class="jxr_linenumber" name="L42" href="#L42">42</a>          assertThat(<span class="jxr_string">"OS should have at least 1 currently running process"</span>, os.getProcesses(<strong class="jxr_keyword">null</strong>, <strong class="jxr_keyword">null</strong>, 0),
-<a class="jxr_linenumber" name="L43" href="#L43">43</a>                  is(not(empty())));
-<a class="jxr_linenumber" name="L44" href="#L44">44</a>      }
-<a class="jxr_linenumber" name="L45" href="#L45">45</a>  
-<a class="jxr_linenumber" name="L46" href="#L46">46</a>      @Test
-<a class="jxr_linenumber" name="L47" href="#L47">47</a>      <strong class="jxr_keyword">void</strong> testCurrentIdsAndNegativePid() {
-<a class="jxr_linenumber" name="L48" href="#L48">48</a>          OperatingSystem os = <strong class="jxr_keyword">new</strong> SystemInfo().getOperatingSystem();
-<a class="jxr_linenumber" name="L49" href="#L49">49</a>          assertThat(<span class="jxr_string">"current process ID should be positive"</span>, os.getProcessId(), is(greaterThan(0)));
-<a class="jxr_linenumber" name="L50" href="#L50">50</a>          assertThat(<span class="jxr_string">"current thread ID should be 0 if unknown, never negative"</span>, os.getThreadId(),
-<a class="jxr_linenumber" name="L51" href="#L51">51</a>                  is(greaterThanOrEqualTo(0)));
-<a class="jxr_linenumber" name="L52" href="#L52">52</a>          assertThat(<span class="jxr_string">"a negative PID is not a process"</span>, os.getProcess(-1), is(nullValue()));
-<a class="jxr_linenumber" name="L53" href="#L53">53</a>      }
-<a class="jxr_linenumber" name="L54" href="#L54">54</a>  
-<a class="jxr_linenumber" name="L55" href="#L55">55</a>      @Test
-<a class="jxr_linenumber" name="L56" href="#L56">56</a>      <strong class="jxr_keyword">void</strong> testCurrentProcessOpenFileLimits() {
-<a class="jxr_linenumber" name="L57" href="#L57">57</a>          OperatingSystem os = <strong class="jxr_keyword">new</strong> SystemInfo().getOperatingSystem();
-<a class="jxr_linenumber" name="L58" href="#L58">58</a>          OSProcess process = os.getProcess(os.getProcessId());
-<a class="jxr_linenumber" name="L59" href="#L59">59</a>          assertNotNull(process, <span class="jxr_string">"Current process shouldn\'t be null"</span>);
-<a class="jxr_linenumber" name="L60" href="#L60">60</a>          <strong class="jxr_keyword">long</strong> softLimit = process.getSoftOpenFileLimit();
-<a class="jxr_linenumber" name="L61" href="#L61">61</a>          <strong class="jxr_keyword">long</strong> hardLimit = process.getHardOpenFileLimit();
-<a class="jxr_linenumber" name="L62" href="#L62">62</a>          assertThat(<span class="jxr_string">"Soft open file limit for current process should be positive"</span>, softLimit, is(greaterThan(0L)));
-<a class="jxr_linenumber" name="L63" href="#L63">63</a>          assertThat(<span class="jxr_string">"Hard open file limit for current process should be at least the soft limit"</span>, hardLimit,
-<a class="jxr_linenumber" name="L64" href="#L64">64</a>                  is(greaterThanOrEqualTo(softLimit)));
-<a class="jxr_linenumber" name="L65" href="#L65">65</a>      }
-<a class="jxr_linenumber" name="L66" href="#L66">66</a>  
-<a class="jxr_linenumber" name="L67" href="#L67">67</a>      @EnabledOnOs(OS.MAC)
-<a class="jxr_linenumber" name="L68" href="#L68">68</a>      @Test
-<a class="jxr_linenumber" name="L69" href="#L69">69</a>      <strong class="jxr_keyword">void</strong> testGetMacOperatingSystem() {
-<a class="jxr_linenumber" name="L70" href="#L70">70</a>          assertTrue(<strong class="jxr_keyword">new</strong> SystemInfo().getOperatingSystem() instanceof MacOperatingSystemFFM);
-<a class="jxr_linenumber" name="L71" href="#L71">71</a>      }
-<a class="jxr_linenumber" name="L72" href="#L72">72</a>  }
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.Test;
+<a class="jxr_linenumber" name="L32" href="#L32">32</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.TestInstance;
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.TestInstance.Lifecycle;
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.condition.EnabledForJreRange;
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.condition.EnabledIf;
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.condition.EnabledOnOs;
+<a class="jxr_linenumber" name="L37" href="#L37">37</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.condition.JRE;
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.condition.OS;
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.io.TempDir;
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>  
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OSProcess;
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OperatingSystem;
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.mac.MacOperatingSystemFFM;
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>  
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>  @EnabledForJreRange(min = JRE.JAVA_25)
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>  @EnabledIf(<span class="jxr_string">"oshi.ffm.FfmTestConditions#isTestedPlatform"</span>)
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>  @TestInstance(Lifecycle.PER_CLASS)
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>  <strong class="jxr_keyword">class</strong> <a name="OperatingSystemFFMTest" href="../../oshi/ffm/OperatingSystemFFMTest.html#OperatingSystemFFMTest">OperatingSystemFFMTest</a> {
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>  
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>      @Test
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>      <strong class="jxr_keyword">void</strong> testOperatingSystem() {
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>          OperatingSystem os = <strong class="jxr_keyword">new</strong> SystemInfo().getOperatingSystem();
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>          assertThat(<span class="jxr_string">"OS shouldn't be null"</span>, os, is(notNullValue()));
+<a class="jxr_linenumber" name="L54" href="#L54">54</a>          assertThat(<span class="jxr_string">"OS family shouldn't be null"</span>, os.getFamily(), is(notNullValue()));
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>          assertThat(<span class="jxr_string">"OS should have 1 or more currently running processes"</span>, os.getProcessCount(), is(greaterThan(0)));
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>          assertThat(<span class="jxr_string">"OS should have at least 1 currently running process"</span>, os.getProcesses(<strong class="jxr_keyword">null</strong>, <strong class="jxr_keyword">null</strong>, 0),
+<a class="jxr_linenumber" name="L57" href="#L57">57</a>                  is(not(empty())));
+<a class="jxr_linenumber" name="L58" href="#L58">58</a>      }
+<a class="jxr_linenumber" name="L59" href="#L59">59</a>  
+<a class="jxr_linenumber" name="L60" href="#L60">60</a>      @Test
+<a class="jxr_linenumber" name="L61" href="#L61">61</a>      <strong class="jxr_keyword">void</strong> testCurrentIdsAndNegativePid() {
+<a class="jxr_linenumber" name="L62" href="#L62">62</a>          OperatingSystem os = <strong class="jxr_keyword">new</strong> SystemInfo().getOperatingSystem();
+<a class="jxr_linenumber" name="L63" href="#L63">63</a>          assertThat(<span class="jxr_string">"current process ID should be positive"</span>, os.getProcessId(), is(greaterThan(0)));
+<a class="jxr_linenumber" name="L64" href="#L64">64</a>          assertThat(<span class="jxr_string">"current thread ID should be 0 if unknown, never negative"</span>, os.getThreadId(),
+<a class="jxr_linenumber" name="L65" href="#L65">65</a>                  is(greaterThanOrEqualTo(0)));
+<a class="jxr_linenumber" name="L66" href="#L66">66</a>          assertThat(<span class="jxr_string">"a negative PID is not a process"</span>, os.getProcess(-1), is(nullValue()));
+<a class="jxr_linenumber" name="L67" href="#L67">67</a>      }
+<a class="jxr_linenumber" name="L68" href="#L68">68</a>  
+<a class="jxr_linenumber" name="L69" href="#L69">69</a>      @Test
+<a class="jxr_linenumber" name="L70" href="#L70">70</a>      <strong class="jxr_keyword">void</strong> testCurrentProcessOpenFileLimits() {
+<a class="jxr_linenumber" name="L71" href="#L71">71</a>          OperatingSystem os = <strong class="jxr_keyword">new</strong> SystemInfo().getOperatingSystem();
+<a class="jxr_linenumber" name="L72" href="#L72">72</a>          OSProcess process = os.getProcess(os.getProcessId());
+<a class="jxr_linenumber" name="L73" href="#L73">73</a>          assertNotNull(process, <span class="jxr_string">"Current process shouldn\'t be null"</span>);
+<a class="jxr_linenumber" name="L74" href="#L74">74</a>          <strong class="jxr_keyword">long</strong> softLimit = process.getSoftOpenFileLimit();
+<a class="jxr_linenumber" name="L75" href="#L75">75</a>          <strong class="jxr_keyword">long</strong> hardLimit = process.getHardOpenFileLimit();
+<a class="jxr_linenumber" name="L76" href="#L76">76</a>          assertThat(<span class="jxr_string">"Soft open file limit for current process should be positive"</span>, softLimit, is(greaterThan(0L)));
+<a class="jxr_linenumber" name="L77" href="#L77">77</a>          assertThat(<span class="jxr_string">"Hard open file limit for current process should be at least the soft limit"</span>, hardLimit,
+<a class="jxr_linenumber" name="L78" href="#L78">78</a>                  is(greaterThanOrEqualTo(softLimit)));
+<a class="jxr_linenumber" name="L79" href="#L79">79</a>      }
+<a class="jxr_linenumber" name="L80" href="#L80">80</a>  
+<a class="jxr_linenumber" name="L81" href="#L81">81</a>      @EnabledOnOs(OS.MAC)
+<a class="jxr_linenumber" name="L82" href="#L82">82</a>      @Test
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>      <strong class="jxr_keyword">void</strong> testGetMacOperatingSystem() {
+<a class="jxr_linenumber" name="L84" href="#L84">84</a>          assertTrue(<strong class="jxr_keyword">new</strong> SystemInfo().getOperatingSystem() instanceof MacOperatingSystemFFM);
+<a class="jxr_linenumber" name="L85" href="#L85">85</a>      }
+<a class="jxr_linenumber" name="L86" href="#L86">86</a>  
+<a class="jxr_linenumber" name="L87" href="#L87">87</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L88" href="#L88">88</a>  <em class="jxr_javadoccomment">     * A child process should report exactly the environment it was started with, including variables that look like the</em>
+<a class="jxr_linenumber" name="L89" href="#L89">89</a>  <em class="jxr_javadoccomment">     * strings the kernel adds after it. If this fails on a new macOS version, compare those strings with the ones in</em>
+<a class="jxr_linenumber" name="L90" href="#L90">90</a>  <em class="jxr_javadoccomment">     * {@code MacOSProcess}.</em>
+<a class="jxr_linenumber" name="L91" href="#L91">91</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L92" href="#L92">92</a>      @EnabledOnOs(OS.MAC)
+<a class="jxr_linenumber" name="L93" href="#L93">93</a>      @Test
+<a class="jxr_linenumber" name="L94" href="#L94">94</a>      <strong class="jxr_keyword">void</strong> testMacEnvironmentOfChildProcess(@TempDir Path dir) <strong class="jxr_keyword">throws</strong> IOException {
+<a class="jxr_linenumber" name="L95" href="#L95">95</a>          Map&lt;String, String&gt; expected = <strong class="jxr_keyword">new</strong> LinkedHashMap&lt;&gt;();
+<a class="jxr_linenumber" name="L96" href="#L96">96</a>          expected.put(<span class="jxr_string">"A"</span>, <span class="jxr_string">"1"</span>);
+<a class="jxr_linenumber" name="L97" href="#L97">97</a>          expected.put(<span class="jxr_string">"pfz"</span>, <span class="jxr_string">"0x1"</span>);
+<a class="jxr_linenumber" name="L98" href="#L98">98</a>          expected.put(<span class="jxr_string">"ptr_munge"</span>, <span class="jxr_string">""</span>);
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>          expected.put(<span class="jxr_string">"MallocNanoZone"</span>, <span class="jxr_string">"1"</span>);
+<a class="jxr_linenumber" name="L100" href="#L100">100</a>         expected.put(<span class="jxr_string">"B"</span>, <span class="jxr_string">"2"</span>);
+<a class="jxr_linenumber" name="L101" href="#L101">101</a>         <em class="jxr_comment">// The child has to be a JDK process: macOS returns no environment for the binaries of the system</em>
+<a class="jxr_linenumber" name="L102" href="#L102">102</a>         Path source = Files.writeString(dir.resolve(<span class="jxr_string">"Wait.java"</span>), <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L103" href="#L103">103</a>                 <strong class="jxr_keyword">class</strong> Wait {
+<a class="jxr_linenumber" name="L104" href="#L104">104</a>                     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> main(String[] args) <strong class="jxr_keyword">throws</strong> java.io.IOException {
+<a class="jxr_linenumber" name="L105" href="#L105">105</a>                         System.out.println(<span class="jxr_string">"ready"</span>);
+<a class="jxr_linenumber" name="L106" href="#L106">106</a>                         System.in.read();
+<a class="jxr_linenumber" name="L107" href="#L107">107</a>                     }
+<a class="jxr_linenumber" name="L108" href="#L108">108</a>                 }
+<a class="jxr_linenumber" name="L109" href="#L109">109</a>                 <span class="jxr_string">""</span><span class="jxr_string">");
+<a class="jxr_linenumber" name="L110" href="#L110">110</a>         <em class="jxr_comment">// env replaces itself with java, and unlike ProcessBuilder.environment() it keeps the order of the variables</em>
+<a class="jxr_linenumber" name="L111" href="#L111">111</a>         List&lt;String&gt; command = <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;(List.of(<span class="jxr_string">"/usr/bin/env"</span>, <span class="jxr_string">"-i"</span>));
+<a class="jxr_linenumber" name="L112" href="#L112">112</a>         expected.forEach((name, value) -&gt; command.add(name + <span class="jxr_string">"="</span> + value));
+<a class="jxr_linenumber" name="L113" href="#L113">113</a>         command.add(Path.of(System.getProperty(<span class="jxr_string">"java.home"</span>), <span class="jxr_string">"bin"</span>, <span class="jxr_string">"java"</span>).toString());
+<a class="jxr_linenumber" name="L114" href="#L114">114</a>         command.add(source.toString());
+<a class="jxr_linenumber" name="L115" href="#L115">115</a>         Process child = <strong class="jxr_keyword">new</strong> ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+<a class="jxr_linenumber" name="L116" href="#L116">116</a>         <strong class="jxr_keyword">try</strong> (BufferedReader output = child.inputReader(StandardCharsets.UTF_8)) {
+<a class="jxr_linenumber" name="L117" href="#L117">117</a>             assertThat(<span class="jxr_string">"Child process should start"</span>, output.readLine(), is(<span class="jxr_string">"ready"</span>));
+<a class="jxr_linenumber" name="L118" href="#L118">118</a>             OSProcess process = <strong class="jxr_keyword">new</strong> SystemInfo().getOperatingSystem().getProcess(Math.toIntExact(child.pid()));
+<a class="jxr_linenumber" name="L119" href="#L119">119</a>             assertNotNull(process, <span class="jxr_string">"Child process shouldn't be null"</span>);
+<a class="jxr_linenumber" name="L120" href="#L120">120</a>             Map&lt;String, String&gt; actual = process.getEnvironmentVariables();
+<a class="jxr_linenumber" name="L121" href="#L121">121</a>             <em class="jxr_comment">// Names only, because the logs of a CI run are public</em>
+<a class="jxr_linenumber" name="L122" href="#L122">122</a>             Set&lt;String&gt; differing = <strong class="jxr_keyword">new</strong> TreeSet&lt;&gt;(expected.keySet());
+<a class="jxr_linenumber" name="L123" href="#L123">123</a>             differing.addAll(actual.keySet());
+<a class="jxr_linenumber" name="L124" href="#L124">124</a>             differing.removeIf(name -&gt; Objects.equals(expected.get(name), actual.get(name)));
+<a class="jxr_linenumber" name="L125" href="#L125">125</a>             assertThat(<span class="jxr_string">"Variables that are missing, extra or changed"</span>, differing, is(empty()));
+<a class="jxr_linenumber" name="L126" href="#L126">126</a>         } <strong class="jxr_keyword">finally</strong> {
+<a class="jxr_linenumber" name="L127" href="#L127">127</a>             child.destroyForcibly();
+<a class="jxr_linenumber" name="L128" href="#L128">128</a>         }
+<a class="jxr_linenumber" name="L129" href="#L129">129</a>     }
+<a class="jxr_linenumber" name="L130" href="#L130">130</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

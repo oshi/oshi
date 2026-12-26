@@ -1,0 +1,526 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="" lang="">
+<head><meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+<title>PlistUtil xref</title>
+<link type="text/css" rel="stylesheet" href="../../stylesheet.css" />
+</head>
+<body>
+<div id="overview"><a href="../../../apidocs/oshi/util/PlistUtil.html">View Javadoc</a></div><pre>
+<a class="jxr_linenumber" name="L1" href="#L1">1</a>   <em class="jxr_comment">/*</em>
+<a class="jxr_linenumber" name="L2" href="#L2">2</a>   <em class="jxr_comment"> * Copyright 2026 The OSHI Project Contributors</em>
+<a class="jxr_linenumber" name="L3" href="#L3">3</a>   <em class="jxr_comment"> * SPDX-License-Identifier: MIT</em>
+<a class="jxr_linenumber" name="L4" href="#L4">4</a>   <em class="jxr_comment"> */</em>
+<a class="jxr_linenumber" name="L5" href="#L5">5</a>   <strong class="jxr_keyword">package</strong> oshi.util;
+<a class="jxr_linenumber" name="L6" href="#L6">6</a>   
+<a class="jxr_linenumber" name="L7" href="#L7">7</a>   <strong class="jxr_keyword">import</strong> java.util.ArrayList;
+<a class="jxr_linenumber" name="L8" href="#L8">8</a>   <strong class="jxr_keyword">import</strong> java.util.Collections;
+<a class="jxr_linenumber" name="L9" href="#L9">9</a>   <strong class="jxr_keyword">import</strong> java.util.LinkedHashMap;
+<a class="jxr_linenumber" name="L10" href="#L10">10</a>  <strong class="jxr_keyword">import</strong> java.util.List;
+<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> java.util.Map;
+<a class="jxr_linenumber" name="L12" href="#L12">12</a>  <strong class="jxr_keyword">import</strong> java.util.regex.Pattern;
+<a class="jxr_linenumber" name="L13" href="#L13">13</a>  
+<a class="jxr_linenumber" name="L14" href="#L14">14</a>  <strong class="jxr_keyword">import</strong> org.jspecify.annotations.Nullable;
+<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> org.slf4j.Logger;
+<a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">import</strong> org.slf4j.LoggerFactory;
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>  
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> oshi.annotation.concurrent.ThreadSafe;
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>  
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>  <em class="jxr_javadoccomment"> * Parses XML property lists, such as {@code system_profiler -xml}, a bundle's {@code Info.plist}, or NetBSD's</em>
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <em class="jxr_javadoccomment"> * {@code envstat -x}, into a tree of plain values.</em>
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <em class="jxr_javadoccomment"> * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <em class="jxr_javadoccomment"> * A dictionary becomes a {@code Map&lt;String, Object&gt;} that keeps its keys in document order, an array becomes a</em>
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>  <em class="jxr_javadoccomment"> * {@code List&lt;Object&gt;}, and every other element becomes a {@code String}: a {@code &lt;string&gt;} exactly as written with</em>
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>  <em class="jxr_javadoccomment"> * its entities decoded, its CDATA sections as written and its comments dropped, {@code &lt;integer&gt;}, {@code &lt;real&gt;} and</em>
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>  <em class="jxr_javadoccomment"> * {@code &lt;date&gt;} trimmed, {@code &lt;data&gt;} as its Base64 text without whitespace, and {@code &lt;true/&gt;} and</em>
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>  <em class="jxr_javadoccomment"> * {@code &lt;false/&gt;} as {@code "true"} and {@code "false"}. All of them are unmodifiable.</em>
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>  <em class="jxr_javadoccomment"> * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L30" href="#L30">30</a>  <em class="jxr_javadoccomment"> * Line breaks are read as XML specifies: a CRLF or a lone CR becomes LF, while a character reference to CR is kept.</em>
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>  <em class="jxr_javadoccomment"> * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L32" href="#L32">32</a>  <em class="jxr_javadoccomment"> * Parsing is all or nothing: text whose elements cannot all be read as one property list, such as an unknown or</em>
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>  <em class="jxr_javadoccomment"> * unclosed element, a dictionary entry without its value, or a document cut off part way through, yields an empty map</em>
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>  <em class="jxr_javadoccomment"> * rather than a partial tree.</em>
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>  <em class="jxr_javadoccomment"> * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>  <em class="jxr_javadoccomment"> * It reads property lists; it does not validate XML. The XML declaration, the document type and the {@code &lt;plist&gt;}</em>
+<a class="jxr_linenumber" name="L37" href="#L37">37</a>  <em class="jxr_javadoccomment"> * element's attributes are skipped once their end is found, without checking their syntax, and an entity or character</em>
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>  <em class="jxr_javadoccomment"> * reference that it cannot decode is kept as written.</em>
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>  <em class="jxr_javadoccomment"> */</em>
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>  @ThreadSafe
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>  <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">class</strong> <a name="PlistUtil" href="../../oshi/util/PlistUtil.html#PlistUtil">PlistUtil</a> {
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>  
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> Logger LOG = LoggerFactory.getLogger(PlistUtil.<strong class="jxr_keyword">class</strong>);
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>  
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>      <em class="jxr_javadoccomment">/** Deeper than any real property list nests, and shallow enough that the recursion cannot exhaust the stack. */</em>
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> MAX_DEPTH = 64;
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>  
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> String PLIST = <span class="jxr_string">"plist"</span>;
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> String DICT = <span class="jxr_string">"dict"</span>;
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> String ARRAY = <span class="jxr_string">"array"</span>;
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> String KEY = <span class="jxr_string">"key"</span>;
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>  
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> String BYTE_ORDER_MARK = <span class="jxr_string">"\uFEFF"</span>;
+<a class="jxr_linenumber" name="L54" href="#L54">54</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> String COMMENT_OPEN = <span class="jxr_string">"&lt;!--"</span>;
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> String CDATA_OPEN = <span class="jxr_string">"&lt;![CDATA["</span>;
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>  
+<a class="jxr_linenumber" name="L57" href="#L57">57</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> String DOCTYPE = <span class="jxr_string">"&lt;!DOCTYPE"</span>;
+<a class="jxr_linenumber" name="L58" href="#L58">58</a>  
+<a class="jxr_linenumber" name="L59" href="#L59">59</a>      <em class="jxr_javadoccomment">/** XML whitespace, which is narrower than Java's. */</em>
+<a class="jxr_linenumber" name="L60" href="#L60">60</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> Pattern XML_SPACES = Pattern.compile(<span class="jxr_string">"[ \t\r\n]+"</span>);
+<a class="jxr_linenumber" name="L61" href="#L61">61</a>  
+<a class="jxr_linenumber" name="L62" href="#L62">62</a>      <strong class="jxr_keyword">private</strong> <a name="PlistUtil" href="../../oshi/util/PlistUtil.html#PlistUtil">PlistUtil</a>() {
+<a class="jxr_linenumber" name="L63" href="#L63">63</a>      }
+<a class="jxr_linenumber" name="L64" href="#L64">64</a>  
+<a class="jxr_linenumber" name="L65" href="#L65">65</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L66" href="#L66">66</a>  <em class="jxr_javadoccomment">     * Parses an XML property list.</em>
+<a class="jxr_linenumber" name="L67" href="#L67">67</a>  <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L68" href="#L68">68</a>  <em class="jxr_javadoccomment">     * @param xml the property list, with or without its XML declaration, document type and {@code &lt;plist&gt;} element</em>
+<a class="jxr_linenumber" name="L69" href="#L69">69</a>  <em class="jxr_javadoccomment">     * @return the root value: a {@code Map&lt;String, Object&gt;}, a {@code List&lt;Object&gt;} or a {@code String}; or an empty</em>
+<a class="jxr_linenumber" name="L70" href="#L70">70</a>  <em class="jxr_javadoccomment">     *         map if the text cannot be read as a property list</em>
+<a class="jxr_linenumber" name="L71" href="#L71">71</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L72" href="#L72">72</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> Object parse(String xml) {
+<a class="jxr_linenumber" name="L73" href="#L73">73</a>          <strong class="jxr_keyword">try</strong> {
+<a class="jxr_linenumber" name="L74" href="#L74">74</a>              <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Parser(xml).document();
+<a class="jxr_linenumber" name="L75" href="#L75">75</a>          } <strong class="jxr_keyword">catch</strong> (MalformedPlistException e) {
+<a class="jxr_linenumber" name="L76" href="#L76">76</a>              LOG.trace(<span class="jxr_string">"Not a readable property list"</span>, e);
+<a class="jxr_linenumber" name="L77" href="#L77">77</a>              <strong class="jxr_keyword">return</strong> Collections.emptyMap();
+<a class="jxr_linenumber" name="L78" href="#L78">78</a>          }
+<a class="jxr_linenumber" name="L79" href="#L79">79</a>      }
+<a class="jxr_linenumber" name="L80" href="#L80">80</a>  
+<a class="jxr_linenumber" name="L81" href="#L81">81</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L82" href="#L82">82</a>  <em class="jxr_javadoccomment">     * Parses an XML property list read as lines, such as a command's output. The lines are joined with newlines, so a</em>
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>  <em class="jxr_javadoccomment">     * string that spans lines keeps its line breaks.</em>
+<a class="jxr_linenumber" name="L84" href="#L84">84</a>  <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L85" href="#L85">85</a>  <em class="jxr_javadoccomment">     * @param lines the lines of the property list</em>
+<a class="jxr_linenumber" name="L86" href="#L86">86</a>  <em class="jxr_javadoccomment">     * @return the root value, as {@link #parse(String)} returns it</em>
+<a class="jxr_linenumber" name="L87" href="#L87">87</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L88" href="#L88">88</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> Object parse(List&lt;String&gt; lines) {
+<a class="jxr_linenumber" name="L89" href="#L89">89</a>          <strong class="jxr_keyword">return</strong> parse(String.join(<span class="jxr_string">"\n"</span>, lines));
+<a class="jxr_linenumber" name="L90" href="#L90">90</a>      }
+<a class="jxr_linenumber" name="L91" href="#L91">91</a>  
+<a class="jxr_linenumber" name="L92" href="#L92">92</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L93" href="#L93">93</a>  <em class="jxr_javadoccomment">     * Gets a value as a dictionary.</em>
+<a class="jxr_linenumber" name="L94" href="#L94">94</a>  <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L95" href="#L95">95</a>  <em class="jxr_javadoccomment">     * @param value a value from a parsed property list</em>
+<a class="jxr_linenumber" name="L96" href="#L96">96</a>  <em class="jxr_javadoccomment">     * @return the dictionary, or an empty map if the value is not one</em>
+<a class="jxr_linenumber" name="L97" href="#L97">97</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L98" href="#L98">98</a>      @SuppressWarnings(<span class="jxr_string">"unchecked"</span>)
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> Map&lt;String, Object&gt; asDict(@Nullable Object value) {
+<a class="jxr_linenumber" name="L100" href="#L100">100</a>         <strong class="jxr_keyword">return</strong> value instanceof Map ? (Map&lt;String, Object&gt;) value : Collections.emptyMap();
+<a class="jxr_linenumber" name="L101" href="#L101">101</a>     }
+<a class="jxr_linenumber" name="L102" href="#L102">102</a> 
+<a class="jxr_linenumber" name="L103" href="#L103">103</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L104" href="#L104">104</a> <em class="jxr_javadoccomment">     * Gets a value as an array.</em>
+<a class="jxr_linenumber" name="L105" href="#L105">105</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L106" href="#L106">106</a> <em class="jxr_javadoccomment">     * @param value a value from a parsed property list</em>
+<a class="jxr_linenumber" name="L107" href="#L107">107</a> <em class="jxr_javadoccomment">     * @return the array, or an empty list if the value is not one</em>
+<a class="jxr_linenumber" name="L108" href="#L108">108</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L109" href="#L109">109</a>     @SuppressWarnings(<span class="jxr_string">"unchecked"</span>)
+<a class="jxr_linenumber" name="L110" href="#L110">110</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> List&lt;Object&gt; asArray(@Nullable Object value) {
+<a class="jxr_linenumber" name="L111" href="#L111">111</a>         <strong class="jxr_keyword">return</strong> value instanceof List ? (List&lt;Object&gt;) value : Collections.emptyList();
+<a class="jxr_linenumber" name="L112" href="#L112">112</a>     }
+<a class="jxr_linenumber" name="L113" href="#L113">113</a> 
+<a class="jxr_linenumber" name="L114" href="#L114">114</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L115" href="#L115">115</a> <em class="jxr_javadoccomment">     * Gets a value as a string.</em>
+<a class="jxr_linenumber" name="L116" href="#L116">116</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L117" href="#L117">117</a> <em class="jxr_javadoccomment">     * @param value a value from a parsed property list</em>
+<a class="jxr_linenumber" name="L118" href="#L118">118</a> <em class="jxr_javadoccomment">     * @return the string, or an empty string if the value is not one</em>
+<a class="jxr_linenumber" name="L119" href="#L119">119</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L120" href="#L120">120</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> String asString(@Nullable Object value) {
+<a class="jxr_linenumber" name="L121" href="#L121">121</a>         <strong class="jxr_keyword">return</strong> value instanceof String ? (String) value : <span class="jxr_string">""</span>;
+<a class="jxr_linenumber" name="L122" href="#L122">122</a>     }
+<a class="jxr_linenumber" name="L123" href="#L123">123</a> 
+<a class="jxr_linenumber" name="L124" href="#L124">124</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L125" href="#L125">125</a> <em class="jxr_javadoccomment">     * Finds the value of the first occurrence of a key, searching dictionaries and arrays at every depth in document</em>
+<a class="jxr_linenumber" name="L126" href="#L126">126</a> <em class="jxr_javadoccomment">     * order.</em>
+<a class="jxr_linenumber" name="L127" href="#L127">127</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L128" href="#L128">128</a> <em class="jxr_javadoccomment">     * @param root a value from a parsed property list</em>
+<a class="jxr_linenumber" name="L129" href="#L129">129</a> <em class="jxr_javadoccomment">     * @param key  the key to find</em>
+<a class="jxr_linenumber" name="L130" href="#L130">130</a> <em class="jxr_javadoccomment">     * @return the value of the first dictionary entry with that key, or {@code null} if there is none</em>
+<a class="jxr_linenumber" name="L131" href="#L131">131</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L132" href="#L132">132</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> @Nullable Object find(@Nullable Object root, String key) {
+<a class="jxr_linenumber" name="L133" href="#L133">133</a>         <strong class="jxr_keyword">if</strong> (root instanceof Map) {
+<a class="jxr_linenumber" name="L134" href="#L134">134</a>             <strong class="jxr_keyword">for</strong> (Map.Entry&lt;String, Object&gt; entry : asDict(root).entrySet()) {
+<a class="jxr_linenumber" name="L135" href="#L135">135</a>                 <strong class="jxr_keyword">if</strong> (entry.getKey().equals(key)) {
+<a class="jxr_linenumber" name="L136" href="#L136">136</a>                     <strong class="jxr_keyword">return</strong> entry.getValue();
+<a class="jxr_linenumber" name="L137" href="#L137">137</a>                 }
+<a class="jxr_linenumber" name="L138" href="#L138">138</a>                 Object found = find(entry.getValue(), key);
+<a class="jxr_linenumber" name="L139" href="#L139">139</a>                 <strong class="jxr_keyword">if</strong> (found != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L140" href="#L140">140</a>                     <strong class="jxr_keyword">return</strong> found;
+<a class="jxr_linenumber" name="L141" href="#L141">141</a>                 }
+<a class="jxr_linenumber" name="L142" href="#L142">142</a>             }
+<a class="jxr_linenumber" name="L143" href="#L143">143</a>         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (root instanceof List) {
+<a class="jxr_linenumber" name="L144" href="#L144">144</a>             <strong class="jxr_keyword">for</strong> (Object element : asArray(root)) {
+<a class="jxr_linenumber" name="L145" href="#L145">145</a>                 Object found = find(element, key);
+<a class="jxr_linenumber" name="L146" href="#L146">146</a>                 <strong class="jxr_keyword">if</strong> (found != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L147" href="#L147">147</a>                     <strong class="jxr_keyword">return</strong> found;
+<a class="jxr_linenumber" name="L148" href="#L148">148</a>                 }
+<a class="jxr_linenumber" name="L149" href="#L149">149</a>             }
+<a class="jxr_linenumber" name="L150" href="#L150">150</a>         }
+<a class="jxr_linenumber" name="L151" href="#L151">151</a>         <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L152" href="#L152">152</a>     }
+<a class="jxr_linenumber" name="L153" href="#L153">153</a> 
+<a class="jxr_linenumber" name="L154" href="#L154">154</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L155" href="#L155">155</a> <em class="jxr_javadoccomment">     * A recursive-descent parser over one document. It reads only what property lists contain: elements without mixed</em>
+<a class="jxr_linenumber" name="L156" href="#L156">156</a> <em class="jxr_javadoccomment">     * content, comments, CDATA sections inside values, the XML declaration, and a document type without an internal</em>
+<a class="jxr_linenumber" name="L157" href="#L157">157</a> <em class="jxr_javadoccomment">     * subset. Line breaks are normalized as XML specifies.</em>
+<a class="jxr_linenumber" name="L158" href="#L158">158</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L159" href="#L159">159</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">class</strong> Parser {
+<a class="jxr_linenumber" name="L160" href="#L160">160</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">final</strong> String s;
+<a class="jxr_linenumber" name="L161" href="#L161">161</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">int</strong> pos;
+<a class="jxr_linenumber" name="L162" href="#L162">162</a> 
+<a class="jxr_linenumber" name="L163" href="#L163">163</a>         Parser(String s) {
+<a class="jxr_linenumber" name="L164" href="#L164">164</a>             <em class="jxr_comment">// As XML does before parsing, so that a CR written as a character reference is all that remains</em>
+<a class="jxr_linenumber" name="L165" href="#L165">165</a>             <strong class="jxr_keyword">this</strong>.s = s.replace(<span class="jxr_string">"\r\n"</span>, <span class="jxr_string">"\n"</span>).replace('\r', '\n');
+<a class="jxr_linenumber" name="L166" href="#L166">166</a>         }
+<a class="jxr_linenumber" name="L167" href="#L167">167</a> 
+<a class="jxr_linenumber" name="L168" href="#L168">168</a>         Object document() <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L169" href="#L169">169</a>             <em class="jxr_comment">// A byte-order mark, which a file read as UTF-8 text keeps, can only come first</em>
+<a class="jxr_linenumber" name="L170" href="#L170">170</a>             <strong class="jxr_keyword">if</strong> (s.startsWith(BYTE_ORDER_MARK)) {
+<a class="jxr_linenumber" name="L171" href="#L171">171</a>                 pos = BYTE_ORDER_MARK.length();
+<a class="jxr_linenumber" name="L172" href="#L172">172</a>             }
+<a class="jxr_linenumber" name="L173" href="#L173">173</a>             skipProlog();
+<a class="jxr_linenumber" name="L174" href="#L174">174</a>             <strong class="jxr_keyword">boolean</strong> wrapped = lookingAtPlistElement();
+<a class="jxr_linenumber" name="L175" href="#L175">175</a>             <strong class="jxr_keyword">if</strong> (wrapped) {
+<a class="jxr_linenumber" name="L176" href="#L176">176</a>                 Tag plist = readTag();
+<a class="jxr_linenumber" name="L177" href="#L177">177</a>                 <strong class="jxr_keyword">if</strong> (plist.selfClosing) {
+<a class="jxr_linenumber" name="L178" href="#L178">178</a>                     <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"empty plist element"</span>);
+<a class="jxr_linenumber" name="L179" href="#L179">179</a>                 }
+<a class="jxr_linenumber" name="L180" href="#L180">180</a>             }
+<a class="jxr_linenumber" name="L181" href="#L181">181</a>             Object root = value(0);
+<a class="jxr_linenumber" name="L182" href="#L182">182</a>             <strong class="jxr_keyword">if</strong> (wrapped) {
+<a class="jxr_linenumber" name="L183" href="#L183">183</a>                 skipMisc();
+<a class="jxr_linenumber" name="L184" href="#L184">184</a>                 expectClose(PLIST);
+<a class="jxr_linenumber" name="L185" href="#L185">185</a>             }
+<a class="jxr_linenumber" name="L186" href="#L186">186</a>             skipMisc();
+<a class="jxr_linenumber" name="L187" href="#L187">187</a>             <strong class="jxr_keyword">if</strong> (pos &lt; s.length()) {
+<a class="jxr_linenumber" name="L188" href="#L188">188</a>                 <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"text after the root value at "</span> + pos);
+<a class="jxr_linenumber" name="L189" href="#L189">189</a>             }
+<a class="jxr_linenumber" name="L190" href="#L190">190</a>             <strong class="jxr_keyword">return</strong> root;
+<a class="jxr_linenumber" name="L191" href="#L191">191</a>         }
+<a class="jxr_linenumber" name="L192" href="#L192">192</a> 
+<a class="jxr_linenumber" name="L193" href="#L193">193</a>         <strong class="jxr_keyword">private</strong> Object value(<strong class="jxr_keyword">int</strong> depth) <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L194" href="#L194">194</a>             <strong class="jxr_keyword">if</strong> (depth &gt; MAX_DEPTH) {
+<a class="jxr_linenumber" name="L195" href="#L195">195</a>                 <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"nested deeper than "</span> + MAX_DEPTH);
+<a class="jxr_linenumber" name="L196" href="#L196">196</a>             }
+<a class="jxr_linenumber" name="L197" href="#L197">197</a>             skipMisc();
+<a class="jxr_linenumber" name="L198" href="#L198">198</a>             Tag tag = readTag();
+<a class="jxr_linenumber" name="L199" href="#L199">199</a>             <strong class="jxr_keyword">if</strong> (tag.close) {
+<a class="jxr_linenumber" name="L200" href="#L200">200</a>                 <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"unexpected &lt;/"</span> + tag.name + <span class="jxr_string">"&gt; at "</span> + pos);
+<a class="jxr_linenumber" name="L201" href="#L201">201</a>             }
+<a class="jxr_linenumber" name="L202" href="#L202">202</a>             <strong class="jxr_keyword">switch</strong> (tag.name) {
+<a class="jxr_linenumber" name="L203" href="#L203">203</a>                 <strong class="jxr_keyword">case</strong> DICT:
+<a class="jxr_linenumber" name="L204" href="#L204">204</a>                     <strong class="jxr_keyword">return</strong> tag.selfClosing ? Collections.emptyMap() : dict(depth);
+<a class="jxr_linenumber" name="L205" href="#L205">205</a>                 <strong class="jxr_keyword">case</strong> ARRAY:
+<a class="jxr_linenumber" name="L206" href="#L206">206</a>                     <strong class="jxr_keyword">return</strong> tag.selfClosing ? Collections.emptyList() : array(depth);
+<a class="jxr_linenumber" name="L207" href="#L207">207</a>                 <strong class="jxr_keyword">case</strong> <span class="jxr_string">"string"</span>:
+<a class="jxr_linenumber" name="L208" href="#L208">208</a>                     <strong class="jxr_keyword">return</strong> tag.selfClosing ? <span class="jxr_string">""</span> : text(tag.name);
+<a class="jxr_linenumber" name="L209" href="#L209">209</a>                 <strong class="jxr_keyword">case</strong> <span class="jxr_string">"integer"</span>:
+<a class="jxr_linenumber" name="L210" href="#L210">210</a>                 <strong class="jxr_keyword">case</strong> <span class="jxr_string">"real"</span>:
+<a class="jxr_linenumber" name="L211" href="#L211">211</a>                 <strong class="jxr_keyword">case</strong> <span class="jxr_string">"date"</span>:
+<a class="jxr_linenumber" name="L212" href="#L212">212</a>                     <strong class="jxr_keyword">return</strong> tag.selfClosing ? <span class="jxr_string">""</span> : text(tag.name).trim();
+<a class="jxr_linenumber" name="L213" href="#L213">213</a>                 <strong class="jxr_keyword">case</strong> <span class="jxr_string">"data"</span>:
+<a class="jxr_linenumber" name="L214" href="#L214">214</a>                     <strong class="jxr_keyword">return</strong> tag.selfClosing ? <span class="jxr_string">""</span> : ParseUtil.whitespaces.matcher(text(tag.name)).replaceAll(<span class="jxr_string">""</span>);
+<a class="jxr_linenumber" name="L215" href="#L215">215</a>                 <strong class="jxr_keyword">case</strong> <span class="jxr_string">"true"</span>:
+<a class="jxr_linenumber" name="L216" href="#L216">216</a>                 <strong class="jxr_keyword">case</strong> <span class="jxr_string">"false"</span>:
+<a class="jxr_linenumber" name="L217" href="#L217">217</a>                     <strong class="jxr_keyword">if</strong> (!tag.selfClosing &amp;&amp; !text(tag.name).trim().isEmpty()) {
+<a class="jxr_linenumber" name="L218" href="#L218">218</a>                         <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"content in &lt;"</span> + tag.name + <span class="jxr_string">"&gt;"</span>);
+<a class="jxr_linenumber" name="L219" href="#L219">219</a>                     }
+<a class="jxr_linenumber" name="L220" href="#L220">220</a>                     <strong class="jxr_keyword">return</strong> tag.name;
+<a class="jxr_linenumber" name="L221" href="#L221">221</a>                 <strong class="jxr_keyword">default</strong>:
+<a class="jxr_linenumber" name="L222" href="#L222">222</a>                     <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"unknown element &lt;"</span> + tag.name + <span class="jxr_string">"&gt;"</span>);
+<a class="jxr_linenumber" name="L223" href="#L223">223</a>             }
+<a class="jxr_linenumber" name="L224" href="#L224">224</a>         }
+<a class="jxr_linenumber" name="L225" href="#L225">225</a> 
+<a class="jxr_linenumber" name="L226" href="#L226">226</a>         <strong class="jxr_keyword">private</strong> Map&lt;String, Object&gt; dict(<strong class="jxr_keyword">int</strong> depth) <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L227" href="#L227">227</a>             Map&lt;String, Object&gt; map = <strong class="jxr_keyword">new</strong> LinkedHashMap&lt;&gt;();
+<a class="jxr_linenumber" name="L228" href="#L228">228</a>             <strong class="jxr_keyword">while</strong> (<strong class="jxr_keyword">true</strong>) {
+<a class="jxr_linenumber" name="L229" href="#L229">229</a>                 skipMisc();
+<a class="jxr_linenumber" name="L230" href="#L230">230</a>                 <strong class="jxr_keyword">if</strong> (s.startsWith(<span class="jxr_string">"&lt;/"</span>, pos)) {
+<a class="jxr_linenumber" name="L231" href="#L231">231</a>                     expectClose(DICT);
+<a class="jxr_linenumber" name="L232" href="#L232">232</a>                     <strong class="jxr_keyword">return</strong> Collections.unmodifiableMap(map);
+<a class="jxr_linenumber" name="L233" href="#L233">233</a>                 }
+<a class="jxr_linenumber" name="L234" href="#L234">234</a>                 Tag key = readTag();
+<a class="jxr_linenumber" name="L235" href="#L235">235</a>                 <strong class="jxr_keyword">if</strong> (key.close || !KEY.equals(key.name)) {
+<a class="jxr_linenumber" name="L236" href="#L236">236</a>                     <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"expected &lt;key&gt; but found &lt;"</span> + key.name + <span class="jxr_string">"&gt;"</span>);
+<a class="jxr_linenumber" name="L237" href="#L237">237</a>                 }
+<a class="jxr_linenumber" name="L238" href="#L238">238</a>                 String name = key.selfClosing ? <span class="jxr_string">""</span> : text(KEY);
+<a class="jxr_linenumber" name="L239" href="#L239">239</a>                 map.put(name, value(depth + 1));
+<a class="jxr_linenumber" name="L240" href="#L240">240</a>             }
+<a class="jxr_linenumber" name="L241" href="#L241">241</a>         }
+<a class="jxr_linenumber" name="L242" href="#L242">242</a> 
+<a class="jxr_linenumber" name="L243" href="#L243">243</a>         <strong class="jxr_keyword">private</strong> List&lt;Object&gt; array(<strong class="jxr_keyword">int</strong> depth) <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L244" href="#L244">244</a>             List&lt;Object&gt; list = <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;();
+<a class="jxr_linenumber" name="L245" href="#L245">245</a>             <strong class="jxr_keyword">while</strong> (<strong class="jxr_keyword">true</strong>) {
+<a class="jxr_linenumber" name="L246" href="#L246">246</a>                 skipMisc();
+<a class="jxr_linenumber" name="L247" href="#L247">247</a>                 <strong class="jxr_keyword">if</strong> (s.startsWith(<span class="jxr_string">"&lt;/"</span>, pos)) {
+<a class="jxr_linenumber" name="L248" href="#L248">248</a>                     expectClose(ARRAY);
+<a class="jxr_linenumber" name="L249" href="#L249">249</a>                     <strong class="jxr_keyword">return</strong> Collections.unmodifiableList(list);
+<a class="jxr_linenumber" name="L250" href="#L250">250</a>                 }
+<a class="jxr_linenumber" name="L251" href="#L251">251</a>                 list.add(value(depth + 1));
+<a class="jxr_linenumber" name="L252" href="#L252">252</a>             }
+<a class="jxr_linenumber" name="L253" href="#L253">253</a>         }
+<a class="jxr_linenumber" name="L254" href="#L254">254</a> 
+<a class="jxr_linenumber" name="L255" href="#L255">255</a>         <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L256" href="#L256">256</a> <em class="jxr_javadoccomment">         * Reads the text of an element whose start tag has just been read, through its end tag. Entities are decoded in</em>
+<a class="jxr_linenumber" name="L257" href="#L257">257</a> <em class="jxr_javadoccomment">         * ordinary text, a CDATA section is taken as written, and comments and processing instructions are dropped.</em>
+<a class="jxr_linenumber" name="L258" href="#L258">258</a> <em class="jxr_javadoccomment">         */</em>
+<a class="jxr_linenumber" name="L259" href="#L259">259</a>         <strong class="jxr_keyword">private</strong> String text(String name) <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L260" href="#L260">260</a>             StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder();
+<a class="jxr_linenumber" name="L261" href="#L261">261</a>             <strong class="jxr_keyword">while</strong> (<strong class="jxr_keyword">true</strong>) {
+<a class="jxr_linenumber" name="L262" href="#L262">262</a>                 <strong class="jxr_keyword">int</strong> lt = s.indexOf('&lt;', pos);
+<a class="jxr_linenumber" name="L263" href="#L263">263</a>                 <strong class="jxr_keyword">if</strong> (lt &lt; 0) {
+<a class="jxr_linenumber" name="L264" href="#L264">264</a>                     <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"unterminated &lt;"</span> + name + <span class="jxr_string">"&gt;"</span>);
+<a class="jxr_linenumber" name="L265" href="#L265">265</a>                 }
+<a class="jxr_linenumber" name="L266" href="#L266">266</a>                 sb.append(decode(s.substring(pos, lt)));
+<a class="jxr_linenumber" name="L267" href="#L267">267</a>                 pos = lt;
+<a class="jxr_linenumber" name="L268" href="#L268">268</a>                 <strong class="jxr_keyword">if</strong> (s.startsWith(COMMENT_OPEN, pos)) {
+<a class="jxr_linenumber" name="L269" href="#L269">269</a>                     pos = skipPast(<span class="jxr_string">"--&gt;"</span>, pos + COMMENT_OPEN.length());
+<a class="jxr_linenumber" name="L270" href="#L270">270</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (s.startsWith(<span class="jxr_string">"&lt;?"</span>, pos)) {
+<a class="jxr_linenumber" name="L271" href="#L271">271</a>                     pos = skipPast(<span class="jxr_string">"?&gt;"</span>, pos + 2);
+<a class="jxr_linenumber" name="L272" href="#L272">272</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (s.startsWith(CDATA_OPEN, pos)) {
+<a class="jxr_linenumber" name="L273" href="#L273">273</a>                     <strong class="jxr_keyword">int</strong> start = pos + CDATA_OPEN.length();
+<a class="jxr_linenumber" name="L274" href="#L274">274</a>                     pos = skipPast(<span class="jxr_string">"]]&gt;"</span>, start);
+<a class="jxr_linenumber" name="L275" href="#L275">275</a>                     sb.append(s, start, pos - <span class="jxr_string">"]]&gt;"</span>.length());
+<a class="jxr_linenumber" name="L276" href="#L276">276</a>                 } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L277" href="#L277">277</a>                     expectClose(name);
+<a class="jxr_linenumber" name="L278" href="#L278">278</a>                     <strong class="jxr_keyword">return</strong> sb.toString();
+<a class="jxr_linenumber" name="L279" href="#L279">279</a>                 }
+<a class="jxr_linenumber" name="L280" href="#L280">280</a>             }
+<a class="jxr_linenumber" name="L281" href="#L281">281</a>         }
+<a class="jxr_linenumber" name="L282" href="#L282">282</a> 
+<a class="jxr_linenumber" name="L283" href="#L283">283</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">void</strong> expectClose(String name) <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L284" href="#L284">284</a>             Tag tag = readTag();
+<a class="jxr_linenumber" name="L285" href="#L285">285</a>             <strong class="jxr_keyword">if</strong> (!tag.close || !tag.name.equals(name)) {
+<a class="jxr_linenumber" name="L286" href="#L286">286</a>                 <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(
+<a class="jxr_linenumber" name="L287" href="#L287">287</a>                         <span class="jxr_string">"expected &lt;/"</span> + name + <span class="jxr_string">"&gt; but found &lt;"</span> + (tag.close ? <span class="jxr_string">"/"</span> : <span class="jxr_string">""</span>) + tag.name + <span class="jxr_string">"&gt;"</span>);
+<a class="jxr_linenumber" name="L288" href="#L288">288</a>             }
+<a class="jxr_linenumber" name="L289" href="#L289">289</a>         }
+<a class="jxr_linenumber" name="L290" href="#L290">290</a> 
+<a class="jxr_linenumber" name="L291" href="#L291">291</a>         <strong class="jxr_keyword">private</strong> Tag readTag() <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L292" href="#L292">292</a>             <strong class="jxr_keyword">if</strong> (pos &gt;= s.length() || s.charAt(pos) != '&lt;') {
+<a class="jxr_linenumber" name="L293" href="#L293">293</a>                 <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"expected a tag at "</span> + pos);
+<a class="jxr_linenumber" name="L294" href="#L294">294</a>             }
+<a class="jxr_linenumber" name="L295" href="#L295">295</a>             <strong class="jxr_keyword">int</strong> gt = endOfMarkup(pos + 1, false) - 1;
+<a class="jxr_linenumber" name="L296" href="#L296">296</a>             String <strong class="jxr_keyword">inner</strong> = s.substring(pos + 1, gt);
+<a class="jxr_linenumber" name="L297" href="#L297">297</a>             <strong class="jxr_keyword">if</strong> (<strong class="jxr_keyword">inner</strong>.indexOf('&lt;') &gt;= 0) {
+<a class="jxr_linenumber" name="L298" href="#L298">298</a>                 <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"'&lt;' inside a tag at "</span> + pos);
+<a class="jxr_linenumber" name="L299" href="#L299">299</a>             }
+<a class="jxr_linenumber" name="L300" href="#L300">300</a>             pos = gt + 1;
+<a class="jxr_linenumber" name="L301" href="#L301">301</a>             <strong class="jxr_keyword">boolean</strong> close = <strong class="jxr_keyword">inner</strong>.startsWith(<span class="jxr_string">"/"</span>);
+<a class="jxr_linenumber" name="L302" href="#L302">302</a>             <strong class="jxr_keyword">boolean</strong> selfClosing = !close &amp;&amp; <strong class="jxr_keyword">inner</strong>.endsWith(<span class="jxr_string">"/"</span>);
+<a class="jxr_linenumber" name="L303" href="#L303">303</a>             String body = <strong class="jxr_keyword">inner</strong>;
+<a class="jxr_linenumber" name="L304" href="#L304">304</a>             <strong class="jxr_keyword">if</strong> (close) {
+<a class="jxr_linenumber" name="L305" href="#L305">305</a>                 body = <strong class="jxr_keyword">inner</strong>.substring(1);
+<a class="jxr_linenumber" name="L306" href="#L306">306</a>             } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (selfClosing) {
+<a class="jxr_linenumber" name="L307" href="#L307">307</a>                 body = <strong class="jxr_keyword">inner</strong>.substring(0, <strong class="jxr_keyword">inner</strong>.length() - 1);
+<a class="jxr_linenumber" name="L308" href="#L308">308</a>             }
+<a class="jxr_linenumber" name="L309" href="#L309">309</a>             <em class="jxr_comment">// The name comes first, and only the plist start tag has attributes after it</em>
+<a class="jxr_linenumber" name="L310" href="#L310">310</a>             String[] tokens = XML_SPACES.split(body, 2);
+<a class="jxr_linenumber" name="L311" href="#L311">311</a>             <strong class="jxr_keyword">if</strong> (tokens.length &gt; 1 &amp;&amp; !tokens[1].isEmpty() &amp;&amp; (close || !PLIST.equals(tokens[0]))) {
+<a class="jxr_linenumber" name="L312" href="#L312">312</a>                 <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"text after the name in &lt;"</span> + <strong class="jxr_keyword">inner</strong> + <span class="jxr_string">"&gt; at "</span> + pos);
+<a class="jxr_linenumber" name="L313" href="#L313">313</a>             }
+<a class="jxr_linenumber" name="L314" href="#L314">314</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Tag(tokens[0], close, selfClosing);
+<a class="jxr_linenumber" name="L315" href="#L315">315</a>         }
+<a class="jxr_linenumber" name="L316" href="#L316">316</a> 
+<a class="jxr_linenumber" name="L317" href="#L317">317</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">boolean</strong> lookingAtPlistElement() {
+<a class="jxr_linenumber" name="L318" href="#L318">318</a>             <strong class="jxr_keyword">if</strong> (!s.startsWith(<span class="jxr_string">"&lt;"</span> + PLIST, pos)) {
+<a class="jxr_linenumber" name="L319" href="#L319">319</a>                 <strong class="jxr_keyword">return</strong> false;
+<a class="jxr_linenumber" name="L320" href="#L320">320</a>             }
+<a class="jxr_linenumber" name="L321" href="#L321">321</a>             <strong class="jxr_keyword">int</strong> end = pos + 1 + PLIST.length();
+<a class="jxr_linenumber" name="L322" href="#L322">322</a>             <em class="jxr_comment">// At the end of the text the tag is cut off, which reading it then reports</em>
+<a class="jxr_linenumber" name="L323" href="#L323">323</a>             <strong class="jxr_keyword">if</strong> (end == s.length()) {
+<a class="jxr_linenumber" name="L324" href="#L324">324</a>                 <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L325" href="#L325">325</a>             }
+<a class="jxr_linenumber" name="L326" href="#L326">326</a>             <strong class="jxr_keyword">char</strong> next = s.charAt(end);
+<a class="jxr_linenumber" name="L327" href="#L327">327</a>             <strong class="jxr_keyword">return</strong> next == '&gt;' || next == '/' || isXmlSpace(next);
+<a class="jxr_linenumber" name="L328" href="#L328">328</a>         }
+<a class="jxr_linenumber" name="L329" href="#L329">329</a> 
+<a class="jxr_linenumber" name="L330" href="#L330">330</a>         <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L331" href="#L331">331</a> <em class="jxr_javadoccomment">         * Skips what may come before the root element: what {@link #skipMisc()} skips, and the document type.</em>
+<a class="jxr_linenumber" name="L332" href="#L332">332</a> <em class="jxr_javadoccomment">         */</em>
+<a class="jxr_linenumber" name="L333" href="#L333">333</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">void</strong> skipProlog() <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L334" href="#L334">334</a>             skip(<strong class="jxr_keyword">true</strong>);
+<a class="jxr_linenumber" name="L335" href="#L335">335</a>         }
+<a class="jxr_linenumber" name="L336" href="#L336">336</a> 
+<a class="jxr_linenumber" name="L337" href="#L337">337</a>         <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L338" href="#L338">338</a> <em class="jxr_javadoccomment">         * Skips whitespace, comments, and processing instructions such as the XML declaration. Any other declaration,</em>
+<a class="jxr_linenumber" name="L339" href="#L339">339</a> <em class="jxr_javadoccomment">         * including a CDATA section outside a value, is malformed.</em>
+<a class="jxr_linenumber" name="L340" href="#L340">340</a> <em class="jxr_javadoccomment">         */</em>
+<a class="jxr_linenumber" name="L341" href="#L341">341</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">void</strong> skipMisc() <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L342" href="#L342">342</a>             skip(false);
+<a class="jxr_linenumber" name="L343" href="#L343">343</a>         }
+<a class="jxr_linenumber" name="L344" href="#L344">344</a> 
+<a class="jxr_linenumber" name="L345" href="#L345">345</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">void</strong> skip(<strong class="jxr_keyword">boolean</strong> prolog) <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L346" href="#L346">346</a>             <strong class="jxr_keyword">while</strong> (<strong class="jxr_keyword">true</strong>) {
+<a class="jxr_linenumber" name="L347" href="#L347">347</a>                 <strong class="jxr_keyword">while</strong> (pos &lt; s.length() &amp;&amp; isXmlSpace(s.charAt(pos))) {
+<a class="jxr_linenumber" name="L348" href="#L348">348</a>                     pos++;
+<a class="jxr_linenumber" name="L349" href="#L349">349</a>                 }
+<a class="jxr_linenumber" name="L350" href="#L350">350</a>                 <strong class="jxr_keyword">if</strong> (s.startsWith(COMMENT_OPEN, pos)) {
+<a class="jxr_linenumber" name="L351" href="#L351">351</a>                     pos = skipPast(<span class="jxr_string">"--&gt;"</span>, pos + COMMENT_OPEN.length());
+<a class="jxr_linenumber" name="L352" href="#L352">352</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (s.startsWith(<span class="jxr_string">"&lt;?"</span>, pos)) {
+<a class="jxr_linenumber" name="L353" href="#L353">353</a>                     pos = skipPast(<span class="jxr_string">"?&gt;"</span>, pos + 2);
+<a class="jxr_linenumber" name="L354" href="#L354">354</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (prolog &amp;&amp; isDoctype()) {
+<a class="jxr_linenumber" name="L355" href="#L355">355</a>                     pos = endOfMarkup(pos + DOCTYPE.length(), <strong class="jxr_keyword">true</strong>);
+<a class="jxr_linenumber" name="L356" href="#L356">356</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (s.startsWith(<span class="jxr_string">"&lt;!"</span>, pos)) {
+<a class="jxr_linenumber" name="L357" href="#L357">357</a>                     <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"unexpected declaration at "</span> + pos);
+<a class="jxr_linenumber" name="L358" href="#L358">358</a>                 } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L359" href="#L359">359</a>                     <strong class="jxr_keyword">return</strong>;
+<a class="jxr_linenumber" name="L360" href="#L360">360</a>                 }
+<a class="jxr_linenumber" name="L361" href="#L361">361</a>             }
+<a class="jxr_linenumber" name="L362" href="#L362">362</a>         }
+<a class="jxr_linenumber" name="L363" href="#L363">363</a> 
+<a class="jxr_linenumber" name="L364" href="#L364">364</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">boolean</strong> isDoctype() {
+<a class="jxr_linenumber" name="L365" href="#L365">365</a>             <strong class="jxr_keyword">int</strong> end = pos + DOCTYPE.length();
+<a class="jxr_linenumber" name="L366" href="#L366">366</a>             <strong class="jxr_keyword">return</strong> s.startsWith(DOCTYPE, pos) &amp;&amp; end &lt; s.length() &amp;&amp; isXmlSpace(s.charAt(end));
+<a class="jxr_linenumber" name="L367" href="#L367">367</a>         }
+<a class="jxr_linenumber" name="L368" href="#L368">368</a> 
+<a class="jxr_linenumber" name="L369" href="#L369">369</a>         <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L370" href="#L370">370</a> <em class="jxr_javadoccomment">         * Finds the end of a tag or the document type, past the {@code &gt;} that closes it, skipping quoted literals.</em>
+<a class="jxr_linenumber" name="L371" href="#L371">371</a> <em class="jxr_javadoccomment">         * Reading an internal subset of the document type is not supported, so one is malformed.</em>
+<a class="jxr_linenumber" name="L372" href="#L372">372</a> <em class="jxr_javadoccomment">         */</em>
+<a class="jxr_linenumber" name="L373" href="#L373">373</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">int</strong> endOfMarkup(<strong class="jxr_keyword">int</strong> from, <strong class="jxr_keyword">boolean</strong> doctype) <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L374" href="#L374">374</a>             <strong class="jxr_keyword">char</strong> quote = 0;
+<a class="jxr_linenumber" name="L375" href="#L375">375</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = from; i &lt; s.length(); i++) {
+<a class="jxr_linenumber" name="L376" href="#L376">376</a>                 <strong class="jxr_keyword">char</strong> c = s.charAt(i);
+<a class="jxr_linenumber" name="L377" href="#L377">377</a>                 <strong class="jxr_keyword">if</strong> (quote != 0) {
+<a class="jxr_linenumber" name="L378" href="#L378">378</a>                     <strong class="jxr_keyword">if</strong> (c == quote) {
+<a class="jxr_linenumber" name="L379" href="#L379">379</a>                         quote = 0;
+<a class="jxr_linenumber" name="L380" href="#L380">380</a>                     }
+<a class="jxr_linenumber" name="L381" href="#L381">381</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (c == '&quot;' || c == '\'') {
+<a class="jxr_linenumber" name="L382" href="#L382">382</a>                     quote = c;
+<a class="jxr_linenumber" name="L383" href="#L383">383</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (c == '&gt;') {
+<a class="jxr_linenumber" name="L384" href="#L384">384</a>                     <strong class="jxr_keyword">return</strong> i + 1;
+<a class="jxr_linenumber" name="L385" href="#L385">385</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (doctype &amp;&amp; c == '[') {
+<a class="jxr_linenumber" name="L386" href="#L386">386</a>                     <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"internal subset in the document type at "</span> + i);
+<a class="jxr_linenumber" name="L387" href="#L387">387</a>                 }
+<a class="jxr_linenumber" name="L388" href="#L388">388</a>             }
+<a class="jxr_linenumber" name="L389" href="#L389">389</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"unterminated markup at "</span> + from);
+<a class="jxr_linenumber" name="L390" href="#L390">390</a>         }
+<a class="jxr_linenumber" name="L391" href="#L391">391</a> 
+<a class="jxr_linenumber" name="L392" href="#L392">392</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">int</strong> skipPast(String terminator, <strong class="jxr_keyword">int</strong> from) <strong class="jxr_keyword">throws</strong> MalformedPlistException {
+<a class="jxr_linenumber" name="L393" href="#L393">393</a>             <strong class="jxr_keyword">int</strong> end = s.indexOf(terminator, from);
+<a class="jxr_linenumber" name="L394" href="#L394">394</a>             <strong class="jxr_keyword">if</strong> (end &lt; 0) {
+<a class="jxr_linenumber" name="L395" href="#L395">395</a>                 <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> MalformedPlistException(<span class="jxr_string">"unterminated markup, expected "</span> + terminator);
+<a class="jxr_linenumber" name="L396" href="#L396">396</a>             }
+<a class="jxr_linenumber" name="L397" href="#L397">397</a>             <strong class="jxr_keyword">return</strong> end + terminator.length();
+<a class="jxr_linenumber" name="L398" href="#L398">398</a>         }
+<a class="jxr_linenumber" name="L399" href="#L399">399</a> 
+<a class="jxr_linenumber" name="L400" href="#L400">400</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isXmlSpace(<strong class="jxr_keyword">char</strong> c) {
+<a class="jxr_linenumber" name="L401" href="#L401">401</a>             <strong class="jxr_keyword">return</strong> c == ' ' || c == '\t' || c == '\r' || c == '\n';
+<a class="jxr_linenumber" name="L402" href="#L402">402</a>         }
+<a class="jxr_linenumber" name="L403" href="#L403">403</a>     }
+<a class="jxr_linenumber" name="L404" href="#L404">404</a> 
+<a class="jxr_linenumber" name="L405" href="#L405">405</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L406" href="#L406">406</a> <em class="jxr_javadoccomment">     * Decodes the predefined XML entities and numeric character references in one pass, so that the text of an escaped</em>
+<a class="jxr_linenumber" name="L407" href="#L407">407</a> <em class="jxr_javadoccomment">     * entity, such as an escaped ampersand followed by {@code lt;}, decodes to that entity's text rather than on to the</em>
+<a class="jxr_linenumber" name="L408" href="#L408">408</a> <em class="jxr_javadoccomment">     * character it names. Anything else is kept as written.</em>
+<a class="jxr_linenumber" name="L409" href="#L409">409</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L410" href="#L410">410</a> <em class="jxr_javadoccomment">     * @param text the text of an element</em>
+<a class="jxr_linenumber" name="L411" href="#L411">411</a> <em class="jxr_javadoccomment">     * @return the decoded text</em>
+<a class="jxr_linenumber" name="L412" href="#L412">412</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L413" href="#L413">413</a>     <strong class="jxr_keyword">static</strong> String decode(String text) {
+<a class="jxr_linenumber" name="L414" href="#L414">414</a>         <strong class="jxr_keyword">int</strong> amp = text.indexOf('&amp;');
+<a class="jxr_linenumber" name="L415" href="#L415">415</a>         <strong class="jxr_keyword">if</strong> (amp &lt; 0) {
+<a class="jxr_linenumber" name="L416" href="#L416">416</a>             <strong class="jxr_keyword">return</strong> text;
+<a class="jxr_linenumber" name="L417" href="#L417">417</a>         }
+<a class="jxr_linenumber" name="L418" href="#L418">418</a>         StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder(text.length());
+<a class="jxr_linenumber" name="L419" href="#L419">419</a>         <strong class="jxr_keyword">int</strong> from = 0;
+<a class="jxr_linenumber" name="L420" href="#L420">420</a>         <strong class="jxr_keyword">while</strong> (amp &gt;= 0) {
+<a class="jxr_linenumber" name="L421" href="#L421">421</a>             sb.append(text, from, amp);
+<a class="jxr_linenumber" name="L422" href="#L422">422</a>             <em class="jxr_comment">// Stop at the next ampersand too, so no character is scanned twice and decoding stays linear</em>
+<a class="jxr_linenumber" name="L423" href="#L423">423</a>             <strong class="jxr_keyword">int</strong> semi = amp + 1;
+<a class="jxr_linenumber" name="L424" href="#L424">424</a>             <strong class="jxr_keyword">while</strong> (semi &lt; text.length() &amp;&amp; text.charAt(semi) != ';' &amp;&amp; text.charAt(semi) != '&amp;') {
+<a class="jxr_linenumber" name="L425" href="#L425">425</a>                 semi++;
+<a class="jxr_linenumber" name="L426" href="#L426">426</a>             }
+<a class="jxr_linenumber" name="L427" href="#L427">427</a>             <strong class="jxr_keyword">int</strong> codePoint = semi &lt; text.length() &amp;&amp; text.charAt(semi) == ';' ? entity(text.substring(amp + 1, semi))
+<a class="jxr_linenumber" name="L428" href="#L428">428</a>                     : -1;
+<a class="jxr_linenumber" name="L429" href="#L429">429</a>             <strong class="jxr_keyword">if</strong> (codePoint &lt; 0) {
+<a class="jxr_linenumber" name="L430" href="#L430">430</a>                 sb.append('&amp;');
+<a class="jxr_linenumber" name="L431" href="#L431">431</a>                 from = amp + 1;
+<a class="jxr_linenumber" name="L432" href="#L432">432</a>             } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L433" href="#L433">433</a>                 sb.appendCodePoint(codePoint);
+<a class="jxr_linenumber" name="L434" href="#L434">434</a>                 from = semi + 1;
+<a class="jxr_linenumber" name="L435" href="#L435">435</a>             }
+<a class="jxr_linenumber" name="L436" href="#L436">436</a>             amp = text.indexOf('&amp;', from);
+<a class="jxr_linenumber" name="L437" href="#L437">437</a>         }
+<a class="jxr_linenumber" name="L438" href="#L438">438</a>         <strong class="jxr_keyword">return</strong> sb.append(text, from, text.length()).toString();
+<a class="jxr_linenumber" name="L439" href="#L439">439</a>     }
+<a class="jxr_linenumber" name="L440" href="#L440">440</a> 
+<a class="jxr_linenumber" name="L441" href="#L441">441</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> entity(String name) {
+<a class="jxr_linenumber" name="L442" href="#L442">442</a>         <strong class="jxr_keyword">switch</strong> (name) {
+<a class="jxr_linenumber" name="L443" href="#L443">443</a>             <strong class="jxr_keyword">case</strong> <span class="jxr_string">"lt"</span>:
+<a class="jxr_linenumber" name="L444" href="#L444">444</a>                 <strong class="jxr_keyword">return</strong> '&lt;';
+<a class="jxr_linenumber" name="L445" href="#L445">445</a>             <strong class="jxr_keyword">case</strong> <span class="jxr_string">"gt"</span>:
+<a class="jxr_linenumber" name="L446" href="#L446">446</a>                 <strong class="jxr_keyword">return</strong> '&gt;';
+<a class="jxr_linenumber" name="L447" href="#L447">447</a>             <strong class="jxr_keyword">case</strong> <span class="jxr_string">"amp"</span>:
+<a class="jxr_linenumber" name="L448" href="#L448">448</a>                 <strong class="jxr_keyword">return</strong> '&amp;';
+<a class="jxr_linenumber" name="L449" href="#L449">449</a>             <strong class="jxr_keyword">case</strong> <span class="jxr_string">"quot"</span>:
+<a class="jxr_linenumber" name="L450" href="#L450">450</a>                 <strong class="jxr_keyword">return</strong> '&quot;';
+<a class="jxr_linenumber" name="L451" href="#L451">451</a>             <strong class="jxr_keyword">case</strong> <span class="jxr_string">"apos"</span>:
+<a class="jxr_linenumber" name="L452" href="#L452">452</a>                 <strong class="jxr_keyword">return</strong> '\'';
+<a class="jxr_linenumber" name="L453" href="#L453">453</a>             <strong class="jxr_keyword">default</strong>:
+<a class="jxr_linenumber" name="L454" href="#L454">454</a>                 <strong class="jxr_keyword">break</strong>;
+<a class="jxr_linenumber" name="L455" href="#L455">455</a>         }
+<a class="jxr_linenumber" name="L456" href="#L456">456</a>         <strong class="jxr_keyword">if</strong> (name.length() &lt; 2 || name.charAt(0) != '#') {
+<a class="jxr_linenumber" name="L457" href="#L457">457</a>             <strong class="jxr_keyword">return</strong> -1;
+<a class="jxr_linenumber" name="L458" href="#L458">458</a>         }
+<a class="jxr_linenumber" name="L459" href="#L459">459</a>         <strong class="jxr_keyword">boolean</strong> hex = name.charAt(1) == 'x' || name.charAt(1) == 'X';
+<a class="jxr_linenumber" name="L460" href="#L460">460</a>         <strong class="jxr_keyword">int</strong> radix = hex ? 16 : 10;
+<a class="jxr_linenumber" name="L461" href="#L461">461</a>         <strong class="jxr_keyword">int</strong> start = hex ? 2 : 1;
+<a class="jxr_linenumber" name="L462" href="#L462">462</a>         <strong class="jxr_keyword">if</strong> (start == name.length()) {
+<a class="jxr_linenumber" name="L463" href="#L463">463</a>             <strong class="jxr_keyword">return</strong> -1;
+<a class="jxr_linenumber" name="L464" href="#L464">464</a>         }
+<a class="jxr_linenumber" name="L465" href="#L465">465</a>         <em class="jxr_comment">// ASCII digits only, accumulated with a cap, so that no digit string can wrap around to a valid code point</em>
+<a class="jxr_linenumber" name="L466" href="#L466">466</a>         <strong class="jxr_keyword">int</strong> value = 0;
+<a class="jxr_linenumber" name="L467" href="#L467">467</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = start; i &lt; name.length(); i++) {
+<a class="jxr_linenumber" name="L468" href="#L468">468</a>             <strong class="jxr_keyword">char</strong> c = name.charAt(i);
+<a class="jxr_linenumber" name="L469" href="#L469">469</a>             <strong class="jxr_keyword">int</strong> digit = c &lt; 0x80 ? Character.digit(c, radix) : -1;
+<a class="jxr_linenumber" name="L470" href="#L470">470</a>             <strong class="jxr_keyword">if</strong> (digit &lt; 0) {
+<a class="jxr_linenumber" name="L471" href="#L471">471</a>                 <strong class="jxr_keyword">return</strong> -1;
+<a class="jxr_linenumber" name="L472" href="#L472">472</a>             }
+<a class="jxr_linenumber" name="L473" href="#L473">473</a>             value = value * radix + digit;
+<a class="jxr_linenumber" name="L474" href="#L474">474</a>             <strong class="jxr_keyword">if</strong> (value &gt; Character.MAX_CODE_POINT) {
+<a class="jxr_linenumber" name="L475" href="#L475">475</a>                 <strong class="jxr_keyword">return</strong> -1;
+<a class="jxr_linenumber" name="L476" href="#L476">476</a>             }
+<a class="jxr_linenumber" name="L477" href="#L477">477</a>         }
+<a class="jxr_linenumber" name="L478" href="#L478">478</a>         <strong class="jxr_keyword">return</strong> isXmlChar(value) ? value : -1;
+<a class="jxr_linenumber" name="L479" href="#L479">479</a>     }
+<a class="jxr_linenumber" name="L480" href="#L480">480</a> 
+<a class="jxr_linenumber" name="L481" href="#L481">481</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L482" href="#L482">482</a> <em class="jxr_javadoccomment">     * Whether a code point is one XML allows in a document, which excludes most control characters, surrogates, and</em>
+<a class="jxr_linenumber" name="L483" href="#L483">483</a> <em class="jxr_javadoccomment">     * U+FFFE and U+FFFF.</em>
+<a class="jxr_linenumber" name="L484" href="#L484">484</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L485" href="#L485">485</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isXmlChar(<strong class="jxr_keyword">int</strong> c) {
+<a class="jxr_linenumber" name="L486" href="#L486">486</a>         <strong class="jxr_keyword">return</strong> c == '\t' || c == '\n' || c == '\r' || (c &gt;= 0x20 &amp;&amp; c &lt;= 0xD7FF) || (c &gt;= 0xE000 &amp;&amp; c &lt;= 0xFFFD)
+<a class="jxr_linenumber" name="L487" href="#L487">487</a>                 || c &gt;= 0x10000;
+<a class="jxr_linenumber" name="L488" href="#L488">488</a>     }
+<a class="jxr_linenumber" name="L489" href="#L489">489</a> 
+<a class="jxr_linenumber" name="L490" href="#L490">490</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">class</strong> Tag {
+<a class="jxr_linenumber" name="L491" href="#L491">491</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">final</strong> String name;
+<a class="jxr_linenumber" name="L492" href="#L492">492</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">boolean</strong> close;
+<a class="jxr_linenumber" name="L493" href="#L493">493</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">boolean</strong> selfClosing;
+<a class="jxr_linenumber" name="L494" href="#L494">494</a> 
+<a class="jxr_linenumber" name="L495" href="#L495">495</a>         Tag(String name, <strong class="jxr_keyword">boolean</strong> close, <strong class="jxr_keyword">boolean</strong> selfClosing) {
+<a class="jxr_linenumber" name="L496" href="#L496">496</a>             <strong class="jxr_keyword">this</strong>.name = name;
+<a class="jxr_linenumber" name="L497" href="#L497">497</a>             <strong class="jxr_keyword">this</strong>.close = close;
+<a class="jxr_linenumber" name="L498" href="#L498">498</a>             <strong class="jxr_keyword">this</strong>.selfClosing = selfClosing;
+<a class="jxr_linenumber" name="L499" href="#L499">499</a>         }
+<a class="jxr_linenumber" name="L500" href="#L500">500</a>     }
+<a class="jxr_linenumber" name="L501" href="#L501">501</a> 
+<a class="jxr_linenumber" name="L502" href="#L502">502</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L503" href="#L503">503</a> <em class="jxr_javadoccomment">     * Thrown inside the parser when the text cannot be read as a property list. It carries no stack trace: it is caught</em>
+<a class="jxr_linenumber" name="L504" href="#L504">504</a> <em class="jxr_javadoccomment">     * at once, and real command output reaches it whenever a command is cut off.</em>
+<a class="jxr_linenumber" name="L505" href="#L505">505</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L506" href="#L506">506</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">class</strong> MalformedPlistException <strong class="jxr_keyword">extends</strong> Exception {
+<a class="jxr_linenumber" name="L507" href="#L507">507</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">long</strong> serialVersionUID = 1L;
+<a class="jxr_linenumber" name="L508" href="#L508">508</a> 
+<a class="jxr_linenumber" name="L509" href="#L509">509</a>         MalformedPlistException(String message) {
+<a class="jxr_linenumber" name="L510" href="#L510">510</a>             <strong class="jxr_keyword">super</strong>(message, <strong class="jxr_keyword">null</strong>, false, false);
+<a class="jxr_linenumber" name="L511" href="#L511">511</a>         }
+<a class="jxr_linenumber" name="L512" href="#L512">512</a>     }
+<a class="jxr_linenumber" name="L513" href="#L513">513</a> }
+</pre>
+<hr/>
+<div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>
+</body>
+</html>

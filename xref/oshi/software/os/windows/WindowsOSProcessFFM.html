@@ -311,26 +311,25 @@
 <a class="jxr_linenumber" name="L303" href="#L303">303</a>                                     env[i] = envBuffer.get(JAVA_CHAR, (<strong class="jxr_keyword">long</strong>) i * 2);
 <a class="jxr_linenumber" name="L304" href="#L304">304</a>                                 }
 <a class="jxr_linenumber" name="L305" href="#L305">305</a>                                 Map&lt;String, String&gt; envMap = ParseUtil.parseCharArrayToStringMap(env);
-<a class="jxr_linenumber" name="L306" href="#L306">306</a>                                 envMap.remove(<span class="jxr_string">""</span>);
-<a class="jxr_linenumber" name="L307" href="#L307">307</a>                                 <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Triplet&lt;&gt;(cwd, cl, Collections.unmodifiableMap(envMap));
-<a class="jxr_linenumber" name="L308" href="#L308">308</a>                             }
-<a class="jxr_linenumber" name="L309" href="#L309">309</a>                         }
-<a class="jxr_linenumber" name="L310" href="#L310">310</a>                     }
-<a class="jxr_linenumber" name="L311" href="#L311">311</a>                     <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Triplet&lt;&gt;(cwd, cl, Collections.emptyMap());
-<a class="jxr_linenumber" name="L312" href="#L312">312</a>                 }
-<a class="jxr_linenumber" name="L313" href="#L313">313</a>             }
-<a class="jxr_linenumber" name="L314" href="#L314">314</a>         }
-<a class="jxr_linenumber" name="L315" href="#L315">315</a>         <strong class="jxr_keyword">return</strong> defaultCwdCommandlineEnvironment();
-<a class="jxr_linenumber" name="L316" href="#L316">316</a>     }
-<a class="jxr_linenumber" name="L317" href="#L317">317</a> 
-<a class="jxr_linenumber" name="L318" href="#L318">318</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isWow(MemorySegment h, Arena arena) {
-<a class="jxr_linenumber" name="L319" href="#L319">319</a>         MemorySegment wow64 = arena.allocate(JAVA_INT);
-<a class="jxr_linenumber" name="L320" href="#L320">320</a>         <strong class="jxr_keyword">if</strong> (Kernel32FFM.IsWow64Process(h, wow64)) {
-<a class="jxr_linenumber" name="L321" href="#L321">321</a>             <strong class="jxr_keyword">return</strong> wow64.get(JAVA_INT, 0) != 0;
-<a class="jxr_linenumber" name="L322" href="#L322">322</a>         }
-<a class="jxr_linenumber" name="L323" href="#L323">323</a>         <strong class="jxr_keyword">return</strong> false;
-<a class="jxr_linenumber" name="L324" href="#L324">324</a>     }
-<a class="jxr_linenumber" name="L325" href="#L325">325</a> }
+<a class="jxr_linenumber" name="L306" href="#L306">306</a>                                 <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Triplet&lt;&gt;(cwd, cl, Collections.unmodifiableMap(envMap));
+<a class="jxr_linenumber" name="L307" href="#L307">307</a>                             }
+<a class="jxr_linenumber" name="L308" href="#L308">308</a>                         }
+<a class="jxr_linenumber" name="L309" href="#L309">309</a>                     }
+<a class="jxr_linenumber" name="L310" href="#L310">310</a>                     <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> Triplet&lt;&gt;(cwd, cl, Collections.emptyMap());
+<a class="jxr_linenumber" name="L311" href="#L311">311</a>                 }
+<a class="jxr_linenumber" name="L312" href="#L312">312</a>             }
+<a class="jxr_linenumber" name="L313" href="#L313">313</a>         }
+<a class="jxr_linenumber" name="L314" href="#L314">314</a>         <strong class="jxr_keyword">return</strong> defaultCwdCommandlineEnvironment();
+<a class="jxr_linenumber" name="L315" href="#L315">315</a>     }
+<a class="jxr_linenumber" name="L316" href="#L316">316</a> 
+<a class="jxr_linenumber" name="L317" href="#L317">317</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">boolean</strong> isWow(MemorySegment h, Arena arena) {
+<a class="jxr_linenumber" name="L318" href="#L318">318</a>         MemorySegment wow64 = arena.allocate(JAVA_INT);
+<a class="jxr_linenumber" name="L319" href="#L319">319</a>         <strong class="jxr_keyword">if</strong> (Kernel32FFM.IsWow64Process(h, wow64)) {
+<a class="jxr_linenumber" name="L320" href="#L320">320</a>             <strong class="jxr_keyword">return</strong> wow64.get(JAVA_INT, 0) != 0;
+<a class="jxr_linenumber" name="L321" href="#L321">321</a>         }
+<a class="jxr_linenumber" name="L322" href="#L322">322</a>         <strong class="jxr_keyword">return</strong> false;
+<a class="jxr_linenumber" name="L323" href="#L323">323</a>     }
+<a class="jxr_linenumber" name="L324" href="#L324">324</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

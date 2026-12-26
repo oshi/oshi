@@ -43,22 +43,22 @@
 <a class="jxr_linenumber" name="L35" href="#L35">35</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> oshi.util.LogLevel.DEBUG;
 <a class="jxr_linenumber" name="L36" href="#L36">36</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> oshi.util.LogLevel.ERROR;
 <a class="jxr_linenumber" name="L37" href="#L37">37</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> oshi.util.LogLevel.TRACE;
-<a class="jxr_linenumber" name="L38" href="#L38">38</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> oshi.util.LogLevel.WARN;
-<a class="jxr_linenumber" name="L39" href="#L39">39</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> oshi.util.Memoizer.memoize;
-<a class="jxr_linenumber" name="L40" href="#L40">40</a>  
-<a class="jxr_linenumber" name="L41" href="#L41">41</a>  <strong class="jxr_keyword">import</strong> java.lang.foreign.Arena;
-<a class="jxr_linenumber" name="L42" href="#L42">42</a>  <strong class="jxr_keyword">import</strong> java.lang.foreign.MemoryLayout;
-<a class="jxr_linenumber" name="L43" href="#L43">43</a>  <strong class="jxr_keyword">import</strong> java.lang.foreign.MemorySegment;
-<a class="jxr_linenumber" name="L44" href="#L44">44</a>  <strong class="jxr_keyword">import</strong> java.util.ArrayList;
-<a class="jxr_linenumber" name="L45" href="#L45">45</a>  <strong class="jxr_keyword">import</strong> java.util.List;
-<a class="jxr_linenumber" name="L46" href="#L46">46</a>  <strong class="jxr_keyword">import</strong> java.util.Optional;
-<a class="jxr_linenumber" name="L47" href="#L47">47</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.TimeUnit;
-<a class="jxr_linenumber" name="L48" href="#L48">48</a>  <strong class="jxr_keyword">import</strong> java.util.function.Supplier;
-<a class="jxr_linenumber" name="L49" href="#L49">49</a>  
-<a class="jxr_linenumber" name="L50" href="#L50">50</a>  <strong class="jxr_keyword">import</strong> org.jspecify.annotations.Nullable;
-<a class="jxr_linenumber" name="L51" href="#L51">51</a>  <strong class="jxr_keyword">import</strong> org.slf4j.Logger;
-<a class="jxr_linenumber" name="L52" href="#L52">52</a>  <strong class="jxr_keyword">import</strong> org.slf4j.LoggerFactory;
-<a class="jxr_linenumber" name="L53" href="#L53">53</a>  
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> oshi.util.Memoizer.memoize;
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>  
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>  <strong class="jxr_keyword">import</strong> java.lang.foreign.Arena;
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>  <strong class="jxr_keyword">import</strong> java.lang.foreign.MemoryLayout;
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>  <strong class="jxr_keyword">import</strong> java.lang.foreign.MemorySegment;
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>  <strong class="jxr_keyword">import</strong> java.util.ArrayList;
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>  <strong class="jxr_keyword">import</strong> java.util.List;
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>  <strong class="jxr_keyword">import</strong> java.util.Optional;
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.TimeUnit;
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>  <strong class="jxr_keyword">import</strong> java.util.function.Supplier;
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>  
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>  <strong class="jxr_keyword">import</strong> org.jspecify.annotations.Nullable;
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>  <strong class="jxr_keyword">import</strong> org.slf4j.Logger;
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>  <strong class="jxr_keyword">import</strong> org.slf4j.LoggerFactory;
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>  
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>  <strong class="jxr_keyword">import</strong> oshi.driver.common.windows.BootEventSelector;
 <a class="jxr_linenumber" name="L54" href="#L54">54</a>  <strong class="jxr_keyword">import</strong> oshi.ffm.platform.windows.Advapi32FFM;
 <a class="jxr_linenumber" name="L55" href="#L55">55</a>  <strong class="jxr_keyword">import</strong> oshi.ffm.platform.windows.Kernel32FFM;
 <a class="jxr_linenumber" name="L56" href="#L56">56</a>  <strong class="jxr_keyword">import</strong> oshi.ffm.platform.windows.Win32Exception;
@@ -75,7 +75,7 @@
 <a class="jxr_linenumber" name="L67" href="#L67">67</a>  
 <a class="jxr_linenumber" name="L68" href="#L68">68</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> Logger LOG = LoggerFactory.getLogger(Advapi32UtilFFM.<strong class="jxr_keyword">class</strong>);
 <a class="jxr_linenumber" name="L69" href="#L69">69</a>  
-<a class="jxr_linenumber" name="L70" href="#L70">70</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> Supplier&lt;String&gt; SYSTEM_LOG = memoize(Advapi32UtilFFM::querySystemLog,
+<a class="jxr_linenumber" name="L70" href="#L70">70</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> Supplier&lt;@Nullable String&gt; SYSTEM_LOG = memoize(Advapi32UtilFFM::querySystemLog,
 <a class="jxr_linenumber" name="L71" href="#L71">71</a>              TimeUnit.HOURS.toNanos(1));
 <a class="jxr_linenumber" name="L72" href="#L72">72</a>  
 <a class="jxr_linenumber" name="L73" href="#L73">73</a>      <em class="jxr_javadoccomment">/**</em>
@@ -147,7 +147,7 @@
 <a class="jxr_linenumber" name="L139" href="#L139">139</a> 
 <a class="jxr_linenumber" name="L140" href="#L140">140</a>             List&lt;String&gt; keys = <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;(subKeyCount);
 <a class="jxr_linenumber" name="L141" href="#L141">141</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; subKeyCount; i++) {
-<a class="jxr_linenumber" name="L142" href="#L142">142</a>                 MemorySegment nameBuf = arena.allocate((maxNameLen + 1) * 2);
+<a class="jxr_linenumber" name="L142" href="#L142">142</a>                 MemorySegment nameBuf = arena.allocate((maxNameLen + 1L) * 2L);
 <a class="jxr_linenumber" name="L143" href="#L143">143</a>                 MemorySegment nameLen = arena.allocate(JAVA_INT);
 <a class="jxr_linenumber" name="L144" href="#L144">144</a>                 nameLen.set(JAVA_INT, 0, maxNameLen + 1);
 <a class="jxr_linenumber" name="L145" href="#L145">145</a> 
@@ -378,7 +378,7 @@
 <a class="jxr_linenumber" name="L370" href="#L370">370</a> <em class="jxr_javadoccomment">     * @return An array of strings from the multi-sz value, or an empty array on failure</em>
 <a class="jxr_linenumber" name="L371" href="#L371">371</a> <em class="jxr_javadoccomment">     */</em>
 <a class="jxr_linenumber" name="L372" href="#L372">372</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> String[] registryGetStringArray(MemorySegment hKey, String valueName) {
-<a class="jxr_linenumber" name="L373" href="#L373">373</a>         <strong class="jxr_keyword">return</strong> callInArenaOrDefault(arena -&gt; registryGetStringArray(arena, hKey, valueName), <strong class="jxr_keyword">new</strong> String[0], LOG, WARN,
+<a class="jxr_linenumber" name="L373" href="#L373">373</a>         <strong class="jxr_keyword">return</strong> callInArenaOrDefault(arena -&gt; registryGetStringArray(arena, hKey, valueName), <strong class="jxr_keyword">new</strong> String[0], LOG, TRACE,
 <a class="jxr_linenumber" name="L374" href="#L374">374</a>                 <span class="jxr_string">"Failed to read registry string array {}"</span>, valueName);
 <a class="jxr_linenumber" name="L375" href="#L375">375</a>     }
 <a class="jxr_linenumber" name="L376" href="#L376">376</a> 
@@ -406,7 +406,7 @@
 <a class="jxr_linenumber" name="L398" href="#L398">398</a>                     LOG.debug(<span class="jxr_string">"Failed to close registry key {}&#92;&#92;&#92;&#92;{}: error {}"</span>, keyPath, valueName, closeRc);
 <a class="jxr_linenumber" name="L399" href="#L399">399</a>                 }
 <a class="jxr_linenumber" name="L400" href="#L400">400</a>             }
-<a class="jxr_linenumber" name="L401" href="#L401">401</a>         }, <strong class="jxr_keyword">new</strong> String[0], LOG, WARN, <span class="jxr_string">"Failed to read registry string array {}&#92;&#92;&#92;&#92;{}"</span>, keyPath, valueName);
+<a class="jxr_linenumber" name="L401" href="#L401">401</a>         }, <strong class="jxr_keyword">new</strong> String[0], LOG, TRACE, <span class="jxr_string">"Failed to read registry string array {}&#92;&#92;&#92;&#92;{}"</span>, keyPath, valueName);
 <a class="jxr_linenumber" name="L402" href="#L402">402</a>     }
 <a class="jxr_linenumber" name="L403" href="#L403">403</a> 
 <a class="jxr_linenumber" name="L404" href="#L404">404</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> String[] registryGetStringArray(Arena arena, MemorySegment hKey, String valueName) <strong class="jxr_keyword">throws</strong> Throwable {
@@ -468,102 +468,94 @@
 <a class="jxr_linenumber" name="L460" href="#L460">460</a>     <em class="jxr_javadoccomment">/**</em>
 <a class="jxr_linenumber" name="L461" href="#L461">461</a> <em class="jxr_javadoccomment">     * Queries the system boot time from the Windows Event Log.</em>
 <a class="jxr_linenumber" name="L462" href="#L462">462</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L463" href="#L463">463</a> <em class="jxr_javadoccomment">     * @return the boot time as a Unix epoch timestamp in seconds</em>
-<a class="jxr_linenumber" name="L464" href="#L464">464</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L465" href="#L465">465</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">long</strong> querySystemBootTime() {
-<a class="jxr_linenumber" name="L466" href="#L466">466</a>         String eventLog = SYSTEM_LOG.get();
-<a class="jxr_linenumber" name="L467" href="#L467">467</a>         <em class="jxr_comment">// A zero result means "no boot event found"; every such path shares the uptime fallback below.</em>
-<a class="jxr_linenumber" name="L468" href="#L468">468</a>         <strong class="jxr_keyword">long</strong> bootTime = callInArenaLongOrDefault(arena -&gt; {
-<a class="jxr_linenumber" name="L469" href="#L469">469</a>             Optional&lt;MemorySegment&gt; hEventLogOpt = Advapi32FFM.OpenEventLog(arena, eventLog);
-<a class="jxr_linenumber" name="L470" href="#L470">470</a>             <strong class="jxr_keyword">if</strong> (hEventLogOpt.isEmpty()) {
-<a class="jxr_linenumber" name="L471" href="#L471">471</a>                 LOG.warn(<span class="jxr_string">"Unable to open system Event Log. Falling back to uptime."</span>);
-<a class="jxr_linenumber" name="L472" href="#L472">472</a>                 <strong class="jxr_keyword">return</strong> 0L;
-<a class="jxr_linenumber" name="L473" href="#L473">473</a>             }
-<a class="jxr_linenumber" name="L474" href="#L474">474</a> 
-<a class="jxr_linenumber" name="L475" href="#L475">475</a>             MemorySegment hEventLog = hEventLogOpt.get();
-<a class="jxr_linenumber" name="L476" href="#L476">476</a>             <strong class="jxr_keyword">try</strong> {
-<a class="jxr_linenumber" name="L477" href="#L477">477</a>                 <strong class="jxr_keyword">int</strong> bufSize = 64 * 1024;
-<a class="jxr_linenumber" name="L478" href="#L478">478</a>                 MemorySegment buffer = arena.allocate(bufSize);
-<a class="jxr_linenumber" name="L479" href="#L479">479</a>                 MemorySegment bytesRead = arena.allocate(JAVA_INT);
-<a class="jxr_linenumber" name="L480" href="#L480">480</a>                 MemorySegment minBytesNeeded = arena.allocate(JAVA_INT);
-<a class="jxr_linenumber" name="L481" href="#L481">481</a> 
-<a class="jxr_linenumber" name="L482" href="#L482">482</a>                 <strong class="jxr_keyword">long</strong> event6005Time = 0L;
-<a class="jxr_linenumber" name="L483" href="#L483">483</a> 
-<a class="jxr_linenumber" name="L484" href="#L484">484</a>                 <strong class="jxr_keyword">long</strong> offsetEventId = WinNTFFM.OFFSET_EVENTID;
-<a class="jxr_linenumber" name="L485" href="#L485">485</a>                 <strong class="jxr_keyword">long</strong> offsetTimeGenerated = WinNTFFM.OFFSET_TIME_GENERATED;
-<a class="jxr_linenumber" name="L486" href="#L486">486</a>                 <strong class="jxr_keyword">long</strong> offsetLength = WinNTFFM.OFFSET_LENGTH;
+<a class="jxr_linenumber" name="L463" href="#L463">463</a> <em class="jxr_javadoccomment">     * @return the boot time as a Unix epoch timestamp in seconds, or 0 if no event log is configured or it holds no</em>
+<a class="jxr_linenumber" name="L464" href="#L464">464</a> <em class="jxr_javadoccomment">     *         boot event</em>
+<a class="jxr_linenumber" name="L465" href="#L465">465</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L466" href="#L466">466</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">long</strong> querySystemBootTime() {
+<a class="jxr_linenumber" name="L467" href="#L467">467</a>         String eventLog = SYSTEM_LOG.get();
+<a class="jxr_linenumber" name="L468" href="#L468">468</a>         <strong class="jxr_keyword">if</strong> (eventLog == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L469" href="#L469">469</a>             <em class="jxr_comment">// No usable event log is configured</em>
+<a class="jxr_linenumber" name="L470" href="#L470">470</a>             <strong class="jxr_keyword">return</strong> 0L;
+<a class="jxr_linenumber" name="L471" href="#L471">471</a>         }
+<a class="jxr_linenumber" name="L472" href="#L472">472</a>         <strong class="jxr_keyword">return</strong> callInArenaLongOrDefault(arena -&gt; {
+<a class="jxr_linenumber" name="L473" href="#L473">473</a>             Optional&lt;MemorySegment&gt; hEventLogOpt = Advapi32FFM.OpenEventLog(arena, eventLog);
+<a class="jxr_linenumber" name="L474" href="#L474">474</a>             <strong class="jxr_keyword">if</strong> (hEventLogOpt.isEmpty()) {
+<a class="jxr_linenumber" name="L475" href="#L475">475</a>                 LOG.warn(<span class="jxr_string">"Unable to open system Event Log. Falling back to uptime."</span>);
+<a class="jxr_linenumber" name="L476" href="#L476">476</a>                 <strong class="jxr_keyword">return</strong> 0L;
+<a class="jxr_linenumber" name="L477" href="#L477">477</a>             }
+<a class="jxr_linenumber" name="L478" href="#L478">478</a> 
+<a class="jxr_linenumber" name="L479" href="#L479">479</a>             MemorySegment hEventLog = hEventLogOpt.get();
+<a class="jxr_linenumber" name="L480" href="#L480">480</a>             <strong class="jxr_keyword">try</strong> {
+<a class="jxr_linenumber" name="L481" href="#L481">481</a>                 <strong class="jxr_keyword">int</strong> bufSize = 64 * 1024;
+<a class="jxr_linenumber" name="L482" href="#L482">482</a>                 MemorySegment buffer = arena.allocate(bufSize);
+<a class="jxr_linenumber" name="L483" href="#L483">483</a>                 MemorySegment bytesRead = arena.allocate(JAVA_INT);
+<a class="jxr_linenumber" name="L484" href="#L484">484</a>                 MemorySegment minBytesNeeded = arena.allocate(JAVA_INT);
+<a class="jxr_linenumber" name="L485" href="#L485">485</a> 
+<a class="jxr_linenumber" name="L486" href="#L486">486</a>                 BootEventSelector selector = <strong class="jxr_keyword">new</strong> BootEventSelector();
 <a class="jxr_linenumber" name="L487" href="#L487">487</a> 
-<a class="jxr_linenumber" name="L488" href="#L488">488</a>                 <strong class="jxr_keyword">while</strong> (Advapi32FFM.ReadEventLog(hEventLog,
-<a class="jxr_linenumber" name="L489" href="#L489">489</a>                         WinNTFFM.EVENTLOG_BACKWARDS_READ | WinNTFFM.EVENTLOG_SEQUENTIAL_READ, buffer, bufSize,
-<a class="jxr_linenumber" name="L490" href="#L490">490</a>                         bytesRead, minBytesNeeded)) {
+<a class="jxr_linenumber" name="L488" href="#L488">488</a>                 <strong class="jxr_keyword">long</strong> offsetEventId = WinNTFFM.OFFSET_EVENTID;
+<a class="jxr_linenumber" name="L489" href="#L489">489</a>                 <strong class="jxr_keyword">long</strong> offsetTimeGenerated = WinNTFFM.OFFSET_TIME_GENERATED;
+<a class="jxr_linenumber" name="L490" href="#L490">490</a>                 <strong class="jxr_keyword">long</strong> offsetLength = WinNTFFM.OFFSET_LENGTH;
 <a class="jxr_linenumber" name="L491" href="#L491">491</a> 
-<a class="jxr_linenumber" name="L492" href="#L492">492</a>                     <strong class="jxr_keyword">int</strong> read = bytesRead.get(JAVA_INT, 0);
-<a class="jxr_linenumber" name="L493" href="#L493">493</a>                     <strong class="jxr_keyword">int</strong> offset = 0;
-<a class="jxr_linenumber" name="L494" href="#L494">494</a> 
-<a class="jxr_linenumber" name="L495" href="#L495">495</a>                     <strong class="jxr_keyword">while</strong> (offset &lt; read) {
-<a class="jxr_linenumber" name="L496" href="#L496">496</a>                         MemorySegment eventRecord = buffer.asSlice(offset, WinNTFFM.EVENTLOGRECORD.byteSize());
-<a class="jxr_linenumber" name="L497" href="#L497">497</a> 
-<a class="jxr_linenumber" name="L498" href="#L498">498</a>                         <strong class="jxr_keyword">int</strong> eventId = eventRecord.get(JAVA_INT, offsetEventId);
-<a class="jxr_linenumber" name="L499" href="#L499">499</a>                         <strong class="jxr_keyword">long</strong> timeGenerated = Integer.toUnsignedLong(eventRecord.get(JAVA_INT, offsetTimeGenerated));
-<a class="jxr_linenumber" name="L500" href="#L500">500</a> 
-<a class="jxr_linenumber" name="L501" href="#L501">501</a>                         <strong class="jxr_keyword">if</strong> (eventId == 12) { <em class="jxr_comment">// system boot</em>
-<a class="jxr_linenumber" name="L502" href="#L502">502</a>                             <strong class="jxr_keyword">return</strong> timeGenerated;
-<a class="jxr_linenumber" name="L503" href="#L503">503</a>                         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (eventId == 6005) { <em class="jxr_comment">// event log startup</em>
-<a class="jxr_linenumber" name="L504" href="#L504">504</a>                             <strong class="jxr_keyword">if</strong> (event6005Time &gt; 0) {
-<a class="jxr_linenumber" name="L505" href="#L505">505</a>                                 <strong class="jxr_keyword">return</strong> event6005Time;
-<a class="jxr_linenumber" name="L506" href="#L506">506</a>                             }
-<a class="jxr_linenumber" name="L507" href="#L507">507</a>                             event6005Time = timeGenerated;
-<a class="jxr_linenumber" name="L508" href="#L508">508</a>                         }
-<a class="jxr_linenumber" name="L509" href="#L509">509</a> 
-<a class="jxr_linenumber" name="L510" href="#L510">510</a>                         <em class="jxr_comment">// Advance to next record</em>
-<a class="jxr_linenumber" name="L511" href="#L511">511</a>                         <strong class="jxr_keyword">int</strong> length = eventRecord.get(JAVA_INT, offsetLength);
-<a class="jxr_linenumber" name="L512" href="#L512">512</a>                         offset += length;
-<a class="jxr_linenumber" name="L513" href="#L513">513</a>                     }
-<a class="jxr_linenumber" name="L514" href="#L514">514</a>                 }
-<a class="jxr_linenumber" name="L515" href="#L515">515</a> 
-<a class="jxr_linenumber" name="L516" href="#L516">516</a>                 <strong class="jxr_keyword">if</strong> (event6005Time &gt; 0) {
-<a class="jxr_linenumber" name="L517" href="#L517">517</a>                     <strong class="jxr_keyword">return</strong> event6005Time;
-<a class="jxr_linenumber" name="L518" href="#L518">518</a>                 }
-<a class="jxr_linenumber" name="L519" href="#L519">519</a>             } <strong class="jxr_keyword">finally</strong> {
-<a class="jxr_linenumber" name="L520" href="#L520">520</a>                 <em class="jxr_comment">// Close on every path, including a Throwable from a malformed record (matches the fallback contract).</em>
-<a class="jxr_linenumber" name="L521" href="#L521">521</a>                 Advapi32FFM.CloseEventLog(hEventLog);
-<a class="jxr_linenumber" name="L522" href="#L522">522</a>             }
-<a class="jxr_linenumber" name="L523" href="#L523">523</a>             <strong class="jxr_keyword">return</strong> 0L;
-<a class="jxr_linenumber" name="L524" href="#L524">524</a>         }, LOG, ERROR, <span class="jxr_string">"Exception while querying system boottime, fallback to boot time from uptime"</span>, 0L);
-<a class="jxr_linenumber" name="L525" href="#L525">525</a>         <strong class="jxr_keyword">if</strong> (bootTime &gt; 0) {
-<a class="jxr_linenumber" name="L526" href="#L526">526</a>             <strong class="jxr_keyword">return</strong> bootTime;
-<a class="jxr_linenumber" name="L527" href="#L527">527</a>         }
-<a class="jxr_linenumber" name="L528" href="#L528">528</a>         <em class="jxr_comment">// Fallback: approximate boot time from uptime</em>
-<a class="jxr_linenumber" name="L529" href="#L529">529</a>         <strong class="jxr_keyword">return</strong> System.currentTimeMillis() / 1000L - Kernel32UtilFFM.querySystemUptime();
-<a class="jxr_linenumber" name="L530" href="#L530">530</a>     }
-<a class="jxr_linenumber" name="L531" href="#L531">531</a> 
-<a class="jxr_linenumber" name="L532" href="#L532">532</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L533" href="#L533">533</a> <em class="jxr_javadoccomment">     * Queries and validates the configured system event log name.</em>
-<a class="jxr_linenumber" name="L534" href="#L534">534</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L535" href="#L535">535</a> <em class="jxr_javadoccomment">     * @return the event log name, or null if unavailable</em>
-<a class="jxr_linenumber" name="L536" href="#L536">536</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L537" href="#L537">537</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> @Nullable String querySystemLog() {
-<a class="jxr_linenumber" name="L538" href="#L538">538</a>         String systemLog = GlobalConfig.get(GlobalConfig.OSHI_OS_WINDOWS_EVENTLOG, <span class="jxr_string">"System"</span>);
-<a class="jxr_linenumber" name="L539" href="#L539">539</a>         <strong class="jxr_keyword">if</strong> (systemLog.isEmpty()) {
-<a class="jxr_linenumber" name="L540" href="#L540">540</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L541" href="#L541">541</a>         }
-<a class="jxr_linenumber" name="L542" href="#L542">542</a> 
-<a class="jxr_linenumber" name="L543" href="#L543">543</a>         <strong class="jxr_keyword">return</strong> callInArenaOrDefault(arena -&gt; {
-<a class="jxr_linenumber" name="L544" href="#L544">544</a>             MemorySegment sourceName = toWideString(arena, systemLog);
-<a class="jxr_linenumber" name="L545" href="#L545">545</a> 
-<a class="jxr_linenumber" name="L546" href="#L546">546</a>             Optional&lt;MemorySegment&gt; hEventLog = Advapi32FFM.OpenEventLog(NULL, sourceName);
-<a class="jxr_linenumber" name="L547" href="#L547">547</a>             <strong class="jxr_keyword">if</strong> (hEventLog.isEmpty()) {
-<a class="jxr_linenumber" name="L548" href="#L548">548</a>                 LOG.warn(<span class="jxr_string">"Unable to open configured system Event log \&quot;{}\&quot;. Calculating boot time from uptime."</span>,
-<a class="jxr_linenumber" name="L549" href="#L549">549</a>                         systemLog);
-<a class="jxr_linenumber" name="L550" href="#L550">550</a>                 <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L551" href="#L551">551</a>             }
-<a class="jxr_linenumber" name="L552" href="#L552">552</a> 
-<a class="jxr_linenumber" name="L553" href="#L553">553</a>             <em class="jxr_comment">// Opened only to validate the configured log name; close it so the handle is not leaked.</em>
-<a class="jxr_linenumber" name="L554" href="#L554">554</a>             Advapi32FFM.CloseEventLog(hEventLog.get());
-<a class="jxr_linenumber" name="L555" href="#L555">555</a>             <strong class="jxr_keyword">return</strong> systemLog;
-<a class="jxr_linenumber" name="L556" href="#L556">556</a>         }, LOG, ERROR, <span class="jxr_string">"Exception while opening system event log"</span>, <strong class="jxr_keyword">null</strong>);
-<a class="jxr_linenumber" name="L557" href="#L557">557</a>     }
-<a class="jxr_linenumber" name="L558" href="#L558">558</a> }
+<a class="jxr_linenumber" name="L492" href="#L492">492</a>                 <strong class="jxr_keyword">while</strong> (Advapi32FFM.ReadEventLog(hEventLog,
+<a class="jxr_linenumber" name="L493" href="#L493">493</a>                         WinNTFFM.EVENTLOG_BACKWARDS_READ | WinNTFFM.EVENTLOG_SEQUENTIAL_READ, buffer, bufSize,
+<a class="jxr_linenumber" name="L494" href="#L494">494</a>                         bytesRead, minBytesNeeded)) {
+<a class="jxr_linenumber" name="L495" href="#L495">495</a> 
+<a class="jxr_linenumber" name="L496" href="#L496">496</a>                     <strong class="jxr_keyword">int</strong> read = bytesRead.get(JAVA_INT, 0);
+<a class="jxr_linenumber" name="L497" href="#L497">497</a>                     <strong class="jxr_keyword">int</strong> offset = 0;
+<a class="jxr_linenumber" name="L498" href="#L498">498</a> 
+<a class="jxr_linenumber" name="L499" href="#L499">499</a>                     <strong class="jxr_keyword">while</strong> (offset &lt; read) {
+<a class="jxr_linenumber" name="L500" href="#L500">500</a>                         MemorySegment eventRecord = buffer.asSlice(offset, WinNTFFM.EVENTLOGRECORD.byteSize());
+<a class="jxr_linenumber" name="L501" href="#L501">501</a> 
+<a class="jxr_linenumber" name="L502" href="#L502">502</a>                         <strong class="jxr_keyword">int</strong> eventId = eventRecord.get(JAVA_INT, offsetEventId);
+<a class="jxr_linenumber" name="L503" href="#L503">503</a>                         <strong class="jxr_keyword">long</strong> timeGenerated = Integer.toUnsignedLong(eventRecord.get(JAVA_INT, offsetTimeGenerated));
+<a class="jxr_linenumber" name="L504" href="#L504">504</a>                         <strong class="jxr_keyword">if</strong> (selector.offer(eventId, timeGenerated)) {
+<a class="jxr_linenumber" name="L505" href="#L505">505</a>                             <strong class="jxr_keyword">return</strong> selector.getBootTime();
+<a class="jxr_linenumber" name="L506" href="#L506">506</a>                         }
+<a class="jxr_linenumber" name="L507" href="#L507">507</a> 
+<a class="jxr_linenumber" name="L508" href="#L508">508</a>                         <em class="jxr_comment">// Advance to the next record; a record always has a positive length, so stop on any other</em>
+<a class="jxr_linenumber" name="L509" href="#L509">509</a>                         <strong class="jxr_keyword">int</strong> length = eventRecord.get(JAVA_INT, offsetLength);
+<a class="jxr_linenumber" name="L510" href="#L510">510</a>                         <strong class="jxr_keyword">if</strong> (length &lt;= 0) {
+<a class="jxr_linenumber" name="L511" href="#L511">511</a>                             <strong class="jxr_keyword">return</strong> selector.getBootTime();
+<a class="jxr_linenumber" name="L512" href="#L512">512</a>                         }
+<a class="jxr_linenumber" name="L513" href="#L513">513</a>                         offset += length;
+<a class="jxr_linenumber" name="L514" href="#L514">514</a>                     }
+<a class="jxr_linenumber" name="L515" href="#L515">515</a>                 }
+<a class="jxr_linenumber" name="L516" href="#L516">516</a>                 <strong class="jxr_keyword">return</strong> selector.getBootTime();
+<a class="jxr_linenumber" name="L517" href="#L517">517</a>             } <strong class="jxr_keyword">finally</strong> {
+<a class="jxr_linenumber" name="L518" href="#L518">518</a>                 <em class="jxr_comment">// Close on every path, including a Throwable from a malformed record (matches the fallback contract).</em>
+<a class="jxr_linenumber" name="L519" href="#L519">519</a>                 Advapi32FFM.CloseEventLog(hEventLog);
+<a class="jxr_linenumber" name="L520" href="#L520">520</a>             }
+<a class="jxr_linenumber" name="L521" href="#L521">521</a>         }, LOG, ERROR, <span class="jxr_string">"Exception while querying system boottime, fallback to boot time from uptime"</span>, 0L);
+<a class="jxr_linenumber" name="L522" href="#L522">522</a>     }
+<a class="jxr_linenumber" name="L523" href="#L523">523</a> 
+<a class="jxr_linenumber" name="L524" href="#L524">524</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L525" href="#L525">525</a> <em class="jxr_javadoccomment">     * Queries and validates the configured system event log name.</em>
+<a class="jxr_linenumber" name="L526" href="#L526">526</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L527" href="#L527">527</a> <em class="jxr_javadoccomment">     * @return the event log name, or null if unavailable</em>
+<a class="jxr_linenumber" name="L528" href="#L528">528</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L529" href="#L529">529</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> @Nullable String querySystemLog() {
+<a class="jxr_linenumber" name="L530" href="#L530">530</a>         String systemLog = GlobalConfig.get(GlobalConfig.OSHI_OS_WINDOWS_EVENTLOG, <span class="jxr_string">"System"</span>);
+<a class="jxr_linenumber" name="L531" href="#L531">531</a>         <strong class="jxr_keyword">if</strong> (systemLog.isEmpty()) {
+<a class="jxr_linenumber" name="L532" href="#L532">532</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L533" href="#L533">533</a>         }
+<a class="jxr_linenumber" name="L534" href="#L534">534</a> 
+<a class="jxr_linenumber" name="L535" href="#L535">535</a>         <strong class="jxr_keyword">return</strong> callInArenaOrDefault(arena -&gt; {
+<a class="jxr_linenumber" name="L536" href="#L536">536</a>             MemorySegment sourceName = toWideString(arena, systemLog);
+<a class="jxr_linenumber" name="L537" href="#L537">537</a> 
+<a class="jxr_linenumber" name="L538" href="#L538">538</a>             Optional&lt;MemorySegment&gt; hEventLog = Advapi32FFM.OpenEventLog(NULL, sourceName);
+<a class="jxr_linenumber" name="L539" href="#L539">539</a>             <strong class="jxr_keyword">if</strong> (hEventLog.isEmpty()) {
+<a class="jxr_linenumber" name="L540" href="#L540">540</a>                 LOG.warn(<span class="jxr_string">"Unable to open configured system Event log \&quot;{}\&quot;. Calculating boot time from uptime."</span>,
+<a class="jxr_linenumber" name="L541" href="#L541">541</a>                         systemLog);
+<a class="jxr_linenumber" name="L542" href="#L542">542</a>                 <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L543" href="#L543">543</a>             }
+<a class="jxr_linenumber" name="L544" href="#L544">544</a> 
+<a class="jxr_linenumber" name="L545" href="#L545">545</a>             <em class="jxr_comment">// Opened only to validate the configured log name; close it so the handle is not leaked.</em>
+<a class="jxr_linenumber" name="L546" href="#L546">546</a>             Advapi32FFM.CloseEventLog(hEventLog.get());
+<a class="jxr_linenumber" name="L547" href="#L547">547</a>             <strong class="jxr_keyword">return</strong> systemLog;
+<a class="jxr_linenumber" name="L548" href="#L548">548</a>         }, LOG, ERROR, <span class="jxr_string">"Exception while opening system event log"</span>, <strong class="jxr_keyword">null</strong>);
+<a class="jxr_linenumber" name="L549" href="#L549">549</a>     }
+<a class="jxr_linenumber" name="L550" href="#L550">550</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

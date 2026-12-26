@@ -156,7 +156,22 @@
 <a class="jxr_linenumber" name="L148" href="#L148">148</a>         assertThat(Envstat.parseSensors(lines), is(empty()));
 <a class="jxr_linenumber" name="L149" href="#L149">149</a>         assertThat(Envstat.parseSensors(List.of(<span class="jxr_string">"envstat: no drivers registered"</span>)), is(empty()));
 <a class="jxr_linenumber" name="L150" href="#L150">150</a>     }
-<a class="jxr_linenumber" name="L151" href="#L151">151</a> }
+<a class="jxr_linenumber" name="L151" href="#L151">151</a> 
+<a class="jxr_linenumber" name="L152" href="#L152">152</a>     @Test
+<a class="jxr_linenumber" name="L153" href="#L153">153</a>     <strong class="jxr_keyword">void</strong> testEscapedDescription() {
+<a class="jxr_linenumber" name="L154" href="#L154">154</a>         List&lt;Sensor&gt; sensors = Envstat.parseSensors(
+<a class="jxr_linenumber" name="L155" href="#L155">155</a>                 envstatX(<strong class="jxr_keyword">new</strong> Object[] { <span class="jxr_string">"acpibat0"</span>, sensor(<span class="jxr_string">"charge &amp;amp; rate"</span>, <span class="jxr_string">"Watts"</span>, <span class="jxr_string">"10000000"</span>, <span class="jxr_string">"valid"</span>) }));
+<a class="jxr_linenumber" name="L156" href="#L156">156</a>         assertThat(sensors, hasSize(1));
+<a class="jxr_linenumber" name="L157" href="#L157">157</a>         assertThat(sensors.get(0).getDescription(), is(<span class="jxr_string">"charge &amp; rate"</span>));
+<a class="jxr_linenumber" name="L158" href="#L158">158</a>     }
+<a class="jxr_linenumber" name="L159" href="#L159">159</a> 
+<a class="jxr_linenumber" name="L160" href="#L160">160</a>     @Test
+<a class="jxr_linenumber" name="L161" href="#L161">161</a>     <strong class="jxr_keyword">void</strong> testTruncated() {
+<a class="jxr_linenumber" name="L162" href="#L162">162</a>         <em class="jxr_comment">// Output cut off part way, as by a command that timed out, gives no sensors rather than the ones before the cut</em>
+<a class="jxr_linenumber" name="L163" href="#L163">163</a>         List&lt;String&gt; lines = laptop();
+<a class="jxr_linenumber" name="L164" href="#L164">164</a>         assertThat(Envstat.parseSensors(lines.subList(0, lines.size() - 3)), is(empty()));
+<a class="jxr_linenumber" name="L165" href="#L165">165</a>     }
+<a class="jxr_linenumber" name="L166" href="#L166">166</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

@@ -124,56 +124,79 @@
 <a class="jxr_linenumber" name="L116" href="#L116">116</a>     }
 <a class="jxr_linenumber" name="L117" href="#L117">117</a> 
 <a class="jxr_linenumber" name="L118" href="#L118">118</a>     @Test
-<a class="jxr_linenumber" name="L119" href="#L119">119</a>     <strong class="jxr_keyword">void</strong> testParseBatteryFieldsAmphour() {
-<a class="jxr_linenumber" name="L120" href="#L120">120</a>         List&lt;String&gt; systat = <span class="jxr_string">""</span><span class="jxr_string">"
-<a class="jxr_linenumber" name="L121" href="#L121">121</a>                 acpibat0.amphour0 1.50 Ah (remaining capacity)
-<a class="jxr_linenumber" name="L122" href="#L122">122</a>                 acpibat0.amphour1 3.00 Ah (last full capacity)
-<a class="jxr_linenumber" name="L123" href="#L123">123</a>                 acpibat0.amphour2 4.00 Ah (<strong class="jxr_keyword">new</strong> capacity)
-<a class="jxr_linenumber" name="L124" href="#L124">124</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L119" href="#L119">119</a>     <strong class="jxr_keyword">void</strong> testParseBatteryFieldsIgnoresLongerBatteryName() {
+<a class="jxr_linenumber" name="L120" href="#L120">120</a>         List&lt;String&gt; systat = List.of(<span class="jxr_string">"acpibat1.volt0 11.0 V DC"</span>, <span class="jxr_string">"acpibat10.volt0 99.0 V DC"</span>);
+<a class="jxr_linenumber" name="L121" href="#L121">121</a> 
+<a class="jxr_linenumber" name="L122" href="#L122">122</a>         BatteryFields fields = Systat.parseBatteryFields(<span class="jxr_string">"acpibat1"</span>, systat);
+<a class="jxr_linenumber" name="L123" href="#L123">123</a>         assertThat(fields.getVoltage(), is(11.0));
+<a class="jxr_linenumber" name="L124" href="#L124">124</a>     }
 <a class="jxr_linenumber" name="L125" href="#L125">125</a> 
-<a class="jxr_linenumber" name="L126" href="#L126">126</a>         BatteryFields b = Systat.parseBatteryFields(<span class="jxr_string">"acpibat0"</span>, systat);
-<a class="jxr_linenumber" name="L127" href="#L127">127</a>         assertThat(b.getCapacityUnits(), is(CapacityUnits.MAH));
-<a class="jxr_linenumber" name="L128" href="#L128">128</a>         assertThat(b.getCurrentCapacity(), is(1500));
-<a class="jxr_linenumber" name="L129" href="#L129">129</a>         assertThat(b.getMaxCapacity(), is(3000));
-<a class="jxr_linenumber" name="L130" href="#L130">130</a>         assertThat(b.getDesignCapacity(), is(4000));
-<a class="jxr_linenumber" name="L131" href="#L131">131</a>     }
-<a class="jxr_linenumber" name="L132" href="#L132">132</a> 
-<a class="jxr_linenumber" name="L133" href="#L133">133</a>     @Test
-<a class="jxr_linenumber" name="L134" href="#L134">134</a>     <strong class="jxr_keyword">void</strong> testParseBatteryFieldsDefaultsWhenAbsent() {
-<a class="jxr_linenumber" name="L135" href="#L135">135</a>         BatteryFields b = Systat.parseBatteryFields(<span class="jxr_string">"acpibat0"</span>, Collections.&lt;String&gt;emptyList());
-<a class="jxr_linenumber" name="L136" href="#L136">136</a>         assertThat(b.getVoltage(), is(closeTo(-1.0, 1e-9)));
-<a class="jxr_linenumber" name="L137" href="#L137">137</a>         assertThat(b.getAmperage(), is(closeTo(0.0, 1e-9)));
-<a class="jxr_linenumber" name="L138" href="#L138">138</a>         assertThat(b.getTemperature(), is(closeTo(0.0, 1e-9)));
-<a class="jxr_linenumber" name="L139" href="#L139">139</a>         assertThat(b.getCapacityUnits(), is(CapacityUnits.RELATIVE));
-<a class="jxr_linenumber" name="L140" href="#L140">140</a>         assertThat(b.getCurrentCapacity(), is(0));
-<a class="jxr_linenumber" name="L141" href="#L141">141</a>         assertThat(b.getMaxCapacity(), is(1));
-<a class="jxr_linenumber" name="L142" href="#L142">142</a>         assertThat(b.getDesignCapacity(), is(1));
-<a class="jxr_linenumber" name="L143" href="#L143">143</a>     }
-<a class="jxr_linenumber" name="L144" href="#L144">144</a> 
-<a class="jxr_linenumber" name="L145" href="#L145">145</a>     @Test
-<a class="jxr_linenumber" name="L146" href="#L146">146</a>     <strong class="jxr_keyword">void</strong> testParseBatteryFieldsVoltMatchesWhenRowDescribesCurrent() {
-<a class="jxr_linenumber" name="L147" href="#L147">147</a>         <em class="jxr_comment">// Some sensors report "volt" without trailing 0 but include "current" in the line text.</em>
-<a class="jxr_linenumber" name="L148" href="#L148">148</a>         List&lt;String&gt; systat = List.of(<span class="jxr_string">"acpibat0.volt 12.00 V (current voltage)"</span>);
-<a class="jxr_linenumber" name="L149" href="#L149">149</a>         BatteryFields b = Systat.parseBatteryFields(<span class="jxr_string">"acpibat0"</span>, systat);
-<a class="jxr_linenumber" name="L150" href="#L150">150</a>         assertThat(b.getVoltage(), is(closeTo(12.0, 1e-9)));
-<a class="jxr_linenumber" name="L151" href="#L151">151</a>     }
-<a class="jxr_linenumber" name="L152" href="#L152">152</a> 
-<a class="jxr_linenumber" name="L153" href="#L153">153</a>     @Test
-<a class="jxr_linenumber" name="L154" href="#L154">154</a>     <strong class="jxr_keyword">void</strong> testListAverageSkipsNaNs() {
-<a class="jxr_linenumber" name="L155" href="#L155">155</a>         assertThat(Systat.listAverage(List.of(10.0, Double.NaN, 20.0)), is(closeTo(15.0, 1e-9)));
-<a class="jxr_linenumber" name="L156" href="#L156">156</a>         assertThat(Systat.listAverage(List.of(Double.NaN, Double.NaN)), is(closeTo(0.0, 1e-9)));
-<a class="jxr_linenumber" name="L157" href="#L157">157</a>         assertThat(Systat.listAverage(Collections.&lt;Double&gt;emptyList()), is(closeTo(0.0, 1e-9)));
-<a class="jxr_linenumber" name="L158" href="#L158">158</a>     }
-<a class="jxr_linenumber" name="L159" href="#L159">159</a> 
-<a class="jxr_linenumber" name="L160" href="#L160">160</a>     @Test
-<a class="jxr_linenumber" name="L161" href="#L161">161</a>     <strong class="jxr_keyword">void</strong> testParseSensorsFanZeroDefaultForNonNumeric() {
-<a class="jxr_linenumber" name="L162" href="#L162">162</a>         <em class="jxr_comment">// Fan row with a non-numeric value should default the parsed RPM to 0 rather than throw.</em>
-<a class="jxr_linenumber" name="L163" href="#L163">163</a>         List&lt;String&gt; systat = List.of(<span class="jxr_string">"it0.fan0 broken RPM"</span>);
-<a class="jxr_linenumber" name="L164" href="#L164">164</a>         Triplet&lt;Double, <strong class="jxr_keyword">int</strong>[], Double&gt; r = Systat.parseSensors(systat);
-<a class="jxr_linenumber" name="L165" href="#L165">165</a>         assertThat(<span class="jxr_string">"one fan parsed"</span>, r.getB().length, is(1));
-<a class="jxr_linenumber" name="L166" href="#L166">166</a>         assertThat(r.getB()[0], is(0));
-<a class="jxr_linenumber" name="L167" href="#L167">167</a>     }
-<a class="jxr_linenumber" name="L168" href="#L168">168</a> }
+<a class="jxr_linenumber" name="L126" href="#L126">126</a>     @Test
+<a class="jxr_linenumber" name="L127" href="#L127">127</a>     <strong class="jxr_keyword">void</strong> testParseBatteryFieldsAmphour() {
+<a class="jxr_linenumber" name="L128" href="#L128">128</a>         List&lt;String&gt; systat = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L129" href="#L129">129</a>                 acpibat0.amphour0 1.50 Ah (remaining capacity)
+<a class="jxr_linenumber" name="L130" href="#L130">130</a>                 acpibat0.amphour1 3.00 Ah (last full capacity)
+<a class="jxr_linenumber" name="L131" href="#L131">131</a>                 acpibat0.amphour2 4.00 Ah (<strong class="jxr_keyword">new</strong> capacity)
+<a class="jxr_linenumber" name="L132" href="#L132">132</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L133" href="#L133">133</a> 
+<a class="jxr_linenumber" name="L134" href="#L134">134</a>         BatteryFields b = Systat.parseBatteryFields(<span class="jxr_string">"acpibat0"</span>, systat);
+<a class="jxr_linenumber" name="L135" href="#L135">135</a>         assertThat(b.getCapacityUnits(), is(CapacityUnits.MAH));
+<a class="jxr_linenumber" name="L136" href="#L136">136</a>         assertThat(b.getCurrentCapacity(), is(1500));
+<a class="jxr_linenumber" name="L137" href="#L137">137</a>         assertThat(b.getMaxCapacity(), is(3000));
+<a class="jxr_linenumber" name="L138" href="#L138">138</a>         assertThat(b.getDesignCapacity(), is(4000));
+<a class="jxr_linenumber" name="L139" href="#L139">139</a>     }
+<a class="jxr_linenumber" name="L140" href="#L140">140</a> 
+<a class="jxr_linenumber" name="L141" href="#L141">141</a>     @Test
+<a class="jxr_linenumber" name="L142" href="#L142">142</a>     <strong class="jxr_keyword">void</strong> testParseBatteryFieldsConvertsDecimalsExactly() {
+<a class="jxr_linenumber" name="L143" href="#L143">143</a>         <em class="jxr_comment">// 2.01 * 1000 is 2009.999... in binary floating point</em>
+<a class="jxr_linenumber" name="L144" href="#L144">144</a>         List&lt;String&gt; systat = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L145" href="#L145">145</a>                 acpibat0.watthour0 2.01 Wh (remaining capacity)
+<a class="jxr_linenumber" name="L146" href="#L146">146</a>                 acpibat0.watthour1 4.02 Wh (last full capacity)
+<a class="jxr_linenumber" name="L147" href="#L147">147</a>                 acpibat0.watthour2 8.04 Wh (design capacity)
+<a class="jxr_linenumber" name="L148" href="#L148">148</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L149" href="#L149">149</a> 
+<a class="jxr_linenumber" name="L150" href="#L150">150</a>         BatteryFields b = Systat.parseBatteryFields(<span class="jxr_string">"acpibat0"</span>, systat);
+<a class="jxr_linenumber" name="L151" href="#L151">151</a>         assertThat(b.getCurrentCapacity(), is(2010));
+<a class="jxr_linenumber" name="L152" href="#L152">152</a>         assertThat(b.getMaxCapacity(), is(4020));
+<a class="jxr_linenumber" name="L153" href="#L153">153</a>         assertThat(b.getDesignCapacity(), is(8040));
+<a class="jxr_linenumber" name="L154" href="#L154">154</a>     }
+<a class="jxr_linenumber" name="L155" href="#L155">155</a> 
+<a class="jxr_linenumber" name="L156" href="#L156">156</a>     @Test
+<a class="jxr_linenumber" name="L157" href="#L157">157</a>     <strong class="jxr_keyword">void</strong> testParseBatteryFieldsDefaultsWhenAbsent() {
+<a class="jxr_linenumber" name="L158" href="#L158">158</a>         BatteryFields b = Systat.parseBatteryFields(<span class="jxr_string">"acpibat0"</span>, Collections.&lt;String&gt;emptyList());
+<a class="jxr_linenumber" name="L159" href="#L159">159</a>         assertThat(b.getVoltage(), is(closeTo(-1.0, 1e-9)));
+<a class="jxr_linenumber" name="L160" href="#L160">160</a>         assertThat(b.getAmperage(), is(closeTo(0.0, 1e-9)));
+<a class="jxr_linenumber" name="L161" href="#L161">161</a>         assertThat(b.getTemperature(), is(closeTo(0.0, 1e-9)));
+<a class="jxr_linenumber" name="L162" href="#L162">162</a>         assertThat(b.getCapacityUnits(), is(CapacityUnits.RELATIVE));
+<a class="jxr_linenumber" name="L163" href="#L163">163</a>         assertThat(b.getCurrentCapacity(), is(0));
+<a class="jxr_linenumber" name="L164" href="#L164">164</a>         assertThat(b.getMaxCapacity(), is(1));
+<a class="jxr_linenumber" name="L165" href="#L165">165</a>         assertThat(b.getDesignCapacity(), is(1));
+<a class="jxr_linenumber" name="L166" href="#L166">166</a>     }
+<a class="jxr_linenumber" name="L167" href="#L167">167</a> 
+<a class="jxr_linenumber" name="L168" href="#L168">168</a>     @Test
+<a class="jxr_linenumber" name="L169" href="#L169">169</a>     <strong class="jxr_keyword">void</strong> testParseBatteryFieldsVoltMatchesWhenRowDescribesCurrent() {
+<a class="jxr_linenumber" name="L170" href="#L170">170</a>         <em class="jxr_comment">// Some sensors report "volt" without trailing 0 but include "current" in the line text.</em>
+<a class="jxr_linenumber" name="L171" href="#L171">171</a>         List&lt;String&gt; systat = List.of(<span class="jxr_string">"acpibat0.volt 12.00 V (current voltage)"</span>);
+<a class="jxr_linenumber" name="L172" href="#L172">172</a>         BatteryFields b = Systat.parseBatteryFields(<span class="jxr_string">"acpibat0"</span>, systat);
+<a class="jxr_linenumber" name="L173" href="#L173">173</a>         assertThat(b.getVoltage(), is(closeTo(12.0, 1e-9)));
+<a class="jxr_linenumber" name="L174" href="#L174">174</a>     }
+<a class="jxr_linenumber" name="L175" href="#L175">175</a> 
+<a class="jxr_linenumber" name="L176" href="#L176">176</a>     @Test
+<a class="jxr_linenumber" name="L177" href="#L177">177</a>     <strong class="jxr_keyword">void</strong> testListAverageSkipsNaNs() {
+<a class="jxr_linenumber" name="L178" href="#L178">178</a>         assertThat(Systat.listAverage(List.of(10.0, Double.NaN, 20.0)), is(closeTo(15.0, 1e-9)));
+<a class="jxr_linenumber" name="L179" href="#L179">179</a>         assertThat(Systat.listAverage(List.of(Double.NaN, Double.NaN)), is(closeTo(0.0, 1e-9)));
+<a class="jxr_linenumber" name="L180" href="#L180">180</a>         assertThat(Systat.listAverage(Collections.&lt;Double&gt;emptyList()), is(closeTo(0.0, 1e-9)));
+<a class="jxr_linenumber" name="L181" href="#L181">181</a>     }
+<a class="jxr_linenumber" name="L182" href="#L182">182</a> 
+<a class="jxr_linenumber" name="L183" href="#L183">183</a>     @Test
+<a class="jxr_linenumber" name="L184" href="#L184">184</a>     <strong class="jxr_keyword">void</strong> testParseSensorsFanZeroDefaultForNonNumeric() {
+<a class="jxr_linenumber" name="L185" href="#L185">185</a>         <em class="jxr_comment">// Fan row with a non-numeric value should default the parsed RPM to 0 rather than throw.</em>
+<a class="jxr_linenumber" name="L186" href="#L186">186</a>         List&lt;String&gt; systat = List.of(<span class="jxr_string">"it0.fan0 broken RPM"</span>);
+<a class="jxr_linenumber" name="L187" href="#L187">187</a>         Triplet&lt;Double, <strong class="jxr_keyword">int</strong>[], Double&gt; r = Systat.parseSensors(systat);
+<a class="jxr_linenumber" name="L188" href="#L188">188</a>         assertThat(<span class="jxr_string">"one fan parsed"</span>, r.getB().length, is(1));
+<a class="jxr_linenumber" name="L189" href="#L189">189</a>         assertThat(r.getB()[0], is(0));
+<a class="jxr_linenumber" name="L190" href="#L190">190</a>     }
+<a class="jxr_linenumber" name="L191" href="#L191">191</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

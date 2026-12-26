@@ -254,197 +254,315 @@
 <a class="jxr_linenumber" name="L246" href="#L246">246</a>         assertThat(LinuxOperatingSystem.filenameToFamily(<span class="jxr_string">"mylinux"</span>), is(<span class="jxr_string">"Mylinux"</span>));
 <a class="jxr_linenumber" name="L247" href="#L247">247</a>     }
 <a class="jxr_linenumber" name="L248" href="#L248">248</a> 
-<a class="jxr_linenumber" name="L249" href="#L249">249</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
-<a class="jxr_linenumber" name="L250" href="#L250">250</a>     <em class="jxr_comment">// readOsRelease — additional branch coverage</em>
-<a class="jxr_linenumber" name="L251" href="#L251">251</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
-<a class="jxr_linenumber" name="L252" href="#L252">252</a> 
-<a class="jxr_linenumber" name="L253" href="#L253">253</a>     @Test
-<a class="jxr_linenumber" name="L254" href="#L254">254</a>     <strong class="jxr_keyword">void</strong> testReadOsReleaseCommaSeparator() {
-<a class="jxr_linenumber" name="L255" href="#L255">255</a>         <em class="jxr_comment">// VERSION uses ", " separator instead of parentheses</em>
-<a class="jxr_linenumber" name="L256" href="#L256">256</a>         List&lt;String&gt; lines = List.of(<span class="jxr_string">"NAME=\&quot;Ubuntu\&quot;"</span>, <span class="jxr_string">"VERSION=\&quot;22.04, Jammy\&quot;"</span>, <span class="jxr_string">"VERSION_ID=\&quot;22.04\&quot;"</span>);
-<a class="jxr_linenumber" name="L257" href="#L257">257</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.readOsRelease(lines);
-<a class="jxr_linenumber" name="L258" href="#L258">258</a>         assertNotNull(result);
-<a class="jxr_linenumber" name="L259" href="#L259">259</a>         assertThat(result.getA(), is(<span class="jxr_string">"Ubuntu"</span>));
-<a class="jxr_linenumber" name="L260" href="#L260">260</a>         assertThat(result.getB(), is(<span class="jxr_string">"22.04"</span>));
-<a class="jxr_linenumber" name="L261" href="#L261">261</a>         assertThat(result.getC(), is(<span class="jxr_string">"Jammy"</span>));
-<a class="jxr_linenumber" name="L262" href="#L262">262</a>     }
-<a class="jxr_linenumber" name="L263" href="#L263">263</a> 
-<a class="jxr_linenumber" name="L264" href="#L264">264</a>     @Test
-<a class="jxr_linenumber" name="L265" href="#L265">265</a>     <strong class="jxr_keyword">void</strong> testReadOsReleaseVersionIdFallback() {
-<a class="jxr_linenumber" name="L266" href="#L266">266</a>         <em class="jxr_comment">// No VERSION= line, falls back to VERSION_ID=</em>
-<a class="jxr_linenumber" name="L267" href="#L267">267</a>         List&lt;String&gt; lines = List.of(<span class="jxr_string">"NAME=\&quot;Alpine Linux\&quot;"</span>, <span class="jxr_string">"VERSION_ID=\&quot;3.18.4\&quot;"</span>);
-<a class="jxr_linenumber" name="L268" href="#L268">268</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.readOsRelease(lines);
-<a class="jxr_linenumber" name="L269" href="#L269">269</a>         assertNotNull(result);
-<a class="jxr_linenumber" name="L270" href="#L270">270</a>         assertThat(result.getA(), is(<span class="jxr_string">"Alpine Linux"</span>));
-<a class="jxr_linenumber" name="L271" href="#L271">271</a>         assertThat(result.getB(), is(<span class="jxr_string">"3.18.4"</span>));
-<a class="jxr_linenumber" name="L272" href="#L272">272</a>         assertThat(result.getC(), is(Constants.UNKNOWN));
-<a class="jxr_linenumber" name="L273" href="#L273">273</a>     }
+<a class="jxr_linenumber" name="L249" href="#L249">249</a>     @Test
+<a class="jxr_linenumber" name="L250" href="#L250">250</a>     <strong class="jxr_keyword">void</strong> testReleaseFilenameToFamily() {
+<a class="jxr_linenumber" name="L251" href="#L251">251</a>         <em class="jxr_comment">// A table entry, every suffix, and a name with no entry</em>
+<a class="jxr_linenumber" name="L252" href="#L252">252</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/redhat-release"</span>), is(<span class="jxr_string">"Red Hat Linux"</span>));
+<a class="jxr_linenumber" name="L253" href="#L253">253</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/debian_version"</span>), is(<span class="jxr_string">"Debian"</span>));
+<a class="jxr_linenumber" name="L254" href="#L254">254</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/slackware-version"</span>), is(<span class="jxr_string">"Slackware"</span>));
+<a class="jxr_linenumber" name="L255" href="#L255">255</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/pld_release"</span>), is(<span class="jxr_string">"PLD"</span>));
+<a class="jxr_linenumber" name="L256" href="#L256">256</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/release"</span>), is(<span class="jxr_string">"Solaris"</span>));
+<a class="jxr_linenumber" name="L257" href="#L257">257</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/issue"</span>), is(<span class="jxr_string">"Unknown"</span>));
+<a class="jxr_linenumber" name="L258" href="#L258">258</a>     }
+<a class="jxr_linenumber" name="L259" href="#L259">259</a> 
+<a class="jxr_linenumber" name="L260" href="#L260">260</a>     @Test
+<a class="jxr_linenumber" name="L261" href="#L261">261</a>     <strong class="jxr_keyword">void</strong> testReleaseFilenameToFamilyMatchesTableKeysAfterStripping() {
+<a class="jxr_linenumber" name="L262" href="#L262">262</a>         <em class="jxr_comment">// The lookup lower-cases the name and strips hyphens, so these rows have to be keyed that way</em>
+<a class="jxr_linenumber" name="L263" href="#L263">263</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/SuSE-release"</span>), is(<span class="jxr_string">"SUSE Linux"</span>));
+<a class="jxr_linenumber" name="L264" href="#L264">264</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/e-smith-release"</span>), is(<span class="jxr_string">"SME Server"</span>));
+<a class="jxr_linenumber" name="L265" href="#L265">265</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/mandrakelinux-release"</span>), is(<span class="jxr_string">"Mandrake"</span>));
+<a class="jxr_linenumber" name="L266" href="#L266">266</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/UnitedLinux-release"</span>), is(<span class="jxr_string">"UnitedLinux"</span>));
+<a class="jxr_linenumber" name="L267" href="#L267">267</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/openwrt_release"</span>), is(<span class="jxr_string">"OpenWrt"</span>));
+<a class="jxr_linenumber" name="L268" href="#L268">268</a>         assertThat(LinuxOperatingSystem.releaseFilenameToFamily(<span class="jxr_string">"/etc/amazon-linux-release"</span>), is(<span class="jxr_string">"Amazon Linux"</span>));
+<a class="jxr_linenumber" name="L269" href="#L269">269</a>     }
+<a class="jxr_linenumber" name="L270" href="#L270">270</a> 
+<a class="jxr_linenumber" name="L271" href="#L271">271</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
+<a class="jxr_linenumber" name="L272" href="#L272">272</a>     <em class="jxr_comment">// readOsRelease — additional branch coverage</em>
+<a class="jxr_linenumber" name="L273" href="#L273">273</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
 <a class="jxr_linenumber" name="L274" href="#L274">274</a> 
 <a class="jxr_linenumber" name="L275" href="#L275">275</a>     @Test
-<a class="jxr_linenumber" name="L276" href="#L276">276</a>     <strong class="jxr_keyword">void</strong> testReadOsReleaseNameAfterVersion() {
-<a class="jxr_linenumber" name="L277" href="#L277">277</a>         <em class="jxr_comment">// NAME= appears after VERSION= to verify order independence</em>
-<a class="jxr_linenumber" name="L278" href="#L278">278</a>         List&lt;String&gt; lines = <span class="jxr_string">""</span><span class="jxr_string">"
-<a class="jxr_linenumber" name="L279" href="#L279">279</a>                 VERSION=<span class="jxr_string">"20.04.6 LTS (Focal Fossa)"</span>
-<a class="jxr_linenumber" name="L280" href="#L280">280</a>                 VERSION_ID=<span class="jxr_string">"20.04"</span>
-<a class="jxr_linenumber" name="L281" href="#L281">281</a>                 NAME=<span class="jxr_string">"Ubuntu"</span>
-<a class="jxr_linenumber" name="L282" href="#L282">282</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
-<a class="jxr_linenumber" name="L283" href="#L283">283</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.readOsRelease(lines);
-<a class="jxr_linenumber" name="L284" href="#L284">284</a>         assertNotNull(result);
-<a class="jxr_linenumber" name="L285" href="#L285">285</a>         assertThat(result.getA(), is(<span class="jxr_string">"Ubuntu"</span>));
-<a class="jxr_linenumber" name="L286" href="#L286">286</a>         assertThat(result.getB(), is(<span class="jxr_string">"20.04.6 LTS"</span>));
-<a class="jxr_linenumber" name="L287" href="#L287">287</a>         assertThat(result.getC(), is(<span class="jxr_string">"Focal Fossa"</span>));
-<a class="jxr_linenumber" name="L288" href="#L288">288</a>     }
-<a class="jxr_linenumber" name="L289" href="#L289">289</a> 
-<a class="jxr_linenumber" name="L290" href="#L290">290</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
-<a class="jxr_linenumber" name="L291" href="#L291">291</a>     <em class="jxr_comment">// execLsbRelease — Description with " release " plus explicit Release/Codename</em>
-<a class="jxr_linenumber" name="L292" href="#L292">292</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
-<a class="jxr_linenumber" name="L293" href="#L293">293</a> 
-<a class="jxr_linenumber" name="L294" href="#L294">294</a>     @Test
-<a class="jxr_linenumber" name="L295" href="#L295">295</a>     <strong class="jxr_keyword">void</strong> testExecLsbReleaseDescriptionWithExplicitReleaseCodename() {
-<a class="jxr_linenumber" name="L296" href="#L296">296</a>         <em class="jxr_comment">// When Release:/Codename: lines appear before Description:, the explicit</em>
-<a class="jxr_linenumber" name="L297" href="#L297">297</a>         <em class="jxr_comment">// values are set first. Description's parsed version/codename do not override</em>
-<a class="jxr_linenumber" name="L298" href="#L298">298</a>         <em class="jxr_comment">// because the code only sets them when versionId/codeName are still UNKNOWN.</em>
-<a class="jxr_linenumber" name="L299" href="#L299">299</a>         List&lt;String&gt; lines = <span class="jxr_string">""</span><span class="jxr_string">"
-<a class="jxr_linenumber" name="L300" href="#L300">300</a>                 Distributor ID:\tFedora
-<a class="jxr_linenumber" name="L301" href="#L301">301</a>                 Release:\t39
-<a class="jxr_linenumber" name="L302" href="#L302">302</a>                 Codename:\tThirtyNine
-<a class="jxr_linenumber" name="L303" href="#L303">303</a>                 Description:\tFedora release 38 (Thirty Eight)
+<a class="jxr_linenumber" name="L276" href="#L276">276</a>     <strong class="jxr_keyword">void</strong> testReadOsReleaseCommaSeparator() {
+<a class="jxr_linenumber" name="L277" href="#L277">277</a>         <em class="jxr_comment">// VERSION uses ", " separator instead of parentheses</em>
+<a class="jxr_linenumber" name="L278" href="#L278">278</a>         List&lt;String&gt; lines = List.of(<span class="jxr_string">"NAME=\&quot;Ubuntu\&quot;"</span>, <span class="jxr_string">"VERSION=\&quot;22.04, Jammy\&quot;"</span>, <span class="jxr_string">"VERSION_ID=\&quot;22.04\&quot;"</span>);
+<a class="jxr_linenumber" name="L279" href="#L279">279</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.readOsRelease(lines);
+<a class="jxr_linenumber" name="L280" href="#L280">280</a>         assertNotNull(result);
+<a class="jxr_linenumber" name="L281" href="#L281">281</a>         assertThat(result.getA(), is(<span class="jxr_string">"Ubuntu"</span>));
+<a class="jxr_linenumber" name="L282" href="#L282">282</a>         assertThat(result.getB(), is(<span class="jxr_string">"22.04"</span>));
+<a class="jxr_linenumber" name="L283" href="#L283">283</a>         assertThat(result.getC(), is(<span class="jxr_string">"Jammy"</span>));
+<a class="jxr_linenumber" name="L284" href="#L284">284</a>     }
+<a class="jxr_linenumber" name="L285" href="#L285">285</a> 
+<a class="jxr_linenumber" name="L286" href="#L286">286</a>     @Test
+<a class="jxr_linenumber" name="L287" href="#L287">287</a>     <strong class="jxr_keyword">void</strong> testReadOsReleaseVersionIdFallback() {
+<a class="jxr_linenumber" name="L288" href="#L288">288</a>         <em class="jxr_comment">// No VERSION= line, falls back to VERSION_ID=</em>
+<a class="jxr_linenumber" name="L289" href="#L289">289</a>         List&lt;String&gt; lines = List.of(<span class="jxr_string">"NAME=\&quot;Alpine Linux\&quot;"</span>, <span class="jxr_string">"VERSION_ID=\&quot;3.18.4\&quot;"</span>);
+<a class="jxr_linenumber" name="L290" href="#L290">290</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.readOsRelease(lines);
+<a class="jxr_linenumber" name="L291" href="#L291">291</a>         assertNotNull(result);
+<a class="jxr_linenumber" name="L292" href="#L292">292</a>         assertThat(result.getA(), is(<span class="jxr_string">"Alpine Linux"</span>));
+<a class="jxr_linenumber" name="L293" href="#L293">293</a>         assertThat(result.getB(), is(<span class="jxr_string">"3.18.4"</span>));
+<a class="jxr_linenumber" name="L294" href="#L294">294</a>         assertThat(result.getC(), is(Constants.UNKNOWN));
+<a class="jxr_linenumber" name="L295" href="#L295">295</a>     }
+<a class="jxr_linenumber" name="L296" href="#L296">296</a> 
+<a class="jxr_linenumber" name="L297" href="#L297">297</a>     @Test
+<a class="jxr_linenumber" name="L298" href="#L298">298</a>     <strong class="jxr_keyword">void</strong> testReadOsReleaseNameAfterVersion() {
+<a class="jxr_linenumber" name="L299" href="#L299">299</a>         <em class="jxr_comment">// NAME= appears after VERSION= to verify order independence</em>
+<a class="jxr_linenumber" name="L300" href="#L300">300</a>         List&lt;String&gt; lines = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L301" href="#L301">301</a>                 VERSION=<span class="jxr_string">"20.04.6 LTS (Focal Fossa)"</span>
+<a class="jxr_linenumber" name="L302" href="#L302">302</a>                 VERSION_ID=<span class="jxr_string">"20.04"</span>
+<a class="jxr_linenumber" name="L303" href="#L303">303</a>                 NAME=<span class="jxr_string">"Ubuntu"</span>
 <a class="jxr_linenumber" name="L304" href="#L304">304</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
-<a class="jxr_linenumber" name="L305" href="#L305">305</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.execLsbRelease(lines);
+<a class="jxr_linenumber" name="L305" href="#L305">305</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.readOsRelease(lines);
 <a class="jxr_linenumber" name="L306" href="#L306">306</a>         assertNotNull(result);
-<a class="jxr_linenumber" name="L307" href="#L307">307</a>         assertThat(result.getA(), is(<span class="jxr_string">"Fedora"</span>));
-<a class="jxr_linenumber" name="L308" href="#L308">308</a>         assertThat(result.getB(), is(<span class="jxr_string">"39"</span>));
-<a class="jxr_linenumber" name="L309" href="#L309">309</a>         assertThat(result.getC(), is(<span class="jxr_string">"ThirtyNine"</span>));
+<a class="jxr_linenumber" name="L307" href="#L307">307</a>         assertThat(result.getA(), is(<span class="jxr_string">"Ubuntu"</span>));
+<a class="jxr_linenumber" name="L308" href="#L308">308</a>         assertThat(result.getB(), is(<span class="jxr_string">"20.04.6 LTS"</span>));
+<a class="jxr_linenumber" name="L309" href="#L309">309</a>         assertThat(result.getC(), is(<span class="jxr_string">"Focal Fossa"</span>));
 <a class="jxr_linenumber" name="L310" href="#L310">310</a>     }
 <a class="jxr_linenumber" name="L311" href="#L311">311</a> 
 <a class="jxr_linenumber" name="L312" href="#L312">312</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
-<a class="jxr_linenumber" name="L313" href="#L313">313</a>     <em class="jxr_comment">// readDistribRelease — " VERSION " delimiter</em>
+<a class="jxr_linenumber" name="L313" href="#L313">313</a>     <em class="jxr_comment">// execLsbRelease — Description with " release " plus explicit Release/Codename</em>
 <a class="jxr_linenumber" name="L314" href="#L314">314</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
 <a class="jxr_linenumber" name="L315" href="#L315">315</a> 
 <a class="jxr_linenumber" name="L316" href="#L316">316</a>     @Test
-<a class="jxr_linenumber" name="L317" href="#L317">317</a>     <strong class="jxr_keyword">void</strong> testReadDistribReleaseVersionWithCodename() {
-<a class="jxr_linenumber" name="L318" href="#L318">318</a>         <em class="jxr_comment">// " VERSION " delimiter with a codename in parentheses</em>
-<a class="jxr_linenumber" name="L319" href="#L319">319</a>         List&lt;String&gt; lines = List.of(<span class="jxr_string">"SUSE Linux Enterprise Server VERSION 15 (SP3)"</span>);
-<a class="jxr_linenumber" name="L320" href="#L320">320</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.readDistribRelease(lines);
-<a class="jxr_linenumber" name="L321" href="#L321">321</a>         assertNotNull(result);
-<a class="jxr_linenumber" name="L322" href="#L322">322</a>         assertThat(result.getA(), is(<span class="jxr_string">"SUSE Linux Enterprise Server"</span>));
-<a class="jxr_linenumber" name="L323" href="#L323">323</a>         assertThat(result.getB(), is(<span class="jxr_string">"15"</span>));
-<a class="jxr_linenumber" name="L324" href="#L324">324</a>         assertThat(result.getC(), is(<span class="jxr_string">"SP3"</span>));
-<a class="jxr_linenumber" name="L325" href="#L325">325</a>     }
-<a class="jxr_linenumber" name="L326" href="#L326">326</a> 
-<a class="jxr_linenumber" name="L327" href="#L327">327</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
-<a class="jxr_linenumber" name="L328" href="#L328">328</a>     <em class="jxr_comment">// parseServices — systemctl list-unit-files and /etc/init fallback</em>
-<a class="jxr_linenumber" name="L329" href="#L329">329</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
-<a class="jxr_linenumber" name="L330" href="#L330">330</a> 
-<a class="jxr_linenumber" name="L331" href="#L331">331</a>     @Test
-<a class="jxr_linenumber" name="L332" href="#L332">332</a>     <strong class="jxr_keyword">void</strong> testParseServicesSystemctl() {
-<a class="jxr_linenumber" name="L333" href="#L333">333</a>         <em class="jxr_comment">// Real `systemctl list-unit-files` columns: UNIT FILE, STATE, [VENDOR PRESET]. Only ".service"/"enabled"</em>
-<a class="jxr_linenumber" name="L334" href="#L334">334</a>         <em class="jxr_comment">// rows count; already-running services are dropped by full name or short (last dotted segment) name.</em>
-<a class="jxr_linenumber" name="L335" href="#L335">335</a>         List&lt;String&gt; systemctl = <span class="jxr_string">""</span><span class="jxr_string">"
-<a class="jxr_linenumber" name="L336" href="#L336">336</a>                 UNIT FILE                              STATE      VENDOR PRESET
-<a class="jxr_linenumber" name="L337" href="#L337">337</a>                 cron.service                           enabled    enabled
-<a class="jxr_linenumber" name="L338" href="#L338">338</a>                 ssh.service                            enabled    enabled
-<a class="jxr_linenumber" name="L339" href="#L339">339</a>                 dbus-org.freedesktop.resolve1.service  enabled    enabled
-<a class="jxr_linenumber" name="L340" href="#L340">340</a>                 bluetooth.service                      disabled   enabled
-<a class="jxr_linenumber" name="L341" href="#L341">341</a> 
-<a class="jxr_linenumber" name="L342" href="#L342">342</a>                 247 unit files listed.
-<a class="jxr_linenumber" name="L343" href="#L343">343</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
-<a class="jxr_linenumber" name="L344" href="#L344">344</a>         Set&lt;String&gt; running = <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;(List.of(<span class="jxr_string">"ssh"</span>, <span class="jxr_string">"resolve1"</span>));
-<a class="jxr_linenumber" name="L345" href="#L345">345</a>         List&lt;OSService&gt; services = LinuxOperatingSystem.parseServices(systemctl, running, <span class="jxr_string">"/nonexistent-init-dir"</span>,
-<a class="jxr_linenumber" name="L346" href="#L346">346</a>                 <span class="jxr_string">"/nonexistent-init.d-dir"</span>);
-<a class="jxr_linenumber" name="L347" href="#L347">347</a>         <em class="jxr_comment">// ssh (full-name match) and resolve1 (short-name match) deduped; bluetooth disabled; only cron remains</em>
-<a class="jxr_linenumber" name="L348" href="#L348">348</a>         assertThat(services, hasSize(1));
-<a class="jxr_linenumber" name="L349" href="#L349">349</a>         assertThat(services.get(0).getName(), is(<span class="jxr_string">"cron"</span>));
-<a class="jxr_linenumber" name="L350" href="#L350">350</a>         assertThat(services.get(0).getState(), is(State.STOPPED));
-<a class="jxr_linenumber" name="L351" href="#L351">351</a>         <em class="jxr_comment">// systemctl produced a service, so the init-dir fallback (nonexistent path) is not consulted</em>
-<a class="jxr_linenumber" name="L352" href="#L352">352</a>     }
-<a class="jxr_linenumber" name="L353" href="#L353">353</a> 
-<a class="jxr_linenumber" name="L354" href="#L354">354</a>     @Test
-<a class="jxr_linenumber" name="L355" href="#L355">355</a>     <strong class="jxr_keyword">void</strong> testParseServicesSystemctlFoundSuppressesFallback(@TempDir Path initDir) <strong class="jxr_keyword">throws</strong> IOException {
-<a class="jxr_linenumber" name="L356" href="#L356">356</a>         <em class="jxr_comment">// The only enabled unit is already running, so no stopped service is emitted -- but systemctl DID produce</em>
-<a class="jxr_linenumber" name="L357" href="#L357">357</a>         <em class="jxr_comment">// output, so the /etc/init fallback must not run even though a .conf job is present in the init dir</em>
-<a class="jxr_linenumber" name="L358" href="#L358">358</a>         Files.writeString(initDir.resolve(<span class="jxr_string">"tty1.conf"</span>), <span class="jxr_string">"start on runlevel\n"</span>);
-<a class="jxr_linenumber" name="L359" href="#L359">359</a>         List&lt;String&gt; systemctl = List.of(<span class="jxr_string">"UNIT FILE          STATE      VENDOR PRESET"</span>,
-<a class="jxr_linenumber" name="L360" href="#L360">360</a>                 <span class="jxr_string">"ssh.service        enabled    enabled"</span>);
-<a class="jxr_linenumber" name="L361" href="#L361">361</a>         Set&lt;String&gt; running = <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;(List.of(<span class="jxr_string">"ssh"</span>));
-<a class="jxr_linenumber" name="L362" href="#L362">362</a>         List&lt;OSService&gt; services = LinuxOperatingSystem.parseServices(systemctl, running, initDir.toString(),
-<a class="jxr_linenumber" name="L363" href="#L363">363</a>                 initDir.toString());
-<a class="jxr_linenumber" name="L364" href="#L364">364</a>         assertThat(services, is(empty()));
-<a class="jxr_linenumber" name="L365" href="#L365">365</a>     }
-<a class="jxr_linenumber" name="L366" href="#L366">366</a> 
-<a class="jxr_linenumber" name="L367" href="#L367">367</a>     @Test
-<a class="jxr_linenumber" name="L368" href="#L368">368</a>     <strong class="jxr_keyword">void</strong> testParseServicesInitFallback(@TempDir Path initDir) <strong class="jxr_keyword">throws</strong> IOException {
-<a class="jxr_linenumber" name="L369" href="#L369">369</a>         <em class="jxr_comment">// No systemctl services -&gt; scan the init directory for *.conf upstart jobs</em>
-<a class="jxr_linenumber" name="L370" href="#L370">370</a>         Files.writeString(initDir.resolve(<span class="jxr_string">"tty1.conf"</span>), <span class="jxr_string">"start on runlevel\n"</span>);
-<a class="jxr_linenumber" name="L371" href="#L371">371</a>         Files.writeString(initDir.resolve(<span class="jxr_string">"ssh.conf"</span>), <span class="jxr_string">"start on runlevel\n"</span>);
-<a class="jxr_linenumber" name="L372" href="#L372">372</a>         Files.writeString(initDir.resolve(<span class="jxr_string">"README.txt"</span>), <span class="jxr_string">"not a job\n"</span>);
-<a class="jxr_linenumber" name="L373" href="#L373">373</a>         Set&lt;String&gt; running = <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;(List.of(<span class="jxr_string">"ssh"</span>));
-<a class="jxr_linenumber" name="L374" href="#L374">374</a>         List&lt;OSService&gt; services = LinuxOperatingSystem.parseServices(Collections.emptyList(), running,
-<a class="jxr_linenumber" name="L375" href="#L375">375</a>                 initDir.toString(), initDir.resolve(<span class="jxr_string">"no-init.d"</span>).toString());
-<a class="jxr_linenumber" name="L376" href="#L376">376</a>         <em class="jxr_comment">// ssh.conf deduped against running, README.txt is not a .conf; only tty1 remains</em>
-<a class="jxr_linenumber" name="L377" href="#L377">377</a>         assertThat(services, hasSize(1));
-<a class="jxr_linenumber" name="L378" href="#L378">378</a>         assertThat(services.get(0).getName(), is(<span class="jxr_string">"tty1"</span>));
-<a class="jxr_linenumber" name="L379" href="#L379">379</a>         assertThat(services.get(0).getState(), is(State.STOPPED));
-<a class="jxr_linenumber" name="L380" href="#L380">380</a>     }
-<a class="jxr_linenumber" name="L381" href="#L381">381</a> 
-<a class="jxr_linenumber" name="L382" href="#L382">382</a>     @Test
-<a class="jxr_linenumber" name="L383" href="#L383">383</a>     <strong class="jxr_keyword">void</strong> testParseServicesInitDirMissing(@TempDir Path tempDir) {
-<a class="jxr_linenumber" name="L384" href="#L384">384</a>         <em class="jxr_comment">// No systemctl services and a nonexistent init directory -&gt; empty list (error logged)</em>
-<a class="jxr_linenumber" name="L385" href="#L385">385</a>         List&lt;OSService&gt; services = LinuxOperatingSystem.parseServices(Collections.emptyList(), <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;(),
-<a class="jxr_linenumber" name="L386" href="#L386">386</a>                 tempDir.resolve(<span class="jxr_string">"does-not-exist"</span>).toString(), tempDir.resolve(<span class="jxr_string">"does-not-exist.d"</span>).toString());
-<a class="jxr_linenumber" name="L387" href="#L387">387</a>         assertThat(services, is(empty()));
-<a class="jxr_linenumber" name="L388" href="#L388">388</a>     }
-<a class="jxr_linenumber" name="L389" href="#L389">389</a> 
-<a class="jxr_linenumber" name="L390" href="#L390">390</a>     @Test
-<a class="jxr_linenumber" name="L391" href="#L391">391</a>     <em class="jxr_comment">// A file's executable bit is not settable through java.io.File on Windows</em>
-<a class="jxr_linenumber" name="L392" href="#L392">392</a>     @DisabledOnOs(OS.WINDOWS)
-<a class="jxr_linenumber" name="L393" href="#L393">393</a>     <strong class="jxr_keyword">void</strong> testParseServicesInitdFallback(@TempDir Path tempDir) <strong class="jxr_keyword">throws</strong> IOException {
-<a class="jxr_linenumber" name="L394" href="#L394">394</a>         <em class="jxr_comment">// OpenRC (Alpine) and SysV keep executable service scripts in /etc/init.d</em>
-<a class="jxr_linenumber" name="L395" href="#L395">395</a>         Path initd = Files.createDirectories(tempDir.resolve(<span class="jxr_string">"init.d"</span>));
-<a class="jxr_linenumber" name="L396" href="#L396">396</a>         <strong class="jxr_keyword">for</strong> (String script : List.of(<span class="jxr_string">"sshd"</span>, <span class="jxr_string">"crond"</span>, <span class="jxr_string">"networking"</span>)) {
-<a class="jxr_linenumber" name="L397" href="#L397">397</a>             Path p = initd.resolve(script);
-<a class="jxr_linenumber" name="L398" href="#L398">398</a>             Files.writeString(p, <span class="jxr_string">"#!/sbin/openrc-run\n"</span>);
-<a class="jxr_linenumber" name="L399" href="#L399">399</a>             assertThat(p.toFile().setExecutable(<strong class="jxr_keyword">true</strong>), is(<strong class="jxr_keyword">true</strong>));
-<a class="jxr_linenumber" name="L400" href="#L400">400</a>         }
-<a class="jxr_linenumber" name="L401" href="#L401">401</a>         <em class="jxr_comment">// RHEL's helper library is not executable, and dotfiles are dependency caches</em>
-<a class="jxr_linenumber" name="L402" href="#L402">402</a>         Files.writeString(initd.resolve(<span class="jxr_string">"functions"</span>), <span class="jxr_string">"# sourced\n"</span>);
-<a class="jxr_linenumber" name="L403" href="#L403">403</a>         Files.writeString(initd.resolve(<span class="jxr_string">".depend.boot"</span>), <span class="jxr_string">""</span>);
-<a class="jxr_linenumber" name="L404" href="#L404">404</a>         Path upstart = Files.createDirectories(tempDir.resolve(<span class="jxr_string">"init"</span>));
-<a class="jxr_linenumber" name="L405" href="#L405">405</a>         <em class="jxr_comment">// An Upstart job of the same name as a script is the same service</em>
-<a class="jxr_linenumber" name="L406" href="#L406">406</a>         Files.writeString(upstart.resolve(<span class="jxr_string">"networking.conf"</span>), <span class="jxr_string">"start on runlevel\n"</span>);
-<a class="jxr_linenumber" name="L407" href="#L407">407</a>         Set&lt;String&gt; running = <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;(List.of(<span class="jxr_string">"sshd"</span>));
-<a class="jxr_linenumber" name="L408" href="#L408">408</a>         List&lt;OSService&gt; services = LinuxOperatingSystem.parseServices(Collections.emptyList(), running,
-<a class="jxr_linenumber" name="L409" href="#L409">409</a>                 upstart.toString(), initd.toString());
-<a class="jxr_linenumber" name="L410" href="#L410">410</a>         assertThat(services.stream().map(OSService::getName).sorted().toList(), is(List.of(<span class="jxr_string">"crond"</span>, <span class="jxr_string">"networking"</span>)));
-<a class="jxr_linenumber" name="L411" href="#L411">411</a>     }
-<a class="jxr_linenumber" name="L412" href="#L412">412</a> 
-<a class="jxr_linenumber" name="L413" href="#L413">413</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
-<a class="jxr_linenumber" name="L414" href="#L414">414</a>     <em class="jxr_comment">// getReleaseFilename — /etc scan for *-release / *-version files</em>
-<a class="jxr_linenumber" name="L415" href="#L415">415</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
-<a class="jxr_linenumber" name="L416" href="#L416">416</a> 
-<a class="jxr_linenumber" name="L417" href="#L417">417</a>     @Test
-<a class="jxr_linenumber" name="L418" href="#L418">418</a>     <strong class="jxr_keyword">void</strong> testGetReleaseFilenameMatchesDistribFile(@TempDir Path etc) <strong class="jxr_keyword">throws</strong> IOException {
-<a class="jxr_linenumber" name="L419" href="#L419">419</a>         Files.writeString(etc.resolve(<span class="jxr_string">"redhat-release"</span>), <span class="jxr_string">"CentOS release 7\n"</span>);
-<a class="jxr_linenumber" name="L420" href="#L420">420</a>         assertThat(LinuxOperatingSystem.getReleaseFilename(etc.toString()),
-<a class="jxr_linenumber" name="L421" href="#L421">421</a>                 is(etc.resolve(<span class="jxr_string">"redhat-release"</span>).toString()));
-<a class="jxr_linenumber" name="L422" href="#L422">422</a>     }
-<a class="jxr_linenumber" name="L423" href="#L423">423</a> 
-<a class="jxr_linenumber" name="L424" href="#L424">424</a>     @Test
-<a class="jxr_linenumber" name="L425" href="#L425">425</a>     <strong class="jxr_keyword">void</strong> testGetReleaseFilenameSkipsExcludedThenReleaseFallback(@TempDir Path etc) <strong class="jxr_keyword">throws</strong> IOException {
-<a class="jxr_linenumber" name="L426" href="#L426">426</a>         <em class="jxr_comment">// os-release/lsb-release/system-release are handled elsewhere and excluded from the scan; with only those</em>
-<a class="jxr_linenumber" name="L427" href="#L427">427</a>         <em class="jxr_comment">// present the scan falls back to the "release" file (Solaris-style) when it exists</em>
-<a class="jxr_linenumber" name="L428" href="#L428">428</a>         Files.writeString(etc.resolve(<span class="jxr_string">"os-release"</span>), <span class="jxr_string">"NAME=Ubuntu\n"</span>);
-<a class="jxr_linenumber" name="L429" href="#L429">429</a>         Files.writeString(etc.resolve(<span class="jxr_string">"lsb-release"</span>), <span class="jxr_string">"DISTRIB_ID=Ubuntu\n"</span>);
-<a class="jxr_linenumber" name="L430" href="#L430">430</a>         Files.writeString(etc.resolve(<span class="jxr_string">"release"</span>), <span class="jxr_string">"Solaris\n"</span>);
-<a class="jxr_linenumber" name="L431" href="#L431">431</a>         assertThat(LinuxOperatingSystem.getReleaseFilename(etc.toString()), is(etc.resolve(<span class="jxr_string">"release"</span>).toString()));
-<a class="jxr_linenumber" name="L432" href="#L432">432</a>     }
-<a class="jxr_linenumber" name="L433" href="#L433">433</a> 
-<a class="jxr_linenumber" name="L434" href="#L434">434</a>     @Test
-<a class="jxr_linenumber" name="L435" href="#L435">435</a>     <strong class="jxr_keyword">void</strong> testGetReleaseFilenameIssueFallback(@TempDir Path etc) {
-<a class="jxr_linenumber" name="L436" href="#L436">436</a>         <em class="jxr_comment">// No matching *-release files and no "release" file -&gt; fall back to the "issue" path</em>
-<a class="jxr_linenumber" name="L437" href="#L437">437</a>         assertThat(LinuxOperatingSystem.getReleaseFilename(etc.toString()), is(etc.resolve(<span class="jxr_string">"issue"</span>).toString()));
-<a class="jxr_linenumber" name="L438" href="#L438">438</a>     }
-<a class="jxr_linenumber" name="L439" href="#L439">439</a> }
+<a class="jxr_linenumber" name="L317" href="#L317">317</a>     <strong class="jxr_keyword">void</strong> testExecLsbReleaseDescriptionWithExplicitReleaseCodename() {
+<a class="jxr_linenumber" name="L318" href="#L318">318</a>         <em class="jxr_comment">// When Release:/Codename: lines appear before Description:, the explicit</em>
+<a class="jxr_linenumber" name="L319" href="#L319">319</a>         <em class="jxr_comment">// values are set first. Description's parsed version/codename do not override</em>
+<a class="jxr_linenumber" name="L320" href="#L320">320</a>         <em class="jxr_comment">// because the code only sets them when versionId/codeName are still UNKNOWN.</em>
+<a class="jxr_linenumber" name="L321" href="#L321">321</a>         List&lt;String&gt; lines = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L322" href="#L322">322</a>                 Distributor ID:\tFedora
+<a class="jxr_linenumber" name="L323" href="#L323">323</a>                 Release:\t39
+<a class="jxr_linenumber" name="L324" href="#L324">324</a>                 Codename:\tThirtyNine
+<a class="jxr_linenumber" name="L325" href="#L325">325</a>                 Description:\tFedora release 38 (Thirty Eight)
+<a class="jxr_linenumber" name="L326" href="#L326">326</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L327" href="#L327">327</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.execLsbRelease(lines);
+<a class="jxr_linenumber" name="L328" href="#L328">328</a>         assertNotNull(result);
+<a class="jxr_linenumber" name="L329" href="#L329">329</a>         assertThat(result.getA(), is(<span class="jxr_string">"Fedora"</span>));
+<a class="jxr_linenumber" name="L330" href="#L330">330</a>         assertThat(result.getB(), is(<span class="jxr_string">"39"</span>));
+<a class="jxr_linenumber" name="L331" href="#L331">331</a>         assertThat(result.getC(), is(<span class="jxr_string">"ThirtyNine"</span>));
+<a class="jxr_linenumber" name="L332" href="#L332">332</a>     }
+<a class="jxr_linenumber" name="L333" href="#L333">333</a> 
+<a class="jxr_linenumber" name="L334" href="#L334">334</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
+<a class="jxr_linenumber" name="L335" href="#L335">335</a>     <em class="jxr_comment">// readDistribRelease — " VERSION " delimiter</em>
+<a class="jxr_linenumber" name="L336" href="#L336">336</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
+<a class="jxr_linenumber" name="L337" href="#L337">337</a> 
+<a class="jxr_linenumber" name="L338" href="#L338">338</a>     @Test
+<a class="jxr_linenumber" name="L339" href="#L339">339</a>     <strong class="jxr_keyword">void</strong> testReadDistribReleaseVersionWithCodename() {
+<a class="jxr_linenumber" name="L340" href="#L340">340</a>         <em class="jxr_comment">// " VERSION " delimiter with a codename in parentheses</em>
+<a class="jxr_linenumber" name="L341" href="#L341">341</a>         List&lt;String&gt; lines = List.of(<span class="jxr_string">"SUSE Linux Enterprise Server VERSION 15 (SP3)"</span>);
+<a class="jxr_linenumber" name="L342" href="#L342">342</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.readDistribRelease(lines);
+<a class="jxr_linenumber" name="L343" href="#L343">343</a>         assertNotNull(result);
+<a class="jxr_linenumber" name="L344" href="#L344">344</a>         assertThat(result.getA(), is(<span class="jxr_string">"SUSE Linux Enterprise Server"</span>));
+<a class="jxr_linenumber" name="L345" href="#L345">345</a>         assertThat(result.getB(), is(<span class="jxr_string">"15"</span>));
+<a class="jxr_linenumber" name="L346" href="#L346">346</a>         assertThat(result.getC(), is(<span class="jxr_string">"SP3"</span>));
+<a class="jxr_linenumber" name="L347" href="#L347">347</a>     }
+<a class="jxr_linenumber" name="L348" href="#L348">348</a> 
+<a class="jxr_linenumber" name="L349" href="#L349">349</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
+<a class="jxr_linenumber" name="L350" href="#L350">350</a>     <em class="jxr_comment">// parseServices — systemctl list-unit-files and /etc/init fallback</em>
+<a class="jxr_linenumber" name="L351" href="#L351">351</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
+<a class="jxr_linenumber" name="L352" href="#L352">352</a> 
+<a class="jxr_linenumber" name="L353" href="#L353">353</a>     @Test
+<a class="jxr_linenumber" name="L354" href="#L354">354</a>     <strong class="jxr_keyword">void</strong> testParseServicesSystemctl() {
+<a class="jxr_linenumber" name="L355" href="#L355">355</a>         <em class="jxr_comment">// Real `systemctl list-unit-files` columns: UNIT FILE, STATE, [VENDOR PRESET]. Only ".service"/"enabled"</em>
+<a class="jxr_linenumber" name="L356" href="#L356">356</a>         <em class="jxr_comment">// rows count; already-running services are dropped by full name or short (last dotted segment) name.</em>
+<a class="jxr_linenumber" name="L357" href="#L357">357</a>         List&lt;String&gt; systemctl = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L358" href="#L358">358</a>                 UNIT FILE                              STATE      VENDOR PRESET
+<a class="jxr_linenumber" name="L359" href="#L359">359</a>                 cron.service                           enabled    enabled
+<a class="jxr_linenumber" name="L360" href="#L360">360</a>                 ssh.service                            enabled    enabled
+<a class="jxr_linenumber" name="L361" href="#L361">361</a>                 dbus-org.freedesktop.resolve1.service  enabled    enabled
+<a class="jxr_linenumber" name="L362" href="#L362">362</a>                 bluetooth.service                      disabled   enabled
+<a class="jxr_linenumber" name="L363" href="#L363">363</a> 
+<a class="jxr_linenumber" name="L364" href="#L364">364</a>                 247 unit files listed.
+<a class="jxr_linenumber" name="L365" href="#L365">365</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L366" href="#L366">366</a>         Set&lt;String&gt; running = <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;(List.of(<span class="jxr_string">"ssh"</span>, <span class="jxr_string">"resolve1"</span>));
+<a class="jxr_linenumber" name="L367" href="#L367">367</a>         List&lt;OSService&gt; services = LinuxOperatingSystem.parseServices(systemctl, running, <span class="jxr_string">"/nonexistent-init-dir"</span>,
+<a class="jxr_linenumber" name="L368" href="#L368">368</a>                 <span class="jxr_string">"/nonexistent-init.d-dir"</span>);
+<a class="jxr_linenumber" name="L369" href="#L369">369</a>         <em class="jxr_comment">// ssh (full-name match) and resolve1 (short-name match) deduped; bluetooth disabled; only cron remains</em>
+<a class="jxr_linenumber" name="L370" href="#L370">370</a>         assertThat(services, hasSize(1));
+<a class="jxr_linenumber" name="L371" href="#L371">371</a>         assertThat(services.get(0).getName(), is(<span class="jxr_string">"cron"</span>));
+<a class="jxr_linenumber" name="L372" href="#L372">372</a>         assertThat(services.get(0).getState(), is(State.STOPPED));
+<a class="jxr_linenumber" name="L373" href="#L373">373</a>         <em class="jxr_comment">// systemctl produced a service, so the init-dir fallback (nonexistent path) is not consulted</em>
+<a class="jxr_linenumber" name="L374" href="#L374">374</a>     }
+<a class="jxr_linenumber" name="L375" href="#L375">375</a> 
+<a class="jxr_linenumber" name="L376" href="#L376">376</a>     @Test
+<a class="jxr_linenumber" name="L377" href="#L377">377</a>     <strong class="jxr_keyword">void</strong> testParseServicesSystemctlFoundSuppressesFallback(@TempDir Path initDir) <strong class="jxr_keyword">throws</strong> IOException {
+<a class="jxr_linenumber" name="L378" href="#L378">378</a>         <em class="jxr_comment">// The only enabled unit is already running, so no stopped service is emitted -- but systemctl DID produce</em>
+<a class="jxr_linenumber" name="L379" href="#L379">379</a>         <em class="jxr_comment">// output, so the /etc/init fallback must not run even though a .conf job is present in the init dir</em>
+<a class="jxr_linenumber" name="L380" href="#L380">380</a>         Files.writeString(initDir.resolve(<span class="jxr_string">"tty1.conf"</span>), <span class="jxr_string">"start on runlevel\n"</span>);
+<a class="jxr_linenumber" name="L381" href="#L381">381</a>         List&lt;String&gt; systemctl = List.of(<span class="jxr_string">"UNIT FILE          STATE      VENDOR PRESET"</span>,
+<a class="jxr_linenumber" name="L382" href="#L382">382</a>                 <span class="jxr_string">"ssh.service        enabled    enabled"</span>);
+<a class="jxr_linenumber" name="L383" href="#L383">383</a>         Set&lt;String&gt; running = <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;(List.of(<span class="jxr_string">"ssh"</span>));
+<a class="jxr_linenumber" name="L384" href="#L384">384</a>         List&lt;OSService&gt; services = LinuxOperatingSystem.parseServices(systemctl, running, initDir.toString(),
+<a class="jxr_linenumber" name="L385" href="#L385">385</a>                 initDir.toString());
+<a class="jxr_linenumber" name="L386" href="#L386">386</a>         assertThat(services, is(empty()));
+<a class="jxr_linenumber" name="L387" href="#L387">387</a>     }
+<a class="jxr_linenumber" name="L388" href="#L388">388</a> 
+<a class="jxr_linenumber" name="L389" href="#L389">389</a>     @Test
+<a class="jxr_linenumber" name="L390" href="#L390">390</a>     <strong class="jxr_keyword">void</strong> testParseServicesInitFallback(@TempDir Path initDir) <strong class="jxr_keyword">throws</strong> IOException {
+<a class="jxr_linenumber" name="L391" href="#L391">391</a>         <em class="jxr_comment">// No systemctl services -&gt; scan the init directory for *.conf upstart jobs</em>
+<a class="jxr_linenumber" name="L392" href="#L392">392</a>         Files.writeString(initDir.resolve(<span class="jxr_string">"tty1.conf"</span>), <span class="jxr_string">"start on runlevel\n"</span>);
+<a class="jxr_linenumber" name="L393" href="#L393">393</a>         Files.writeString(initDir.resolve(<span class="jxr_string">"ssh.conf"</span>), <span class="jxr_string">"start on runlevel\n"</span>);
+<a class="jxr_linenumber" name="L394" href="#L394">394</a>         Files.writeString(initDir.resolve(<span class="jxr_string">"README.txt"</span>), <span class="jxr_string">"not a job\n"</span>);
+<a class="jxr_linenumber" name="L395" href="#L395">395</a>         Set&lt;String&gt; running = <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;(List.of(<span class="jxr_string">"ssh"</span>));
+<a class="jxr_linenumber" name="L396" href="#L396">396</a>         List&lt;OSService&gt; services = LinuxOperatingSystem.parseServices(Collections.emptyList(), running,
+<a class="jxr_linenumber" name="L397" href="#L397">397</a>                 initDir.toString(), initDir.resolve(<span class="jxr_string">"no-init.d"</span>).toString());
+<a class="jxr_linenumber" name="L398" href="#L398">398</a>         <em class="jxr_comment">// ssh.conf deduped against running, README.txt is not a .conf; only tty1 remains</em>
+<a class="jxr_linenumber" name="L399" href="#L399">399</a>         assertThat(services, hasSize(1));
+<a class="jxr_linenumber" name="L400" href="#L400">400</a>         assertThat(services.get(0).getName(), is(<span class="jxr_string">"tty1"</span>));
+<a class="jxr_linenumber" name="L401" href="#L401">401</a>         assertThat(services.get(0).getState(), is(State.STOPPED));
+<a class="jxr_linenumber" name="L402" href="#L402">402</a>     }
+<a class="jxr_linenumber" name="L403" href="#L403">403</a> 
+<a class="jxr_linenumber" name="L404" href="#L404">404</a>     @Test
+<a class="jxr_linenumber" name="L405" href="#L405">405</a>     <strong class="jxr_keyword">void</strong> testParseServicesInitDirMissing(@TempDir Path tempDir) {
+<a class="jxr_linenumber" name="L406" href="#L406">406</a>         <em class="jxr_comment">// No systemctl services and a nonexistent init directory -&gt; empty list (error logged)</em>
+<a class="jxr_linenumber" name="L407" href="#L407">407</a>         List&lt;OSService&gt; services = LinuxOperatingSystem.parseServices(Collections.emptyList(), <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;(),
+<a class="jxr_linenumber" name="L408" href="#L408">408</a>                 tempDir.resolve(<span class="jxr_string">"does-not-exist"</span>).toString(), tempDir.resolve(<span class="jxr_string">"does-not-exist.d"</span>).toString());
+<a class="jxr_linenumber" name="L409" href="#L409">409</a>         assertThat(services, is(empty()));
+<a class="jxr_linenumber" name="L410" href="#L410">410</a>     }
+<a class="jxr_linenumber" name="L411" href="#L411">411</a> 
+<a class="jxr_linenumber" name="L412" href="#L412">412</a>     @Test
+<a class="jxr_linenumber" name="L413" href="#L413">413</a>     <em class="jxr_comment">// A file's executable bit is not settable through java.io.File on Windows</em>
+<a class="jxr_linenumber" name="L414" href="#L414">414</a>     @DisabledOnOs(OS.WINDOWS)
+<a class="jxr_linenumber" name="L415" href="#L415">415</a>     <strong class="jxr_keyword">void</strong> testParseServicesInitdFallback(@TempDir Path tempDir) <strong class="jxr_keyword">throws</strong> IOException {
+<a class="jxr_linenumber" name="L416" href="#L416">416</a>         <em class="jxr_comment">// OpenRC (Alpine) and SysV keep executable service scripts in /etc/init.d</em>
+<a class="jxr_linenumber" name="L417" href="#L417">417</a>         Path initd = Files.createDirectories(tempDir.resolve(<span class="jxr_string">"init.d"</span>));
+<a class="jxr_linenumber" name="L418" href="#L418">418</a>         <strong class="jxr_keyword">for</strong> (String script : List.of(<span class="jxr_string">"sshd"</span>, <span class="jxr_string">"crond"</span>, <span class="jxr_string">"networking"</span>)) {
+<a class="jxr_linenumber" name="L419" href="#L419">419</a>             Path p = initd.resolve(script);
+<a class="jxr_linenumber" name="L420" href="#L420">420</a>             Files.writeString(p, <span class="jxr_string">"#!/sbin/openrc-run\n"</span>);
+<a class="jxr_linenumber" name="L421" href="#L421">421</a>             assertThat(p.toFile().setExecutable(<strong class="jxr_keyword">true</strong>), is(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L422" href="#L422">422</a>         }
+<a class="jxr_linenumber" name="L423" href="#L423">423</a>         <em class="jxr_comment">// RHEL's helper library is not executable, and dotfiles are dependency caches</em>
+<a class="jxr_linenumber" name="L424" href="#L424">424</a>         Files.writeString(initd.resolve(<span class="jxr_string">"functions"</span>), <span class="jxr_string">"# sourced\n"</span>);
+<a class="jxr_linenumber" name="L425" href="#L425">425</a>         Files.writeString(initd.resolve(<span class="jxr_string">".depend.boot"</span>), <span class="jxr_string">""</span>);
+<a class="jxr_linenumber" name="L426" href="#L426">426</a>         Path upstart = Files.createDirectories(tempDir.resolve(<span class="jxr_string">"init"</span>));
+<a class="jxr_linenumber" name="L427" href="#L427">427</a>         <em class="jxr_comment">// An Upstart job of the same name as a script is the same service</em>
+<a class="jxr_linenumber" name="L428" href="#L428">428</a>         Files.writeString(upstart.resolve(<span class="jxr_string">"networking.conf"</span>), <span class="jxr_string">"start on runlevel\n"</span>);
+<a class="jxr_linenumber" name="L429" href="#L429">429</a>         Set&lt;String&gt; running = <strong class="jxr_keyword">new</strong> HashSet&lt;&gt;(List.of(<span class="jxr_string">"sshd"</span>));
+<a class="jxr_linenumber" name="L430" href="#L430">430</a>         List&lt;OSService&gt; services = LinuxOperatingSystem.parseServices(Collections.emptyList(), running,
+<a class="jxr_linenumber" name="L431" href="#L431">431</a>                 upstart.toString(), initd.toString());
+<a class="jxr_linenumber" name="L432" href="#L432">432</a>         assertThat(services.stream().map(OSService::getName).sorted().toList(), is(List.of(<span class="jxr_string">"crond"</span>, <span class="jxr_string">"networking"</span>)));
+<a class="jxr_linenumber" name="L433" href="#L433">433</a>     }
+<a class="jxr_linenumber" name="L434" href="#L434">434</a> 
+<a class="jxr_linenumber" name="L435" href="#L435">435</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
+<a class="jxr_linenumber" name="L436" href="#L436">436</a>     <em class="jxr_comment">// lsb_release -a and /etc/lsb-release — a Description with " release " overrides the family in either order</em>
+<a class="jxr_linenumber" name="L437" href="#L437">437</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
+<a class="jxr_linenumber" name="L438" href="#L438">438</a> 
+<a class="jxr_linenumber" name="L439" href="#L439">439</a>     @Test
+<a class="jxr_linenumber" name="L440" href="#L440">440</a>     <strong class="jxr_keyword">void</strong> testExecLsbReleaseDescriptionAfterDistributorIdOverridesFamily() {
+<a class="jxr_linenumber" name="L441" href="#L441">441</a>         <em class="jxr_comment">// lsb_release -a on RHEL 7 prints Distributor ID before Description</em>
+<a class="jxr_linenumber" name="L442" href="#L442">442</a>         List&lt;String&gt; lines = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L443" href="#L443">443</a>                 LSB Version:\t:core-4.1-amd64:core-4.1-noarch
+<a class="jxr_linenumber" name="L444" href="#L444">444</a>                 Distributor ID:\tRedHatEnterpriseServer
+<a class="jxr_linenumber" name="L445" href="#L445">445</a>                 Description:\tRed Hat Enterprise Linux Server release 7.9 (Maipo)
+<a class="jxr_linenumber" name="L446" href="#L446">446</a>                 Release:\t7.9
+<a class="jxr_linenumber" name="L447" href="#L447">447</a>                 Codename:\tMaipo
+<a class="jxr_linenumber" name="L448" href="#L448">448</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L449" href="#L449">449</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.execLsbRelease(lines);
+<a class="jxr_linenumber" name="L450" href="#L450">450</a>         assertNotNull(result);
+<a class="jxr_linenumber" name="L451" href="#L451">451</a>         assertThat(result.getA(), is(<span class="jxr_string">"Red Hat Enterprise Linux Server"</span>));
+<a class="jxr_linenumber" name="L452" href="#L452">452</a>         assertThat(result.getB(), is(<span class="jxr_string">"7.9"</span>));
+<a class="jxr_linenumber" name="L453" href="#L453">453</a>         assertThat(result.getC(), is(<span class="jxr_string">"Maipo"</span>));
+<a class="jxr_linenumber" name="L454" href="#L454">454</a>     }
+<a class="jxr_linenumber" name="L455" href="#L455">455</a> 
+<a class="jxr_linenumber" name="L456" href="#L456">456</a>     @Test
+<a class="jxr_linenumber" name="L457" href="#L457">457</a>     <strong class="jxr_keyword">void</strong> testExecLsbReleaseDescriptionBeforeDistributorIdKeepsFamily() {
+<a class="jxr_linenumber" name="L458" href="#L458">458</a>         List&lt;String&gt; lines = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L459" href="#L459">459</a>                 Description:\tRed Hat Enterprise Linux Server release 7.9 (Maipo)
+<a class="jxr_linenumber" name="L460" href="#L460">460</a>                 Distributor ID:\tRedHatEnterpriseServer
+<a class="jxr_linenumber" name="L461" href="#L461">461</a>                 Release:\t7.9
+<a class="jxr_linenumber" name="L462" href="#L462">462</a>                 Codename:\tMaipo
+<a class="jxr_linenumber" name="L463" href="#L463">463</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L464" href="#L464">464</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.execLsbRelease(lines);
+<a class="jxr_linenumber" name="L465" href="#L465">465</a>         assertNotNull(result);
+<a class="jxr_linenumber" name="L466" href="#L466">466</a>         assertThat(result.getA(), is(<span class="jxr_string">"Red Hat Enterprise Linux Server"</span>));
+<a class="jxr_linenumber" name="L467" href="#L467">467</a>         assertThat(result.getB(), is(<span class="jxr_string">"7.9"</span>));
+<a class="jxr_linenumber" name="L468" href="#L468">468</a>         assertThat(result.getC(), is(<span class="jxr_string">"Maipo"</span>));
+<a class="jxr_linenumber" name="L469" href="#L469">469</a>     }
+<a class="jxr_linenumber" name="L470" href="#L470">470</a> 
+<a class="jxr_linenumber" name="L471" href="#L471">471</a>     @Test
+<a class="jxr_linenumber" name="L472" href="#L472">472</a>     <strong class="jxr_keyword">void</strong> testReadLsbReleaseDescriptionAfterOtherFieldsOverridesFamily() {
+<a class="jxr_linenumber" name="L473" href="#L473">473</a>         <em class="jxr_comment">// /etc/lsb-release lists DISTRIB_DESCRIPTION last. The explicit release and codename still win, and only the</em>
+<a class="jxr_linenumber" name="L474" href="#L474">474</a>         <em class="jxr_comment">// family comes from the description</em>
+<a class="jxr_linenumber" name="L475" href="#L475">475</a>         List&lt;String&gt; lines = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L476" href="#L476">476</a>                 DISTRIB_ID=CentOS
+<a class="jxr_linenumber" name="L477" href="#L477">477</a>                 DISTRIB_RELEASE=7.9.2009
+<a class="jxr_linenumber" name="L478" href="#L478">478</a>                 DISTRIB_CODENAME=Core
+<a class="jxr_linenumber" name="L479" href="#L479">479</a>                 DISTRIB_DESCRIPTION=<span class="jxr_string">"CentOS Linux release 7 (Seven)"</span>
+<a class="jxr_linenumber" name="L480" href="#L480">480</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L481" href="#L481">481</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.readLsbRelease(lines);
+<a class="jxr_linenumber" name="L482" href="#L482">482</a>         assertNotNull(result);
+<a class="jxr_linenumber" name="L483" href="#L483">483</a>         assertThat(result.getA(), is(<span class="jxr_string">"CentOS Linux"</span>));
+<a class="jxr_linenumber" name="L484" href="#L484">484</a>         assertThat(result.getB(), is(<span class="jxr_string">"7.9.2009"</span>));
+<a class="jxr_linenumber" name="L485" href="#L485">485</a>         assertThat(result.getC(), is(<span class="jxr_string">"Core"</span>));
+<a class="jxr_linenumber" name="L486" href="#L486">486</a>     }
+<a class="jxr_linenumber" name="L487" href="#L487">487</a> 
+<a class="jxr_linenumber" name="L488" href="#L488">488</a>     @Test
+<a class="jxr_linenumber" name="L489" href="#L489">489</a>     <strong class="jxr_keyword">void</strong> testReadLsbReleaseDescriptionFirstIgnoresLaterFields() {
+<a class="jxr_linenumber" name="L490" href="#L490">490</a>         List&lt;String&gt; lines = <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L491" href="#L491">491</a>                 DISTRIB_DESCRIPTION=<span class="jxr_string">"CentOS Linux release 7.9.2009 (Core)"</span>
+<a class="jxr_linenumber" name="L492" href="#L492">492</a>                 DISTRIB_ID=CentOS
+<a class="jxr_linenumber" name="L493" href="#L493">493</a>                 DISTRIB_RELEASE=7
+<a class="jxr_linenumber" name="L494" href="#L494">494</a>                 DISTRIB_CODENAME=Seven
+<a class="jxr_linenumber" name="L495" href="#L495">495</a>                 <span class="jxr_string">""</span><span class="jxr_string">".lines().toList();
+<a class="jxr_linenumber" name="L496" href="#L496">496</a>         Triplet&lt;String, String, String&gt; result = LinuxOperatingSystem.readLsbRelease(lines);
+<a class="jxr_linenumber" name="L497" href="#L497">497</a>         assertNotNull(result);
+<a class="jxr_linenumber" name="L498" href="#L498">498</a>         assertThat(result.getA(), is(<span class="jxr_string">"CentOS Linux"</span>));
+<a class="jxr_linenumber" name="L499" href="#L499">499</a>         assertThat(result.getB(), is(<span class="jxr_string">"7.9.2009"</span>));
+<a class="jxr_linenumber" name="L500" href="#L500">500</a>         assertThat(result.getC(), is(<span class="jxr_string">"Core"</span>));
+<a class="jxr_linenumber" name="L501" href="#L501">501</a>     }
+<a class="jxr_linenumber" name="L502" href="#L502">502</a> 
+<a class="jxr_linenumber" name="L503" href="#L503">503</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
+<a class="jxr_linenumber" name="L504" href="#L504">504</a>     <em class="jxr_comment">// getReleaseFilename — /etc scan for *-release / *-version files</em>
+<a class="jxr_linenumber" name="L505" href="#L505">505</a>     <em class="jxr_comment">// -------------------------------------------------------------------------</em>
+<a class="jxr_linenumber" name="L506" href="#L506">506</a> 
+<a class="jxr_linenumber" name="L507" href="#L507">507</a>     @Test
+<a class="jxr_linenumber" name="L508" href="#L508">508</a>     <strong class="jxr_keyword">void</strong> testGetReleaseFilenameMatchesDistribFile(@TempDir Path etc) <strong class="jxr_keyword">throws</strong> IOException {
+<a class="jxr_linenumber" name="L509" href="#L509">509</a>         Files.writeString(etc.resolve(<span class="jxr_string">"redhat-release"</span>), <span class="jxr_string">"CentOS release 7\n"</span>);
+<a class="jxr_linenumber" name="L510" href="#L510">510</a>         assertThat(LinuxOperatingSystem.getReleaseFilename(etc.toString()),
+<a class="jxr_linenumber" name="L511" href="#L511">511</a>                 is(etc.resolve(<span class="jxr_string">"redhat-release"</span>).toString()));
+<a class="jxr_linenumber" name="L512" href="#L512">512</a>     }
+<a class="jxr_linenumber" name="L513" href="#L513">513</a> 
+<a class="jxr_linenumber" name="L514" href="#L514">514</a>     @Test
+<a class="jxr_linenumber" name="L515" href="#L515">515</a>     <strong class="jxr_keyword">void</strong> testGetReleaseFilenameSkipsExcludedThenReleaseFallback(@TempDir Path etc) <strong class="jxr_keyword">throws</strong> IOException {
+<a class="jxr_linenumber" name="L516" href="#L516">516</a>         <em class="jxr_comment">// os-release/lsb-release/system-release are handled elsewhere and excluded from the scan; with only those</em>
+<a class="jxr_linenumber" name="L517" href="#L517">517</a>         <em class="jxr_comment">// present the scan falls back to the "release" file (Solaris-style) when it exists</em>
+<a class="jxr_linenumber" name="L518" href="#L518">518</a>         Files.writeString(etc.resolve(<span class="jxr_string">"os-release"</span>), <span class="jxr_string">"NAME=Ubuntu\n"</span>);
+<a class="jxr_linenumber" name="L519" href="#L519">519</a>         Files.writeString(etc.resolve(<span class="jxr_string">"lsb-release"</span>), <span class="jxr_string">"DISTRIB_ID=Ubuntu\n"</span>);
+<a class="jxr_linenumber" name="L520" href="#L520">520</a>         Files.writeString(etc.resolve(<span class="jxr_string">"release"</span>), <span class="jxr_string">"Solaris\n"</span>);
+<a class="jxr_linenumber" name="L521" href="#L521">521</a>         assertThat(LinuxOperatingSystem.getReleaseFilename(etc.toString()), is(etc.resolve(<span class="jxr_string">"release"</span>).toString()));
+<a class="jxr_linenumber" name="L522" href="#L522">522</a>     }
+<a class="jxr_linenumber" name="L523" href="#L523">523</a> 
+<a class="jxr_linenumber" name="L524" href="#L524">524</a>     @Test
+<a class="jxr_linenumber" name="L525" href="#L525">525</a>     <strong class="jxr_keyword">void</strong> testGetReleaseFilenameIssueFallback(@TempDir Path etc) {
+<a class="jxr_linenumber" name="L526" href="#L526">526</a>         <em class="jxr_comment">// No matching *-release files and no "release" file -&gt; fall back to the "issue" path</em>
+<a class="jxr_linenumber" name="L527" href="#L527">527</a>         assertThat(LinuxOperatingSystem.getReleaseFilename(etc.toString()), is(etc.resolve(<span class="jxr_string">"issue"</span>).toString()));
+<a class="jxr_linenumber" name="L528" href="#L528">528</a>     }
+<a class="jxr_linenumber" name="L529" href="#L529">529</a> 
+<a class="jxr_linenumber" name="L530" href="#L530">530</a>     @Test
+<a class="jxr_linenumber" name="L531" href="#L531">531</a>     <strong class="jxr_keyword">void</strong> testGetReleaseFilenameMatchesEverySuffix(@TempDir Path tempDir) <strong class="jxr_keyword">throws</strong> IOException {
+<a class="jxr_linenumber" name="L532" href="#L532">532</a>         <strong class="jxr_keyword">for</strong> (String name : List.of(<span class="jxr_string">"arch-release"</span>, <span class="jxr_string">"slackware-version"</span>, <span class="jxr_string">"pld_release"</span>, <span class="jxr_string">"debian_version"</span>)) {
+<a class="jxr_linenumber" name="L533" href="#L533">533</a>             Path etc = Files.createDirectory(tempDir.resolve(name + <span class="jxr_string">".d"</span>));
+<a class="jxr_linenumber" name="L534" href="#L534">534</a>             Files.writeString(etc.resolve(name), <span class="jxr_string">"x\n"</span>);
+<a class="jxr_linenumber" name="L535" href="#L535">535</a>             assertThat(name, LinuxOperatingSystem.getReleaseFilename(etc.toString()), is(etc.resolve(name).toString()));
+<a class="jxr_linenumber" name="L536" href="#L536">536</a>         }
+<a class="jxr_linenumber" name="L537" href="#L537">537</a>     }
+<a class="jxr_linenumber" name="L538" href="#L538">538</a> 
+<a class="jxr_linenumber" name="L539" href="#L539">539</a>     @Test
+<a class="jxr_linenumber" name="L540" href="#L540">540</a>     <strong class="jxr_keyword">void</strong> testGetReleaseFilenameIgnoresOtherNames(@TempDir Path etc) <strong class="jxr_keyword">throws</strong> IOException {
+<a class="jxr_linenumber" name="L541" href="#L541">541</a>         <em class="jxr_comment">// Neither the suffix in the middle of a name nor a different separator counts</em>
+<a class="jxr_linenumber" name="L542" href="#L542">542</a>         <strong class="jxr_keyword">for</strong> (String name : List.of(<span class="jxr_string">"release-notes"</span>, <span class="jxr_string">"hostname"</span>, <span class="jxr_string">"os-release.bak"</span>, <span class="jxr_string">"redhatrelease"</span>)) {
+<a class="jxr_linenumber" name="L543" href="#L543">543</a>             Files.writeString(etc.resolve(name), <span class="jxr_string">"x\n"</span>);
+<a class="jxr_linenumber" name="L544" href="#L544">544</a>         }
+<a class="jxr_linenumber" name="L545" href="#L545">545</a>         assertThat(LinuxOperatingSystem.getReleaseFilename(etc.toString()), is(etc.resolve(<span class="jxr_string">"issue"</span>).toString()));
+<a class="jxr_linenumber" name="L546" href="#L546">546</a>     }
+<a class="jxr_linenumber" name="L547" href="#L547">547</a> 
+<a class="jxr_linenumber" name="L548" href="#L548">548</a>     @Test
+<a class="jxr_linenumber" name="L549" href="#L549">549</a>     <strong class="jxr_keyword">void</strong> testGetReleaseFilenameOnlyExcludesExactNames(@TempDir Path tempDir) <strong class="jxr_keyword">throws</strong> IOException {
+<a class="jxr_linenumber" name="L550" href="#L550">550</a>         <em class="jxr_comment">// centos-release ends in "os-release" but is a distribution file</em>
+<a class="jxr_linenumber" name="L551" href="#L551">551</a>         Path etc = Files.createDirectory(tempDir.resolve(<span class="jxr_string">"etc"</span>));
+<a class="jxr_linenumber" name="L552" href="#L552">552</a>         Files.writeString(etc.resolve(<span class="jxr_string">"os-release"</span>), <span class="jxr_string">"NAME=x\n"</span>);
+<a class="jxr_linenumber" name="L553" href="#L553">553</a>         Files.writeString(etc.resolve(<span class="jxr_string">"centos-release"</span>), <span class="jxr_string">"x\n"</span>);
+<a class="jxr_linenumber" name="L554" href="#L554">554</a>         assertThat(LinuxOperatingSystem.getReleaseFilename(etc.toString()),
+<a class="jxr_linenumber" name="L555" href="#L555">555</a>                 is(etc.resolve(<span class="jxr_string">"centos-release"</span>).toString()));
+<a class="jxr_linenumber" name="L556" href="#L556">556</a>     }
+<a class="jxr_linenumber" name="L557" href="#L557">557</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

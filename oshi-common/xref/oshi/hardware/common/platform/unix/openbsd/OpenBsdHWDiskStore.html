@@ -134,7 +134,7 @@
 <a class="jxr_linenumber" name="L126" href="#L126">126</a>                 <strong class="jxr_keyword">this</strong>.writeBytes = ParseUtil.parseMultipliedToLongs(split[2]);
 <a class="jxr_linenumber" name="L127" href="#L127">127</a>                 <strong class="jxr_keyword">this</strong>.reads = (<strong class="jxr_keyword">long</strong>) ParseUtil.parseDoubleOrDefault(split[3], 0d);
 <a class="jxr_linenumber" name="L128" href="#L128">128</a>                 <strong class="jxr_keyword">this</strong>.writes = (<strong class="jxr_keyword">long</strong>) ParseUtil.parseDoubleOrDefault(split[4], 0d);
-<a class="jxr_linenumber" name="L129" href="#L129">129</a>                 <strong class="jxr_keyword">this</strong>.transferTime = (<strong class="jxr_keyword">long</strong>) (ParseUtil.parseDoubleOrDefault(split[5], 0d) * 1000);
+<a class="jxr_linenumber" name="L129" href="#L129">129</a>                 <strong class="jxr_keyword">this</strong>.transferTime = ParseUtil.multiplyDecimal(split[5], 1000, 0L);
 <a class="jxr_linenumber" name="L130" href="#L130">130</a>                 <strong class="jxr_keyword">this</strong>.timeStamp = now;
 <a class="jxr_linenumber" name="L131" href="#L131">131</a>             }
 <a class="jxr_linenumber" name="L132" href="#L132">132</a>         }

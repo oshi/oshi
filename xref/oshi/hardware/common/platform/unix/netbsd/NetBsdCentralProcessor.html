@@ -376,19 +376,29 @@
 <a class="jxr_linenumber" name="L368" href="#L368">368</a> <em class="jxr_javadoccomment">     * @return the load averages for 1, 5, and 15 minutes, truncated to {@code nelem}; -1 for any not available</em>
 <a class="jxr_linenumber" name="L369" href="#L369">369</a> <em class="jxr_javadoccomment">     */</em>
 <a class="jxr_linenumber" name="L370" href="#L370">370</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">double</strong>[] queryLoadAverage(<strong class="jxr_keyword">int</strong> nelem) {
-<a class="jxr_linenumber" name="L371" href="#L371">371</a>         <strong class="jxr_keyword">double</strong>[] average = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[nelem];
-<a class="jxr_linenumber" name="L372" href="#L372">372</a>         Arrays.fill(average, -1d);
-<a class="jxr_linenumber" name="L373" href="#L373">373</a>         <em class="jxr_comment">// Parse "vm.loadavg: 1.59 0.47 0.18"</em>
-<a class="jxr_linenumber" name="L374" href="#L374">374</a>         String loadavg = ExecutingCommand.getFirstAnswer(<span class="jxr_string">"sysctl -n vm.loadavg"</span>);
-<a class="jxr_linenumber" name="L375" href="#L375">375</a>         <strong class="jxr_keyword">if</strong> (!loadavg.isEmpty()) {
-<a class="jxr_linenumber" name="L376" href="#L376">376</a>             String[] loads = ParseUtil.whitespaces.split(loadavg.trim(), -1);
-<a class="jxr_linenumber" name="L377" href="#L377">377</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; nelem &amp;&amp; i &lt; loads.length; i++) {
-<a class="jxr_linenumber" name="L378" href="#L378">378</a>                 average[i] = ParseUtil.parseDoubleOrDefault(loads[i], -1d);
-<a class="jxr_linenumber" name="L379" href="#L379">379</a>             }
-<a class="jxr_linenumber" name="L380" href="#L380">380</a>         }
-<a class="jxr_linenumber" name="L381" href="#L381">381</a>         <strong class="jxr_keyword">return</strong> average;
-<a class="jxr_linenumber" name="L382" href="#L382">382</a>     }
-<a class="jxr_linenumber" name="L383" href="#L383">383</a> }
+<a class="jxr_linenumber" name="L371" href="#L371">371</a>         <strong class="jxr_keyword">return</strong> parseLoadAverage(ExecutingCommand.getFirstAnswer(<span class="jxr_string">"sysctl -n vm.loadavg"</span>), nelem);
+<a class="jxr_linenumber" name="L372" href="#L372">372</a>     }
+<a class="jxr_linenumber" name="L373" href="#L373">373</a> 
+<a class="jxr_linenumber" name="L374" href="#L374">374</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L375" href="#L375">375</a> <em class="jxr_javadoccomment">     * Parses the output of {@code sysctl -n vm.loadavg}, the three load averages separated by spaces, such as</em>
+<a class="jxr_linenumber" name="L376" href="#L376">376</a> <em class="jxr_javadoccomment">     * {@code 0.07 0.11 0.08}. Package-private for testing.</em>
+<a class="jxr_linenumber" name="L377" href="#L377">377</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L378" href="#L378">378</a> <em class="jxr_javadoccomment">     * @param loadavg the output</em>
+<a class="jxr_linenumber" name="L379" href="#L379">379</a> <em class="jxr_javadoccomment">     * @param nelem   Number of elements to return</em>
+<a class="jxr_linenumber" name="L380" href="#L380">380</a> <em class="jxr_javadoccomment">     * @return the load averages for 1, 5, and 15 minutes, truncated to {@code nelem}; -1 for any not available</em>
+<a class="jxr_linenumber" name="L381" href="#L381">381</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L382" href="#L382">382</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">double</strong>[] parseLoadAverage(String loadavg, <strong class="jxr_keyword">int</strong> nelem) {
+<a class="jxr_linenumber" name="L383" href="#L383">383</a>         <strong class="jxr_keyword">double</strong>[] average = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[nelem];
+<a class="jxr_linenumber" name="L384" href="#L384">384</a>         Arrays.fill(average, -1d);
+<a class="jxr_linenumber" name="L385" href="#L385">385</a>         <strong class="jxr_keyword">if</strong> (!loadavg.isEmpty()) {
+<a class="jxr_linenumber" name="L386" href="#L386">386</a>             String[] loads = ParseUtil.whitespaces.split(loadavg.trim(), -1);
+<a class="jxr_linenumber" name="L387" href="#L387">387</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; nelem &amp;&amp; i &lt; loads.length; i++) {
+<a class="jxr_linenumber" name="L388" href="#L388">388</a>                 average[i] = ParseUtil.parseDoubleOrDefault(loads[i], -1d);
+<a class="jxr_linenumber" name="L389" href="#L389">389</a>             }
+<a class="jxr_linenumber" name="L390" href="#L390">390</a>         }
+<a class="jxr_linenumber" name="L391" href="#L391">391</a>         <strong class="jxr_keyword">return</strong> average;
+<a class="jxr_linenumber" name="L392" href="#L392">392</a>     }
+<a class="jxr_linenumber" name="L393" href="#L393">393</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

@@ -13,576 +13,668 @@
 <a class="jxr_linenumber" name="L5" href="#L5">5</a>   <strong class="jxr_keyword">package</strong> oshi.util;
 <a class="jxr_linenumber" name="L6" href="#L6">6</a>   
 <a class="jxr_linenumber" name="L7" href="#L7">7</a>   <strong class="jxr_keyword">import</strong> java.time.Instant;
-<a class="jxr_linenumber" name="L8" href="#L8">8</a>   <strong class="jxr_keyword">import</strong> java.util.Arrays;
-<a class="jxr_linenumber" name="L9" href="#L9">9</a>   <strong class="jxr_keyword">import</strong> java.util.List;
-<a class="jxr_linenumber" name="L10" href="#L10">10</a>  <strong class="jxr_keyword">import</strong> java.util.Locale;
-<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> java.util.Map.Entry;
-<a class="jxr_linenumber" name="L12" href="#L12">12</a>  <strong class="jxr_keyword">import</strong> java.util.Optional;
-<a class="jxr_linenumber" name="L13" href="#L13">13</a>  <strong class="jxr_keyword">import</strong> java.util.stream.Collectors;
-<a class="jxr_linenumber" name="L14" href="#L14">14</a>  
-<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.BluetoothDevice;
-<a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.CentralProcessor;
-<a class="jxr_linenumber" name="L17" href="#L17">17</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.CentralProcessor.PhysicalProcessor;
-<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.CentralProcessor.ProcessorCache;
-<a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.CentralProcessor.TickType;
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.ComputerSystem;
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.Display;
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.GlobalMemory;
-<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.GraphicsCard;
-<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.HWDiskStore;
-<a class="jxr_linenumber" name="L25" href="#L25">25</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.HWPartition;
-<a class="jxr_linenumber" name="L26" href="#L26">26</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.HardwareAbstractionLayer;
-<a class="jxr_linenumber" name="L27" href="#L27">27</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.LogicalVolumeGroup;
-<a class="jxr_linenumber" name="L28" href="#L28">28</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.NetworkIF;
-<a class="jxr_linenumber" name="L29" href="#L29">29</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.PhysicalMemory;
-<a class="jxr_linenumber" name="L30" href="#L30">30</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.PowerSource;
-<a class="jxr_linenumber" name="L31" href="#L31">31</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.Printer;
-<a class="jxr_linenumber" name="L32" href="#L32">32</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.Sensors;
-<a class="jxr_linenumber" name="L33" href="#L33">33</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.SoundCard;
-<a class="jxr_linenumber" name="L34" href="#L34">34</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.UsbDevice;
-<a class="jxr_linenumber" name="L35" href="#L35">35</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.VirtualMemory;
-<a class="jxr_linenumber" name="L36" href="#L36">36</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.ApplicationInfo;
-<a class="jxr_linenumber" name="L37" href="#L37">37</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.AvailableUpdates;
-<a class="jxr_linenumber" name="L38" href="#L38">38</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.CgroupInfo;
-<a class="jxr_linenumber" name="L39" href="#L39">39</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.FileSystem;
-<a class="jxr_linenumber" name="L40" href="#L40">40</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.InternetProtocolStats;
-<a class="jxr_linenumber" name="L41" href="#L41">41</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.NetworkParams;
-<a class="jxr_linenumber" name="L42" href="#L42">42</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OSFileStore;
-<a class="jxr_linenumber" name="L43" href="#L43">43</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OSProcess;
-<a class="jxr_linenumber" name="L44" href="#L44">44</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OSService;
-<a class="jxr_linenumber" name="L45" href="#L45">45</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OSSession;
-<a class="jxr_linenumber" name="L46" href="#L46">46</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OperatingSystem;
-<a class="jxr_linenumber" name="L47" href="#L47">47</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OperatingSystem.ProcessFiltering;
-<a class="jxr_linenumber" name="L48" href="#L48">48</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OperatingSystem.ProcessSorting;
-<a class="jxr_linenumber" name="L49" href="#L49">49</a>  
-<a class="jxr_linenumber" name="L50" href="#L50">50</a>  <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L51" href="#L51">51</a>  <em class="jxr_javadoccomment"> * Static helper methods for printing OSHI system information, shared across test modules.</em>
-<a class="jxr_linenumber" name="L52" href="#L52">52</a>  <em class="jxr_javadoccomment"> */</em>
-<a class="jxr_linenumber" name="L53" href="#L53">53</a>  <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">class</strong> <a name="SystemInfoHelper" href="../../oshi/util/SystemInfoHelper.html#SystemInfoHelper">SystemInfoHelper</a> {
-<a class="jxr_linenumber" name="L54" href="#L54">54</a>  
-<a class="jxr_linenumber" name="L55" href="#L55">55</a>      <strong class="jxr_keyword">private</strong> <a name="SystemInfoHelper" href="../../oshi/util/SystemInfoHelper.html#SystemInfoHelper">SystemInfoHelper</a>() {
-<a class="jxr_linenumber" name="L56" href="#L56">56</a>      }
-<a class="jxr_linenumber" name="L57" href="#L57">57</a>  
-<a class="jxr_linenumber" name="L58" href="#L58">58</a>      <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L59" href="#L59">59</a>  <em class="jxr_javadoccomment">     * Prints Operating System information to the output lines.</em>
-<a class="jxr_linenumber" name="L60" href="#L60">60</a>  <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L61" href="#L61">61</a>  <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L62" href="#L62">62</a>  <em class="jxr_javadoccomment">     * @param os    the os</em>
-<a class="jxr_linenumber" name="L63" href="#L63">63</a>  <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L64" href="#L64">64</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printOperatingSystem(List&lt;String&gt; lines, <strong class="jxr_keyword">final</strong> <a name="OperatingSystem" href="../../oshi/software/os/OperatingSystem.html#OperatingSystem">OperatingSystem</a> os) {
-<a class="jxr_linenumber" name="L65" href="#L65">65</a>          lines.add(String.valueOf(os));
-<a class="jxr_linenumber" name="L66" href="#L66">66</a>          lines.add(<span class="jxr_string">"Booted: "</span> + Instant.ofEpochSecond(os.getSystemBootTime()));
-<a class="jxr_linenumber" name="L67" href="#L67">67</a>          lines.add(<span class="jxr_string">"Uptime: "</span> + FormatUtil.formatElapsedSecs(os.getSystemUptime()));
-<a class="jxr_linenumber" name="L68" href="#L68">68</a>          lines.add(<span class="jxr_string">"Running with"</span> + (os.isElevated() ? <span class="jxr_string">""</span> : <span class="jxr_string">"out"</span>) + <span class="jxr_string">" elevated permissions."</span>);
-<a class="jxr_linenumber" name="L69" href="#L69">69</a>          lines.add(<span class="jxr_string">"Sessions:"</span>);
-<a class="jxr_linenumber" name="L70" href="#L70">70</a>          <strong class="jxr_keyword">for</strong> (<a name="OSSession" href="../../oshi/software/os/OSSession.html#OSSession">OSSession</a> s : os.getSessions()) {
-<a class="jxr_linenumber" name="L71" href="#L71">71</a>              lines.add(<span class="jxr_string">" "</span> + s.toString());
-<a class="jxr_linenumber" name="L72" href="#L72">72</a>          }
-<a class="jxr_linenumber" name="L73" href="#L73">73</a>          <a name="CgroupInfo" href="../../oshi/software/os/CgroupInfo.html#CgroupInfo">CgroupInfo</a> cgroup = os.getCgroupInfo();
-<a class="jxr_linenumber" name="L74" href="#L74">74</a>          <strong class="jxr_keyword">if</strong> (cgroup.isContainerized()) {
-<a class="jxr_linenumber" name="L75" href="#L75">75</a>              lines.add(<span class="jxr_string">"Container: cgroup v"</span> + cgroup.getVersion());
-<a class="jxr_linenumber" name="L76" href="#L76">76</a>              lines.add(<span class="jxr_string">" CPU quota: "</span>
-<a class="jxr_linenumber" name="L77" href="#L77">77</a>                      + (cgroup.getCpuQuota() == CgroupInfo.UNLIMITED ? <span class="jxr_string">"unlimited"</span> : cgroup.getCpuQuota() + <span class="jxr_string">" us"</span>));
-<a class="jxr_linenumber" name="L78" href="#L78">78</a>              lines.add(<span class="jxr_string">" Effective CPUs: "</span> + (cgroup.getEffectiveCpus() == CgroupInfo.UNLIMITED_CPUS ? <span class="jxr_string">"unlimited"</span>
-<a class="jxr_linenumber" name="L79" href="#L79">79</a>                      : String.format(Locale.ROOT, <span class="jxr_string">"%.2f"</span>, cgroup.getEffectiveCpus())));
-<a class="jxr_linenumber" name="L80" href="#L80">80</a>              lines.add(<span class="jxr_string">" Memory limit: "</span> + (cgroup.getMemoryLimit() == CgroupInfo.UNLIMITED_MEMORY ? <span class="jxr_string">"unlimited"</span>
-<a class="jxr_linenumber" name="L81" href="#L81">81</a>                      : FormatUtil.formatBytes(cgroup.getMemoryLimit())));
-<a class="jxr_linenumber" name="L82" href="#L82">82</a>              lines.add(<span class="jxr_string">" Memory usage: "</span> + FormatUtil.formatBytes(cgroup.getMemoryUsage()));
-<a class="jxr_linenumber" name="L83" href="#L83">83</a>              lines.add(<span class="jxr_string">" PID limit: "</span>
-<a class="jxr_linenumber" name="L84" href="#L84">84</a>                      + (cgroup.getPidLimit() == CgroupInfo.UNLIMITED ? <span class="jxr_string">"unlimited"</span> : cgroup.getPidLimit()));
-<a class="jxr_linenumber" name="L85" href="#L85">85</a>              lines.add(<span class="jxr_string">" PID current: "</span> + cgroup.getPidCurrent());
-<a class="jxr_linenumber" name="L86" href="#L86">86</a>          }
-<a class="jxr_linenumber" name="L87" href="#L87">87</a>      }
+<a class="jxr_linenumber" name="L8" href="#L8">8</a>   <strong class="jxr_keyword">import</strong> java.util.ArrayList;
+<a class="jxr_linenumber" name="L9" href="#L9">9</a>   <strong class="jxr_keyword">import</strong> java.util.Arrays;
+<a class="jxr_linenumber" name="L10" href="#L10">10</a>  <strong class="jxr_keyword">import</strong> java.util.List;
+<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> java.util.Locale;
+<a class="jxr_linenumber" name="L12" href="#L12">12</a>  <strong class="jxr_keyword">import</strong> java.util.Map.Entry;
+<a class="jxr_linenumber" name="L13" href="#L13">13</a>  <strong class="jxr_keyword">import</strong> java.util.Optional;
+<a class="jxr_linenumber" name="L14" href="#L14">14</a>  <strong class="jxr_keyword">import</strong> java.util.function.Consumer;
+<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> java.util.stream.Collectors;
+<a class="jxr_linenumber" name="L16" href="#L16">16</a>  
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.BluetoothDevice;
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.CentralProcessor;
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.CentralProcessor.PhysicalProcessor;
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.CentralProcessor.ProcessorCache;
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.CentralProcessor.TickType;
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.ComputerSystem;
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.Display;
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.GlobalMemory;
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.GraphicsCard;
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.HWDiskStore;
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.HWPartition;
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.HardwareAbstractionLayer;
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.LogicalVolumeGroup;
+<a class="jxr_linenumber" name="L30" href="#L30">30</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.NetworkIF;
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.PhysicalMemory;
+<a class="jxr_linenumber" name="L32" href="#L32">32</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.PowerSource;
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.Printer;
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.Sensors;
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.SoundCard;
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.UsbDevice;
+<a class="jxr_linenumber" name="L37" href="#L37">37</a>  <strong class="jxr_keyword">import</strong> oshi.hardware.VirtualMemory;
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.ApplicationInfo;
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.AvailableUpdates;
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.CgroupInfo;
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.FileSystem;
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.InternetProtocolStats;
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.NetworkParams;
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OSFileStore;
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OSProcess;
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OSService;
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OSSession;
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OperatingSystem;
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OperatingSystem.ProcessFiltering;
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>  <strong class="jxr_keyword">import</strong> oshi.software.os.OperatingSystem.ProcessSorting;
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>  
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>  <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>  <em class="jxr_javadoccomment"> * Static helper methods for printing OSHI system information, shared across test modules.</em>
+<a class="jxr_linenumber" name="L54" href="#L54">54</a>  <em class="jxr_javadoccomment"> */</em>
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>  <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">class</strong> <a name="SystemInfoHelper" href="../../oshi/util/SystemInfoHelper.html#SystemInfoHelper">SystemInfoHelper</a> {
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>  
+<a class="jxr_linenumber" name="L57" href="#L57">57</a>      <strong class="jxr_keyword">private</strong> <a name="SystemInfoHelper" href="../../oshi/util/SystemInfoHelper.html#SystemInfoHelper">SystemInfoHelper</a>() {
+<a class="jxr_linenumber" name="L58" href="#L58">58</a>      }
+<a class="jxr_linenumber" name="L59" href="#L59">59</a>  
+<a class="jxr_linenumber" name="L60" href="#L60">60</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L61" href="#L61">61</a>  <em class="jxr_javadoccomment">     * Builds the full human-readable report of the system: every section the {@code print} methods of this class</em>
+<a class="jxr_linenumber" name="L62" href="#L62">62</a>  <em class="jxr_javadoccomment">     * produce, in a fixed order.</em>
+<a class="jxr_linenumber" name="L63" href="#L63">63</a>  <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L64" href="#L64">64</a>  <em class="jxr_javadoccomment">     * Some sections take seconds to gather, or minutes on an emulated machine, so {@code progress} is told the name of</em>
+<a class="jxr_linenumber" name="L65" href="#L65">65</a>  <em class="jxr_javadoccomment">     * each section as it starts.</em>
+<a class="jxr_linenumber" name="L66" href="#L66">66</a>  <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L67" href="#L67">67</a>  <em class="jxr_javadoccomment">     * @param hal      the hardware abstraction layer</em>
+<a class="jxr_linenumber" name="L68" href="#L68">68</a>  <em class="jxr_javadoccomment">     * @param os       the operating system</em>
+<a class="jxr_linenumber" name="L69" href="#L69">69</a>  <em class="jxr_javadoccomment">     * @param progress receives a short message as each section starts</em>
+<a class="jxr_linenumber" name="L70" href="#L70">70</a>  <em class="jxr_javadoccomment">     * @return the report, one entry per line</em>
+<a class="jxr_linenumber" name="L71" href="#L71">71</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L72" href="#L72">72</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> String buildReport(<a name="HardwareAbstractionLayer" href="../../oshi/hardware/HardwareAbstractionLayer.html#HardwareAbstractionLayer">HardwareAbstractionLayer</a> hal, <a name="OperatingSystem" href="../../oshi/software/os/OperatingSystem.html#OperatingSystem">OperatingSystem</a> os, Consumer&lt;String&gt; progress) {
+<a class="jxr_linenumber" name="L73" href="#L73">73</a>          List&lt;String&gt; lines = <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;();
+<a class="jxr_linenumber" name="L74" href="#L74">74</a>  
+<a class="jxr_linenumber" name="L75" href="#L75">75</a>          printOperatingSystem(lines, os);
+<a class="jxr_linenumber" name="L76" href="#L76">76</a>  
+<a class="jxr_linenumber" name="L77" href="#L77">77</a>          progress.accept(<span class="jxr_string">"Checking Installed Apps..."</span>);
+<a class="jxr_linenumber" name="L78" href="#L78">78</a>          printInstalledApps(lines, os.getInstalledApplications());
+<a class="jxr_linenumber" name="L79" href="#L79">79</a>  
+<a class="jxr_linenumber" name="L80" href="#L80">80</a>          progress.accept(<span class="jxr_string">"Checking Available Updates..."</span>);
+<a class="jxr_linenumber" name="L81" href="#L81">81</a>          printAvailableUpdates(lines, os.getAvailableUpdates());
+<a class="jxr_linenumber" name="L82" href="#L82">82</a>  
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>          progress.accept(<span class="jxr_string">"Checking computer system..."</span>);
+<a class="jxr_linenumber" name="L84" href="#L84">84</a>          printComputerSystem(lines, hal.getComputerSystem());
+<a class="jxr_linenumber" name="L85" href="#L85">85</a>  
+<a class="jxr_linenumber" name="L86" href="#L86">86</a>          progress.accept(<span class="jxr_string">"Checking virtualization..."</span>);
+<a class="jxr_linenumber" name="L87" href="#L87">87</a>          printVirtualization(lines, hal);
 <a class="jxr_linenumber" name="L88" href="#L88">88</a>  
-<a class="jxr_linenumber" name="L89" href="#L89">89</a>      <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L90" href="#L90">90</a>  <em class="jxr_javadoccomment">     * Prints Installed Apps information to the output lines.</em>
-<a class="jxr_linenumber" name="L91" href="#L91">91</a>  <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L92" href="#L92">92</a>  <em class="jxr_javadoccomment">     * @param lines                 the output list</em>
-<a class="jxr_linenumber" name="L93" href="#L93">93</a>  <em class="jxr_javadoccomment">     * @param installedApplications the installedApplications</em>
-<a class="jxr_linenumber" name="L94" href="#L94">94</a>  <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L95" href="#L95">95</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printInstalledApps(List&lt;String&gt; lines, List&lt;ApplicationInfo&gt; installedApplications) {
-<a class="jxr_linenumber" name="L96" href="#L96">96</a>          lines.add(<span class="jxr_string">"Apps: "</span>);
-<a class="jxr_linenumber" name="L97" href="#L97">97</a>          <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; 5 &amp;&amp; i &lt; installedApplications.size(); i++) {
-<a class="jxr_linenumber" name="L98" href="#L98">98</a>              lines.add(<span class="jxr_string">" "</span> + installedApplications.get(i).toString());
-<a class="jxr_linenumber" name="L99" href="#L99">99</a>          }
-<a class="jxr_linenumber" name="L100" href="#L100">100</a>     }
-<a class="jxr_linenumber" name="L101" href="#L101">101</a> 
-<a class="jxr_linenumber" name="L102" href="#L102">102</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L103" href="#L103">103</a> <em class="jxr_javadoccomment">     * Prints the available updates to the output lines: when the system last checked, how many updates there are, and</em>
-<a class="jxr_linenumber" name="L104" href="#L104">104</a> <em class="jxr_javadoccomment">     * the first few.</em>
-<a class="jxr_linenumber" name="L105" href="#L105">105</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L106" href="#L106">106</a> <em class="jxr_javadoccomment">     * @param lines            the output list</em>
-<a class="jxr_linenumber" name="L107" href="#L107">107</a> <em class="jxr_javadoccomment">     * @param availableUpdates the available updates</em>
-<a class="jxr_linenumber" name="L108" href="#L108">108</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L109" href="#L109">109</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printAvailableUpdates(List&lt;String&gt; lines, <a name="AvailableUpdates" href="../../oshi/software/os/AvailableUpdates.html#AvailableUpdates">AvailableUpdates</a> availableUpdates) {
-<a class="jxr_linenumber" name="L110" href="#L110">110</a>         <strong class="jxr_keyword">long</strong> lastChecked = availableUpdates.getLastChecked();
-<a class="jxr_linenumber" name="L111" href="#L111">111</a>         lines.add(<span class="jxr_string">"Available updates: "</span> + availableUpdates.getUpdates().size() + <span class="jxr_string">" (last checked: "</span>
-<a class="jxr_linenumber" name="L112" href="#L112">112</a>                 + (lastChecked &gt; 0 ? Instant.ofEpochMilli(lastChecked) : <span class="jxr_string">"unknown"</span>) + <span class="jxr_string">")"</span>);
-<a class="jxr_linenumber" name="L113" href="#L113">113</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; 5 &amp;&amp; i &lt; availableUpdates.getUpdates().size(); i++) {
-<a class="jxr_linenumber" name="L114" href="#L114">114</a>             lines.add(<span class="jxr_string">" "</span> + availableUpdates.getUpdates().get(i).toString());
-<a class="jxr_linenumber" name="L115" href="#L115">115</a>         }
-<a class="jxr_linenumber" name="L116" href="#L116">116</a>     }
-<a class="jxr_linenumber" name="L117" href="#L117">117</a> 
-<a class="jxr_linenumber" name="L118" href="#L118">118</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L119" href="#L119">119</a> <em class="jxr_javadoccomment">     * Prints the detected virtualization platform to the output lines, if one was detected.</em>
-<a class="jxr_linenumber" name="L120" href="#L120">120</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L121" href="#L121">121</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L122" href="#L122">122</a> <em class="jxr_javadoccomment">     * @param hal   the hardware abstraction layer</em>
-<a class="jxr_linenumber" name="L123" href="#L123">123</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L124" href="#L124">124</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printVirtualization(List&lt;String&gt; lines, <a name="HardwareAbstractionLayer" href="../../oshi/hardware/HardwareAbstractionLayer.html#HardwareAbstractionLayer">HardwareAbstractionLayer</a> hal) {
-<a class="jxr_linenumber" name="L125" href="#L125">125</a>         Optional&lt;String&gt; virtualization = hal.getVirtualization();
-<a class="jxr_linenumber" name="L126" href="#L126">126</a>         <strong class="jxr_keyword">if</strong> (virtualization.isPresent()) {
-<a class="jxr_linenumber" name="L127" href="#L127">127</a>             lines.add(<span class="jxr_string">"Virtualization: "</span> + virtualization.get());
-<a class="jxr_linenumber" name="L128" href="#L128">128</a>         }
-<a class="jxr_linenumber" name="L129" href="#L129">129</a>     }
+<a class="jxr_linenumber" name="L89" href="#L89">89</a>          progress.accept(<span class="jxr_string">"Checking Processor..."</span>);
+<a class="jxr_linenumber" name="L90" href="#L90">90</a>          printProcessor(lines, hal.getProcessor());
+<a class="jxr_linenumber" name="L91" href="#L91">91</a>  
+<a class="jxr_linenumber" name="L92" href="#L92">92</a>          progress.accept(<span class="jxr_string">"Checking Memory..."</span>);
+<a class="jxr_linenumber" name="L93" href="#L93">93</a>          printMemory(lines, hal.getMemory());
+<a class="jxr_linenumber" name="L94" href="#L94">94</a>  
+<a class="jxr_linenumber" name="L95" href="#L95">95</a>          progress.accept(<span class="jxr_string">"Checking CPU..."</span>);
+<a class="jxr_linenumber" name="L96" href="#L96">96</a>          printCpu(lines, hal.getProcessor());
+<a class="jxr_linenumber" name="L97" href="#L97">97</a>  
+<a class="jxr_linenumber" name="L98" href="#L98">98</a>          progress.accept(<span class="jxr_string">"Checking Processes..."</span>);
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>          printProcesses(lines, os, hal.getMemory());
+<a class="jxr_linenumber" name="L100" href="#L100">100</a> 
+<a class="jxr_linenumber" name="L101" href="#L101">101</a>         progress.accept(<span class="jxr_string">"Checking Services..."</span>);
+<a class="jxr_linenumber" name="L102" href="#L102">102</a>         printServices(lines, os);
+<a class="jxr_linenumber" name="L103" href="#L103">103</a> 
+<a class="jxr_linenumber" name="L104" href="#L104">104</a>         progress.accept(<span class="jxr_string">"Checking Sensors..."</span>);
+<a class="jxr_linenumber" name="L105" href="#L105">105</a>         printSensors(lines, hal.getSensors());
+<a class="jxr_linenumber" name="L106" href="#L106">106</a> 
+<a class="jxr_linenumber" name="L107" href="#L107">107</a>         progress.accept(<span class="jxr_string">"Checking Power sources..."</span>);
+<a class="jxr_linenumber" name="L108" href="#L108">108</a>         printPowerSources(lines, hal.getPowerSources());
+<a class="jxr_linenumber" name="L109" href="#L109">109</a> 
+<a class="jxr_linenumber" name="L110" href="#L110">110</a>         progress.accept(<span class="jxr_string">"Checking Disks..."</span>);
+<a class="jxr_linenumber" name="L111" href="#L111">111</a>         printDisks(lines, hal.getDiskStores());
+<a class="jxr_linenumber" name="L112" href="#L112">112</a> 
+<a class="jxr_linenumber" name="L113" href="#L113">113</a>         progress.accept(<span class="jxr_string">"Checking Logical Volume Groups ..."</span>);
+<a class="jxr_linenumber" name="L114" href="#L114">114</a>         printLVgroups(lines, hal.getLogicalVolumeGroups());
+<a class="jxr_linenumber" name="L115" href="#L115">115</a> 
+<a class="jxr_linenumber" name="L116" href="#L116">116</a>         progress.accept(<span class="jxr_string">"Checking File System..."</span>);
+<a class="jxr_linenumber" name="L117" href="#L117">117</a>         printFileSystem(lines, os.getFileSystem());
+<a class="jxr_linenumber" name="L118" href="#L118">118</a> 
+<a class="jxr_linenumber" name="L119" href="#L119">119</a>         progress.accept(<span class="jxr_string">"Checking Network interfaces..."</span>);
+<a class="jxr_linenumber" name="L120" href="#L120">120</a>         printNetworkInterfaces(lines, hal.getNetworkIFs());
+<a class="jxr_linenumber" name="L121" href="#L121">121</a> 
+<a class="jxr_linenumber" name="L122" href="#L122">122</a>         progress.accept(<span class="jxr_string">"Checking Network parameters..."</span>);
+<a class="jxr_linenumber" name="L123" href="#L123">123</a>         printNetworkParameters(lines, os.getNetworkParams());
+<a class="jxr_linenumber" name="L124" href="#L124">124</a> 
+<a class="jxr_linenumber" name="L125" href="#L125">125</a>         progress.accept(<span class="jxr_string">"Checking IP statistics..."</span>);
+<a class="jxr_linenumber" name="L126" href="#L126">126</a>         printInternetProtocolStats(lines, os.getInternetProtocolStats());
+<a class="jxr_linenumber" name="L127" href="#L127">127</a> 
+<a class="jxr_linenumber" name="L128" href="#L128">128</a>         progress.accept(<span class="jxr_string">"Checking Displays..."</span>);
+<a class="jxr_linenumber" name="L129" href="#L129">129</a>         printDisplays(lines, hal.getDisplays());
 <a class="jxr_linenumber" name="L130" href="#L130">130</a> 
-<a class="jxr_linenumber" name="L131" href="#L131">131</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L132" href="#L132">132</a> <em class="jxr_javadoccomment">     * Prints Computer System information to the output lines.</em>
-<a class="jxr_linenumber" name="L133" href="#L133">133</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L134" href="#L134">134</a> <em class="jxr_javadoccomment">     * @param lines          the output list</em>
-<a class="jxr_linenumber" name="L135" href="#L135">135</a> <em class="jxr_javadoccomment">     * @param computerSystem the computerSystem</em>
-<a class="jxr_linenumber" name="L136" href="#L136">136</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L137" href="#L137">137</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printComputerSystem(List&lt;String&gt; lines, <strong class="jxr_keyword">final</strong> <a name="ComputerSystem" href="../../oshi/hardware/ComputerSystem.html#ComputerSystem">ComputerSystem</a> computerSystem) {
-<a class="jxr_linenumber" name="L138" href="#L138">138</a>         lines.add(<span class="jxr_string">"System: "</span> + computerSystem.toString());
-<a class="jxr_linenumber" name="L139" href="#L139">139</a>         lines.add(<span class="jxr_string">" Firmware: "</span> + computerSystem.getFirmware().toString());
-<a class="jxr_linenumber" name="L140" href="#L140">140</a>         lines.add(<span class="jxr_string">" Baseboard: "</span> + computerSystem.getBaseboard().toString());
-<a class="jxr_linenumber" name="L141" href="#L141">141</a>     }
+<a class="jxr_linenumber" name="L131" href="#L131">131</a>         progress.accept(<span class="jxr_string">"Checking USB Devices..."</span>);
+<a class="jxr_linenumber" name="L132" href="#L132">132</a>         printUsbDevices(lines, hal.getUsbDevices(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L133" href="#L133">133</a> 
+<a class="jxr_linenumber" name="L134" href="#L134">134</a>         progress.accept(<span class="jxr_string">"Checking Bluetooth Devices..."</span>);
+<a class="jxr_linenumber" name="L135" href="#L135">135</a>         printBluetoothDevices(lines, hal.getBluetoothDevices());
+<a class="jxr_linenumber" name="L136" href="#L136">136</a> 
+<a class="jxr_linenumber" name="L137" href="#L137">137</a>         progress.accept(<span class="jxr_string">"Checking Sound Cards..."</span>);
+<a class="jxr_linenumber" name="L138" href="#L138">138</a>         printSoundCards(lines, hal.getSoundCards());
+<a class="jxr_linenumber" name="L139" href="#L139">139</a> 
+<a class="jxr_linenumber" name="L140" href="#L140">140</a>         progress.accept(<span class="jxr_string">"Checking Graphics Cards..."</span>);
+<a class="jxr_linenumber" name="L141" href="#L141">141</a>         printGraphicsCards(lines, hal.getGraphicsCards());
 <a class="jxr_linenumber" name="L142" href="#L142">142</a> 
-<a class="jxr_linenumber" name="L143" href="#L143">143</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L144" href="#L144">144</a> <em class="jxr_javadoccomment">     * Prints Processor information to the output lines.</em>
-<a class="jxr_linenumber" name="L145" href="#L145">145</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L146" href="#L146">146</a> <em class="jxr_javadoccomment">     * @param lines     the output list</em>
-<a class="jxr_linenumber" name="L147" href="#L147">147</a> <em class="jxr_javadoccomment">     * @param processor the processor</em>
-<a class="jxr_linenumber" name="L148" href="#L148">148</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L149" href="#L149">149</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printProcessor(List&lt;String&gt; lines, <a name="CentralProcessor" href="../../oshi/hardware/CentralProcessor.html#CentralProcessor">CentralProcessor</a> processor) {
-<a class="jxr_linenumber" name="L150" href="#L150">150</a>         lines.add(processor.toString());
-<a class="jxr_linenumber" name="L151" href="#L151">151</a> 
-<a class="jxr_linenumber" name="L152" href="#L152">152</a>         <strong class="jxr_keyword">int</strong> maxEfficiency = 0;
-<a class="jxr_linenumber" name="L153" href="#L153">153</a>         <strong class="jxr_keyword">for</strong> (PhysicalProcessor cpu : processor.getPhysicalProcessors()) {
-<a class="jxr_linenumber" name="L154" href="#L154">154</a>             maxEfficiency = Math.max(maxEfficiency, cpu.getEfficiency());
-<a class="jxr_linenumber" name="L155" href="#L155">155</a>         }
-<a class="jxr_linenumber" name="L156" href="#L156">156</a>         lines.add(<span class="jxr_string">" Topology:"</span>);
-<a class="jxr_linenumber" name="L157" href="#L157">157</a>         lines.add(String.format(Locale.ROOT, <span class="jxr_string">"  %7s %4s %4s %4s %4s %4s"</span>, <span class="jxr_string">"LogProc"</span>, <span class="jxr_string">"P/E"</span>, <span class="jxr_string">"Proc"</span>, <span class="jxr_string">"Pkg"</span>, <span class="jxr_string">"NUMA"</span>,
-<a class="jxr_linenumber" name="L158" href="#L158">158</a>                 <span class="jxr_string">"PGrp"</span>));
-<a class="jxr_linenumber" name="L159" href="#L159">159</a>         <strong class="jxr_keyword">for</strong> (PhysicalProcessor cpu : processor.getPhysicalProcessors()) {
-<a class="jxr_linenumber" name="L160" href="#L160">160</a>             lines.add(String.format(Locale.ROOT, <span class="jxr_string">"  %7s %4s %4d %4s %4d %4d"</span>,
-<a class="jxr_linenumber" name="L161" href="#L161">161</a>                     processor.getLogicalProcessors().stream()
-<a class="jxr_linenumber" name="L162" href="#L162">162</a>                             .filter(p -&gt; p.getPhysicalProcessorNumber() == cpu.getPhysicalProcessorNumber())
-<a class="jxr_linenumber" name="L163" href="#L163">163</a>                             .filter(p -&gt; p.getPhysicalPackageNumber() == cpu.getPhysicalPackageNumber())
-<a class="jxr_linenumber" name="L164" href="#L164">164</a>                             .map(p -&gt; Integer.toString(p.getProcessorNumber())).collect(Collectors.joining(<span class="jxr_string">","</span>)),
-<a class="jxr_linenumber" name="L165" href="#L165">165</a>                     cpu.getEfficiency() == maxEfficiency ? <span class="jxr_string">"P"</span> : <span class="jxr_string">"E"</span>, cpu.getPhysicalProcessorNumber(),
-<a class="jxr_linenumber" name="L166" href="#L166">166</a>                     cpu.getPhysicalPackageNumber(),
-<a class="jxr_linenumber" name="L167" href="#L167">167</a>                     processor.getLogicalProcessors().stream()
-<a class="jxr_linenumber" name="L168" href="#L168">168</a>                             .filter(p -&gt; p.getPhysicalProcessorNumber() == cpu.getPhysicalProcessorNumber())
-<a class="jxr_linenumber" name="L169" href="#L169">169</a>                             .filter(p -&gt; p.getPhysicalPackageNumber() == cpu.getPhysicalPackageNumber())
-<a class="jxr_linenumber" name="L170" href="#L170">170</a>                             .mapToInt(p -&gt; p.getNumaNode()).findFirst().orElse(0),
-<a class="jxr_linenumber" name="L171" href="#L171">171</a>                     processor.getLogicalProcessors().stream()
-<a class="jxr_linenumber" name="L172" href="#L172">172</a>                             .filter(p -&gt; p.getPhysicalProcessorNumber() == cpu.getPhysicalProcessorNumber())
-<a class="jxr_linenumber" name="L173" href="#L173">173</a>                             .filter(p -&gt; p.getPhysicalPackageNumber() == cpu.getPhysicalPackageNumber())
-<a class="jxr_linenumber" name="L174" href="#L174">174</a>                             .mapToInt(p -&gt; p.getProcessorGroup()).findFirst().orElse(0)));
-<a class="jxr_linenumber" name="L175" href="#L175">175</a>         }
-<a class="jxr_linenumber" name="L176" href="#L176">176</a>         List&lt;ProcessorCache&gt; caches = processor.getProcessorCaches();
-<a class="jxr_linenumber" name="L177" href="#L177">177</a>         <strong class="jxr_keyword">if</strong> (!caches.isEmpty()) {
-<a class="jxr_linenumber" name="L178" href="#L178">178</a>             lines.add(<span class="jxr_string">" Caches:"</span>);
-<a class="jxr_linenumber" name="L179" href="#L179">179</a>         }
-<a class="jxr_linenumber" name="L180" href="#L180">180</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; caches.size(); i++) {
-<a class="jxr_linenumber" name="L181" href="#L181">181</a>             ProcessorCache cache = caches.get(i);
-<a class="jxr_linenumber" name="L182" href="#L182">182</a>             <strong class="jxr_keyword">boolean</strong> perCore = cache.getLevel() &lt; 3;
-<a class="jxr_linenumber" name="L183" href="#L183">183</a>             <strong class="jxr_keyword">boolean</strong> pCore = perCore &amp;&amp; i &lt; caches.size() - 1 &amp;&amp; cache.getLevel() == caches.get(i + 1).getLevel()
-<a class="jxr_linenumber" name="L184" href="#L184">184</a>                     &amp;&amp; cache.getType() == caches.get(i + 1).getType();
-<a class="jxr_linenumber" name="L185" href="#L185">185</a>             <strong class="jxr_keyword">boolean</strong> eCore = perCore &amp;&amp; i &gt; 0 &amp;&amp; cache.getLevel() == caches.get(i - 1).getLevel()
-<a class="jxr_linenumber" name="L186" href="#L186">186</a>                     &amp;&amp; cache.getType() == caches.get(i - 1).getType();
-<a class="jxr_linenumber" name="L187" href="#L187">187</a>             StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder(<span class="jxr_string">"  "</span>).append(cache);
-<a class="jxr_linenumber" name="L188" href="#L188">188</a>             <strong class="jxr_keyword">if</strong> (perCore) {
-<a class="jxr_linenumber" name="L189" href="#L189">189</a>                 sb.append(<span class="jxr_string">" (per "</span>);
-<a class="jxr_linenumber" name="L190" href="#L190">190</a>                 <strong class="jxr_keyword">if</strong> (pCore) {
-<a class="jxr_linenumber" name="L191" href="#L191">191</a>                     sb.append(<span class="jxr_string">"P-"</span>);
-<a class="jxr_linenumber" name="L192" href="#L192">192</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (eCore) {
-<a class="jxr_linenumber" name="L193" href="#L193">193</a>                     sb.append(<span class="jxr_string">"E-"</span>);
-<a class="jxr_linenumber" name="L194" href="#L194">194</a>                 }
-<a class="jxr_linenumber" name="L195" href="#L195">195</a>                 sb.append(<span class="jxr_string">"core)"</span>);
-<a class="jxr_linenumber" name="L196" href="#L196">196</a>             }
-<a class="jxr_linenumber" name="L197" href="#L197">197</a>             lines.add(sb.toString());
+<a class="jxr_linenumber" name="L143" href="#L143">143</a>         progress.accept(<span class="jxr_string">"Checking Printers..."</span>);
+<a class="jxr_linenumber" name="L144" href="#L144">144</a>         printPrinters(lines, hal.getPrinters());
+<a class="jxr_linenumber" name="L145" href="#L145">145</a> 
+<a class="jxr_linenumber" name="L146" href="#L146">146</a>         StringBuilder output = <strong class="jxr_keyword">new</strong> StringBuilder();
+<a class="jxr_linenumber" name="L147" href="#L147">147</a>         <strong class="jxr_keyword">for</strong> (String line : lines) {
+<a class="jxr_linenumber" name="L148" href="#L148">148</a>             output.append(line);
+<a class="jxr_linenumber" name="L149" href="#L149">149</a>             <strong class="jxr_keyword">if</strong> (!line.endsWith(<span class="jxr_string">"\n"</span>)) {
+<a class="jxr_linenumber" name="L150" href="#L150">150</a>                 output.append('\n');
+<a class="jxr_linenumber" name="L151" href="#L151">151</a>             }
+<a class="jxr_linenumber" name="L152" href="#L152">152</a>         }
+<a class="jxr_linenumber" name="L153" href="#L153">153</a>         <strong class="jxr_keyword">return</strong> output.toString();
+<a class="jxr_linenumber" name="L154" href="#L154">154</a>     }
+<a class="jxr_linenumber" name="L155" href="#L155">155</a> 
+<a class="jxr_linenumber" name="L156" href="#L156">156</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L157" href="#L157">157</a> <em class="jxr_javadoccomment">     * Prints Operating System information to the output lines.</em>
+<a class="jxr_linenumber" name="L158" href="#L158">158</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L159" href="#L159">159</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L160" href="#L160">160</a> <em class="jxr_javadoccomment">     * @param os    the os</em>
+<a class="jxr_linenumber" name="L161" href="#L161">161</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L162" href="#L162">162</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printOperatingSystem(List&lt;String&gt; lines, <strong class="jxr_keyword">final</strong> <a name="OperatingSystem" href="../../oshi/software/os/OperatingSystem.html#OperatingSystem">OperatingSystem</a> os) {
+<a class="jxr_linenumber" name="L163" href="#L163">163</a>         lines.add(String.valueOf(os));
+<a class="jxr_linenumber" name="L164" href="#L164">164</a>         <strong class="jxr_keyword">long</strong> bootTime = os.getSystemBootTime();
+<a class="jxr_linenumber" name="L165" href="#L165">165</a>         lines.add(<span class="jxr_string">"Booted: "</span> + (bootTime &gt; 0L ? Instant.ofEpochSecond(bootTime) : Constants.UNKNOWN));
+<a class="jxr_linenumber" name="L166" href="#L166">166</a>         lines.add(<span class="jxr_string">"Uptime: "</span> + FormatUtil.formatElapsedSecs(os.getSystemUptime()));
+<a class="jxr_linenumber" name="L167" href="#L167">167</a>         lines.add(<span class="jxr_string">"Running with"</span> + (os.isElevated() ? <span class="jxr_string">""</span> : <span class="jxr_string">"out"</span>) + <span class="jxr_string">" elevated permissions."</span>);
+<a class="jxr_linenumber" name="L168" href="#L168">168</a>         lines.add(<span class="jxr_string">"Sessions:"</span>);
+<a class="jxr_linenumber" name="L169" href="#L169">169</a>         <strong class="jxr_keyword">for</strong> (<a name="OSSession" href="../../oshi/software/os/OSSession.html#OSSession">OSSession</a> s : os.getSessions()) {
+<a class="jxr_linenumber" name="L170" href="#L170">170</a>             lines.add(<span class="jxr_string">" "</span> + s.toString());
+<a class="jxr_linenumber" name="L171" href="#L171">171</a>         }
+<a class="jxr_linenumber" name="L172" href="#L172">172</a>         <a name="CgroupInfo" href="../../oshi/software/os/CgroupInfo.html#CgroupInfo">CgroupInfo</a> cgroup = os.getCgroupInfo();
+<a class="jxr_linenumber" name="L173" href="#L173">173</a>         <strong class="jxr_keyword">if</strong> (cgroup.isContainerized()) {
+<a class="jxr_linenumber" name="L174" href="#L174">174</a>             lines.add(<span class="jxr_string">"Container: cgroup v"</span> + cgroup.getVersion());
+<a class="jxr_linenumber" name="L175" href="#L175">175</a>             lines.add(<span class="jxr_string">" CPU quota: "</span>
+<a class="jxr_linenumber" name="L176" href="#L176">176</a>                     + (cgroup.getCpuQuota() == CgroupInfo.UNLIMITED ? <span class="jxr_string">"unlimited"</span> : cgroup.getCpuQuota() + <span class="jxr_string">" us"</span>));
+<a class="jxr_linenumber" name="L177" href="#L177">177</a>             lines.add(<span class="jxr_string">" Effective CPUs: "</span> + (cgroup.getEffectiveCpus() == CgroupInfo.UNLIMITED_CPUS ? <span class="jxr_string">"unlimited"</span>
+<a class="jxr_linenumber" name="L178" href="#L178">178</a>                     : String.format(Locale.ROOT, <span class="jxr_string">"%.2f"</span>, cgroup.getEffectiveCpus())));
+<a class="jxr_linenumber" name="L179" href="#L179">179</a>             lines.add(<span class="jxr_string">" Memory limit: "</span> + (cgroup.getMemoryLimit() == CgroupInfo.UNLIMITED_MEMORY ? <span class="jxr_string">"unlimited"</span>
+<a class="jxr_linenumber" name="L180" href="#L180">180</a>                     : FormatUtil.formatBytes(cgroup.getMemoryLimit())));
+<a class="jxr_linenumber" name="L181" href="#L181">181</a>             lines.add(<span class="jxr_string">" Memory usage: "</span> + FormatUtil.formatBytes(cgroup.getMemoryUsage()));
+<a class="jxr_linenumber" name="L182" href="#L182">182</a>             lines.add(<span class="jxr_string">" PID limit: "</span>
+<a class="jxr_linenumber" name="L183" href="#L183">183</a>                     + (cgroup.getPidLimit() == CgroupInfo.UNLIMITED ? <span class="jxr_string">"unlimited"</span> : cgroup.getPidLimit()));
+<a class="jxr_linenumber" name="L184" href="#L184">184</a>             lines.add(<span class="jxr_string">" PID current: "</span> + cgroup.getPidCurrent());
+<a class="jxr_linenumber" name="L185" href="#L185">185</a>         }
+<a class="jxr_linenumber" name="L186" href="#L186">186</a>     }
+<a class="jxr_linenumber" name="L187" href="#L187">187</a> 
+<a class="jxr_linenumber" name="L188" href="#L188">188</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L189" href="#L189">189</a> <em class="jxr_javadoccomment">     * Prints Installed Apps information to the output lines.</em>
+<a class="jxr_linenumber" name="L190" href="#L190">190</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L191" href="#L191">191</a> <em class="jxr_javadoccomment">     * @param lines                 the output list</em>
+<a class="jxr_linenumber" name="L192" href="#L192">192</a> <em class="jxr_javadoccomment">     * @param installedApplications the installedApplications</em>
+<a class="jxr_linenumber" name="L193" href="#L193">193</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L194" href="#L194">194</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printInstalledApps(List&lt;String&gt; lines, List&lt;ApplicationInfo&gt; installedApplications) {
+<a class="jxr_linenumber" name="L195" href="#L195">195</a>         lines.add(<span class="jxr_string">"Apps: "</span>);
+<a class="jxr_linenumber" name="L196" href="#L196">196</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; 5 &amp;&amp; i &lt; installedApplications.size(); i++) {
+<a class="jxr_linenumber" name="L197" href="#L197">197</a>             lines.add(<span class="jxr_string">" "</span> + installedApplications.get(i).toString());
 <a class="jxr_linenumber" name="L198" href="#L198">198</a>         }
 <a class="jxr_linenumber" name="L199" href="#L199">199</a>     }
 <a class="jxr_linenumber" name="L200" href="#L200">200</a> 
 <a class="jxr_linenumber" name="L201" href="#L201">201</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L202" href="#L202">202</a> <em class="jxr_javadoccomment">     * Prints Memory information to the output lines.</em>
-<a class="jxr_linenumber" name="L203" href="#L203">203</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L204" href="#L204">204</a> <em class="jxr_javadoccomment">     * @param lines  the output list</em>
-<a class="jxr_linenumber" name="L205" href="#L205">205</a> <em class="jxr_javadoccomment">     * @param memory the memory</em>
-<a class="jxr_linenumber" name="L206" href="#L206">206</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L207" href="#L207">207</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printMemory(List&lt;String&gt; lines, <a name="GlobalMemory" href="../../oshi/hardware/GlobalMemory.html#GlobalMemory">GlobalMemory</a> memory) {
-<a class="jxr_linenumber" name="L208" href="#L208">208</a>         lines.add(<span class="jxr_string">"Physical Memory: \n "</span> + memory.toString());
-<a class="jxr_linenumber" name="L209" href="#L209">209</a>         <a name="VirtualMemory" href="../../oshi/hardware/VirtualMemory.html#VirtualMemory">VirtualMemory</a> vm = memory.getVirtualMemory();
-<a class="jxr_linenumber" name="L210" href="#L210">210</a>         lines.add(<span class="jxr_string">"Virtual Memory: \n "</span> + vm.toString());
-<a class="jxr_linenumber" name="L211" href="#L211">211</a>         List&lt;PhysicalMemory&gt; pmList = memory.getPhysicalMemory();
-<a class="jxr_linenumber" name="L212" href="#L212">212</a>         <strong class="jxr_keyword">if</strong> (!pmList.isEmpty()) {
-<a class="jxr_linenumber" name="L213" href="#L213">213</a>             lines.add(<span class="jxr_string">"Physical Memory: "</span>);
-<a class="jxr_linenumber" name="L214" href="#L214">214</a>             <strong class="jxr_keyword">for</strong> (<a name="PhysicalMemory" href="../../oshi/hardware/PhysicalMemory.html#PhysicalMemory">PhysicalMemory</a> pm : pmList) {
-<a class="jxr_linenumber" name="L215" href="#L215">215</a>                 lines.add(<span class="jxr_string">" "</span> + pm.toString());
-<a class="jxr_linenumber" name="L216" href="#L216">216</a>             }
-<a class="jxr_linenumber" name="L217" href="#L217">217</a>         }
-<a class="jxr_linenumber" name="L218" href="#L218">218</a>     }
-<a class="jxr_linenumber" name="L219" href="#L219">219</a> 
-<a class="jxr_linenumber" name="L220" href="#L220">220</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L221" href="#L221">221</a> <em class="jxr_javadoccomment">     * Prints Cpu information to the output lines.</em>
-<a class="jxr_linenumber" name="L222" href="#L222">222</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L223" href="#L223">223</a> <em class="jxr_javadoccomment">     * @param lines     the output list</em>
-<a class="jxr_linenumber" name="L224" href="#L224">224</a> <em class="jxr_javadoccomment">     * @param processor the processor</em>
-<a class="jxr_linenumber" name="L225" href="#L225">225</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L226" href="#L226">226</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printCpu(List&lt;String&gt; lines, <a name="CentralProcessor" href="../../oshi/hardware/CentralProcessor.html#CentralProcessor">CentralProcessor</a> processor) {
-<a class="jxr_linenumber" name="L227" href="#L227">227</a>         lines.add(<span class="jxr_string">"Context Switches/Interrupts: "</span> + processor.getContextSwitches() + <span class="jxr_string">" / "</span> + processor.getInterrupts());
-<a class="jxr_linenumber" name="L228" href="#L228">228</a> 
-<a class="jxr_linenumber" name="L229" href="#L229">229</a>         <strong class="jxr_keyword">long</strong>[] prevTicks = processor.getSystemCpuLoadTicks();
-<a class="jxr_linenumber" name="L230" href="#L230">230</a>         <strong class="jxr_keyword">long</strong>[][] prevProcTicks = processor.getProcessorCpuLoadTicks();
-<a class="jxr_linenumber" name="L231" href="#L231">231</a>         lines.add(<span class="jxr_string">"CPU, IOWait, and IRQ ticks @ 0 sec:"</span> + Arrays.toString(prevTicks));
-<a class="jxr_linenumber" name="L232" href="#L232">232</a>         Util.sleep(1000);
-<a class="jxr_linenumber" name="L233" href="#L233">233</a>         <strong class="jxr_keyword">long</strong>[] ticks = processor.getSystemCpuLoadTicks();
-<a class="jxr_linenumber" name="L234" href="#L234">234</a>         lines.add(<span class="jxr_string">"CPU, IOWait, and IRQ ticks @ 1 sec:"</span> + Arrays.toString(ticks));
-<a class="jxr_linenumber" name="L235" href="#L235">235</a>         <strong class="jxr_keyword">long</strong> user = ticks[TickType.USER.getIndex()] - prevTicks[TickType.USER.getIndex()];
-<a class="jxr_linenumber" name="L236" href="#L236">236</a>         <strong class="jxr_keyword">long</strong> nice = ticks[TickType.NICE.getIndex()] - prevTicks[TickType.NICE.getIndex()];
-<a class="jxr_linenumber" name="L237" href="#L237">237</a>         <strong class="jxr_keyword">long</strong> sys = ticks[TickType.SYSTEM.getIndex()] - prevTicks[TickType.SYSTEM.getIndex()];
-<a class="jxr_linenumber" name="L238" href="#L238">238</a>         <strong class="jxr_keyword">long</strong> idle = ticks[TickType.IDLE.getIndex()] - prevTicks[TickType.IDLE.getIndex()];
-<a class="jxr_linenumber" name="L239" href="#L239">239</a>         <strong class="jxr_keyword">long</strong> iowait = ticks[TickType.IOWAIT.getIndex()] - prevTicks[TickType.IOWAIT.getIndex()];
-<a class="jxr_linenumber" name="L240" href="#L240">240</a>         <strong class="jxr_keyword">long</strong> irq = ticks[TickType.IRQ.getIndex()] - prevTicks[TickType.IRQ.getIndex()];
-<a class="jxr_linenumber" name="L241" href="#L241">241</a>         <strong class="jxr_keyword">long</strong> softirq = ticks[TickType.SOFTIRQ.getIndex()] - prevTicks[TickType.SOFTIRQ.getIndex()];
-<a class="jxr_linenumber" name="L242" href="#L242">242</a>         <strong class="jxr_keyword">long</strong> steal = ticks[TickType.STEAL.getIndex()] - prevTicks[TickType.STEAL.getIndex()];
-<a class="jxr_linenumber" name="L243" href="#L243">243</a>         <strong class="jxr_keyword">long</strong> totalCpu = user + nice + sys + idle + iowait + irq + softirq + steal;
-<a class="jxr_linenumber" name="L244" href="#L244">244</a> 
-<a class="jxr_linenumber" name="L245" href="#L245">245</a>         lines.add(String.format(Locale.ROOT,
-<a class="jxr_linenumber" name="L246" href="#L246">246</a>                 <span class="jxr_string">"User: %.1f%% Nice: %.1f%% System: %.1f%% Idle: %.1f%% IOwait: %.1f%% IRQ: %.1f%% SoftIRQ: %.1f%% Steal: %.1f%%"</span>,
-<a class="jxr_linenumber" name="L247" href="#L247">247</a>                 100d * user / totalCpu, 100d * nice / totalCpu, 100d * sys / totalCpu, 100d * idle / totalCpu,
-<a class="jxr_linenumber" name="L248" href="#L248">248</a>                 100d * iowait / totalCpu, 100d * irq / totalCpu, 100d * softirq / totalCpu, 100d * steal / totalCpu));
-<a class="jxr_linenumber" name="L249" href="#L249">249</a>         lines.add(String.format(Locale.ROOT, <span class="jxr_string">"CPU load: %.1f%%"</span>,
-<a class="jxr_linenumber" name="L250" href="#L250">250</a>                 processor.getSystemCpuLoadBetweenTicks(prevTicks) * 100));
-<a class="jxr_linenumber" name="L251" href="#L251">251</a>         <strong class="jxr_keyword">double</strong>[] loadAverage = processor.getSystemLoadAverage(3);
-<a class="jxr_linenumber" name="L252" href="#L252">252</a>         lines.add(<span class="jxr_string">"CPU load averages:"</span>
-<a class="jxr_linenumber" name="L253" href="#L253">253</a>                 + (loadAverage[0] &lt; 0 ? <span class="jxr_string">" N/A"</span> : String.format(Locale.ROOT, <span class="jxr_string">" %.2f"</span>, loadAverage[0]))
-<a class="jxr_linenumber" name="L254" href="#L254">254</a>                 + (loadAverage[1] &lt; 0 ? <span class="jxr_string">" N/A"</span> : String.format(Locale.ROOT, <span class="jxr_string">" %.2f"</span>, loadAverage[1]))
-<a class="jxr_linenumber" name="L255" href="#L255">255</a>                 + (loadAverage[2] &lt; 0 ? <span class="jxr_string">" N/A"</span> : String.format(Locale.ROOT, <span class="jxr_string">" %.2f"</span>, loadAverage[2])));
-<a class="jxr_linenumber" name="L256" href="#L256">256</a>         StringBuilder procCpu = <strong class="jxr_keyword">new</strong> StringBuilder(<span class="jxr_string">"CPU load per processor:"</span>);
-<a class="jxr_linenumber" name="L257" href="#L257">257</a>         <strong class="jxr_keyword">double</strong>[] load = processor.getProcessorCpuLoadBetweenTicks(prevProcTicks);
-<a class="jxr_linenumber" name="L258" href="#L258">258</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">double</strong> avg : load) {
-<a class="jxr_linenumber" name="L259" href="#L259">259</a>             procCpu.append(String.format(Locale.ROOT, <span class="jxr_string">" %.1f%%"</span>, avg * 100));
-<a class="jxr_linenumber" name="L260" href="#L260">260</a>         }
-<a class="jxr_linenumber" name="L261" href="#L261">261</a>         lines.add(procCpu.toString());
-<a class="jxr_linenumber" name="L262" href="#L262">262</a>         <strong class="jxr_keyword">long</strong> freq = processor.getProcessorIdentifier().getVendorFreq();
-<a class="jxr_linenumber" name="L263" href="#L263">263</a>         <strong class="jxr_keyword">if</strong> (freq &gt; 0) {
-<a class="jxr_linenumber" name="L264" href="#L264">264</a>             lines.add(<span class="jxr_string">"Vendor Frequency: "</span> + FormatUtil.formatHertz(freq));
-<a class="jxr_linenumber" name="L265" href="#L265">265</a>         }
-<a class="jxr_linenumber" name="L266" href="#L266">266</a>         freq = processor.getMaxFreq();
-<a class="jxr_linenumber" name="L267" href="#L267">267</a>         <strong class="jxr_keyword">if</strong> (freq &gt; 0) {
-<a class="jxr_linenumber" name="L268" href="#L268">268</a>             lines.add(<span class="jxr_string">"Max Frequency: "</span> + FormatUtil.formatHertz(freq));
-<a class="jxr_linenumber" name="L269" href="#L269">269</a>         }
-<a class="jxr_linenumber" name="L270" href="#L270">270</a>         <strong class="jxr_keyword">long</strong>[] freqs = processor.getCurrentFreq();
-<a class="jxr_linenumber" name="L271" href="#L271">271</a>         <strong class="jxr_keyword">if</strong> (freqs[0] &gt; 0) {
-<a class="jxr_linenumber" name="L272" href="#L272">272</a>             StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder(<span class="jxr_string">"Current Frequencies: "</span>);
-<a class="jxr_linenumber" name="L273" href="#L273">273</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; freqs.length; i++) {
-<a class="jxr_linenumber" name="L274" href="#L274">274</a>                 <strong class="jxr_keyword">if</strong> (i &gt; 0) {
-<a class="jxr_linenumber" name="L275" href="#L275">275</a>                     sb.append(<span class="jxr_string">", "</span>);
-<a class="jxr_linenumber" name="L276" href="#L276">276</a>                 }
-<a class="jxr_linenumber" name="L277" href="#L277">277</a>                 sb.append(FormatUtil.formatHertz(freqs[i]));
-<a class="jxr_linenumber" name="L278" href="#L278">278</a>             }
-<a class="jxr_linenumber" name="L279" href="#L279">279</a>             lines.add(sb.toString());
-<a class="jxr_linenumber" name="L280" href="#L280">280</a>         }
-<a class="jxr_linenumber" name="L281" href="#L281">281</a>         <strong class="jxr_keyword">if</strong> (!processor.getFeatureFlags().isEmpty()) {
-<a class="jxr_linenumber" name="L282" href="#L282">282</a>             lines.add(<span class="jxr_string">"CPU Features:"</span>);
-<a class="jxr_linenumber" name="L283" href="#L283">283</a>             <strong class="jxr_keyword">for</strong> (String features : processor.getFeatureFlags()) {
-<a class="jxr_linenumber" name="L284" href="#L284">284</a>                 lines.add(<span class="jxr_string">"  "</span> + features);
-<a class="jxr_linenumber" name="L285" href="#L285">285</a>             }
-<a class="jxr_linenumber" name="L286" href="#L286">286</a>         }
-<a class="jxr_linenumber" name="L287" href="#L287">287</a>     }
-<a class="jxr_linenumber" name="L288" href="#L288">288</a> 
-<a class="jxr_linenumber" name="L289" href="#L289">289</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L290" href="#L290">290</a> <em class="jxr_javadoccomment">     * Prints Processes information to the output lines.</em>
-<a class="jxr_linenumber" name="L291" href="#L291">291</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L292" href="#L292">292</a> <em class="jxr_javadoccomment">     * @param lines  the output list</em>
-<a class="jxr_linenumber" name="L293" href="#L293">293</a> <em class="jxr_javadoccomment">     * @param os     the os</em>
-<a class="jxr_linenumber" name="L294" href="#L294">294</a> <em class="jxr_javadoccomment">     * @param memory the memory</em>
-<a class="jxr_linenumber" name="L295" href="#L295">295</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L296" href="#L296">296</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printProcesses(List&lt;String&gt; lines, <a name="OperatingSystem" href="../../oshi/software/os/OperatingSystem.html#OperatingSystem">OperatingSystem</a> os, <a name="GlobalMemory" href="../../oshi/hardware/GlobalMemory.html#GlobalMemory">GlobalMemory</a> memory) {
-<a class="jxr_linenumber" name="L297" href="#L297">297</a>         <a name="OSProcess" href="../../oshi/software/os/OSProcess.html#OSProcess">OSProcess</a> myProc = os.getProcess(os.getProcessId());
-<a class="jxr_linenumber" name="L298" href="#L298">298</a>         <strong class="jxr_keyword">if</strong> (myProc == <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L299" href="#L299">299</a>             <strong class="jxr_keyword">return</strong>;
-<a class="jxr_linenumber" name="L300" href="#L300">300</a>         }
-<a class="jxr_linenumber" name="L301" href="#L301">301</a>         lines.add(
-<a class="jxr_linenumber" name="L302" href="#L302">302</a>                 <span class="jxr_string">"My PID: "</span> + myProc.getProcessID() + <span class="jxr_string">" with affinity "</span> + Long.toBinaryString(myProc.getAffinityMask()));
-<a class="jxr_linenumber" name="L303" href="#L303">303</a>         lines.add(<span class="jxr_string">"My TID: "</span> + os.getThreadId() + <span class="jxr_string">" with details "</span> + os.getCurrentThread());
-<a class="jxr_linenumber" name="L304" href="#L304">304</a>         lines.add(<span class="jxr_string">"Processes: "</span> + os.getProcessCount() + <span class="jxr_string">", Threads: "</span> + os.getThreadCount());
-<a class="jxr_linenumber" name="L305" href="#L305">305</a>         List&lt;OSProcess&gt; procs = os.getProcesses(ProcessFiltering.ALL_PROCESSES, ProcessSorting.CPU_DESC, 5);
-<a class="jxr_linenumber" name="L306" href="#L306">306</a>         lines.add(<span class="jxr_string">"   PID  %CPU %MEM       VSZ       RSS   Private Name"</span>);
-<a class="jxr_linenumber" name="L307" href="#L307">307</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; procs.size(); i++) {
-<a class="jxr_linenumber" name="L308" href="#L308">308</a>             <a name="OSProcess" href="../../oshi/software/os/OSProcess.html#OSProcess">OSProcess</a> p = procs.get(i);
-<a class="jxr_linenumber" name="L309" href="#L309">309</a>             lines.add(String.format(Locale.ROOT, <span class="jxr_string">" %5d %5.1f %4.1f %9s %9s %9s %s"</span>, p.getProcessID(),
-<a class="jxr_linenumber" name="L310" href="#L310">310</a>                     100d * (p.getKernelTime() + p.getUserTime()) / p.getUpTime(),
-<a class="jxr_linenumber" name="L311" href="#L311">311</a>                     100d * p.getResidentMemory() / memory.getTotal(), FormatUtil.formatBytes(p.getVirtualSize()),
-<a class="jxr_linenumber" name="L312" href="#L312">312</a>                     FormatUtil.formatBytes(p.getResidentMemory()), FormatUtil.formatBytes(p.getPrivateResidentMemory()),
-<a class="jxr_linenumber" name="L313" href="#L313">313</a>                     p.getName()));
-<a class="jxr_linenumber" name="L314" href="#L314">314</a>         }
-<a class="jxr_linenumber" name="L315" href="#L315">315</a>         <a name="OSProcess" href="../../oshi/software/os/OSProcess.html#OSProcess">OSProcess</a> p = os.getProcess(os.getProcessId());
-<a class="jxr_linenumber" name="L316" href="#L316">316</a>         <strong class="jxr_keyword">if</strong> (p == <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L317" href="#L317">317</a>             <strong class="jxr_keyword">return</strong>;
-<a class="jxr_linenumber" name="L318" href="#L318">318</a>         }
-<a class="jxr_linenumber" name="L319" href="#L319">319</a>         lines.add(<span class="jxr_string">"Current process arguments: "</span>);
-<a class="jxr_linenumber" name="L320" href="#L320">320</a>         <strong class="jxr_keyword">for</strong> (String s : p.getArguments()) {
-<a class="jxr_linenumber" name="L321" href="#L321">321</a>             lines.add(<span class="jxr_string">"  "</span> + s);
-<a class="jxr_linenumber" name="L322" href="#L322">322</a>         }
-<a class="jxr_linenumber" name="L323" href="#L323">323</a>         lines.add(<span class="jxr_string">"Current process environment: "</span>);
-<a class="jxr_linenumber" name="L324" href="#L324">324</a>         <strong class="jxr_keyword">for</strong> (Entry&lt;String, String&gt; e : p.getEnvironmentVariables().entrySet()) {
-<a class="jxr_linenumber" name="L325" href="#L325">325</a>             lines.add(<span class="jxr_string">"  "</span> + e.getKey() + <span class="jxr_string">"="</span> + e.getValue());
-<a class="jxr_linenumber" name="L326" href="#L326">326</a>         }
-<a class="jxr_linenumber" name="L327" href="#L327">327</a>     }
-<a class="jxr_linenumber" name="L328" href="#L328">328</a> 
-<a class="jxr_linenumber" name="L329" href="#L329">329</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L330" href="#L330">330</a> <em class="jxr_javadoccomment">     * Prints Services information to the output lines.</em>
-<a class="jxr_linenumber" name="L331" href="#L331">331</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L332" href="#L332">332</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L333" href="#L333">333</a> <em class="jxr_javadoccomment">     * @param os    the os</em>
-<a class="jxr_linenumber" name="L334" href="#L334">334</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L335" href="#L335">335</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printServices(List&lt;String&gt; lines, <a name="OperatingSystem" href="../../oshi/software/os/OperatingSystem.html#OperatingSystem">OperatingSystem</a> os) {
-<a class="jxr_linenumber" name="L336" href="#L336">336</a>         lines.add(<span class="jxr_string">"Services: "</span>);
-<a class="jxr_linenumber" name="L337" href="#L337">337</a>         lines.add(<span class="jxr_string">"   PID   State   Name"</span>);
-<a class="jxr_linenumber" name="L338" href="#L338">338</a>         <strong class="jxr_keyword">int</strong> i = 0;
-<a class="jxr_linenumber" name="L339" href="#L339">339</a>         <strong class="jxr_keyword">for</strong> (<a name="OSService" href="../../oshi/software/os/OSService.html#OSService">OSService</a> s : os.getServices()) {
-<a class="jxr_linenumber" name="L340" href="#L340">340</a>             <strong class="jxr_keyword">if</strong> (s.getState().equals(OSService.State.RUNNING) &amp;&amp; i++ &lt; 5) {
-<a class="jxr_linenumber" name="L341" href="#L341">341</a>                 lines.add(String.format(Locale.ROOT, <span class="jxr_string">" %5d  %7s  %s"</span>, s.getProcessID(), s.getState(), s.getName()));
-<a class="jxr_linenumber" name="L342" href="#L342">342</a>             }
-<a class="jxr_linenumber" name="L343" href="#L343">343</a>         }
-<a class="jxr_linenumber" name="L344" href="#L344">344</a>         i = 0;
-<a class="jxr_linenumber" name="L345" href="#L345">345</a>         <strong class="jxr_keyword">for</strong> (<a name="OSService" href="../../oshi/software/os/OSService.html#OSService">OSService</a> s : os.getServices()) {
-<a class="jxr_linenumber" name="L346" href="#L346">346</a>             <strong class="jxr_keyword">if</strong> (s.getState().equals(OSService.State.STOPPED) &amp;&amp; i++ &lt; 5) {
-<a class="jxr_linenumber" name="L347" href="#L347">347</a>                 lines.add(String.format(Locale.ROOT, <span class="jxr_string">" %5d  %7s  %s"</span>, s.getProcessID(), s.getState(), s.getName()));
-<a class="jxr_linenumber" name="L348" href="#L348">348</a>             }
-<a class="jxr_linenumber" name="L349" href="#L349">349</a>         }
-<a class="jxr_linenumber" name="L350" href="#L350">350</a>     }
-<a class="jxr_linenumber" name="L351" href="#L351">351</a> 
-<a class="jxr_linenumber" name="L352" href="#L352">352</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L353" href="#L353">353</a> <em class="jxr_javadoccomment">     * Prints Sensors information to the output lines.</em>
-<a class="jxr_linenumber" name="L354" href="#L354">354</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L355" href="#L355">355</a> <em class="jxr_javadoccomment">     * @param lines   the output list</em>
-<a class="jxr_linenumber" name="L356" href="#L356">356</a> <em class="jxr_javadoccomment">     * @param sensors the sensors</em>
-<a class="jxr_linenumber" name="L357" href="#L357">357</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L358" href="#L358">358</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printSensors(List&lt;String&gt; lines, <a name="Sensors" href="../../oshi/hardware/Sensors.html#Sensors">Sensors</a> sensors) {
-<a class="jxr_linenumber" name="L359" href="#L359">359</a>         lines.add(<span class="jxr_string">"Sensors: "</span> + sensors.toString());
-<a class="jxr_linenumber" name="L360" href="#L360">360</a>     }
-<a class="jxr_linenumber" name="L361" href="#L361">361</a> 
-<a class="jxr_linenumber" name="L362" href="#L362">362</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L363" href="#L363">363</a> <em class="jxr_javadoccomment">     * Prints Power Sources information to the output lines.</em>
-<a class="jxr_linenumber" name="L364" href="#L364">364</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L365" href="#L365">365</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L366" href="#L366">366</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
-<a class="jxr_linenumber" name="L367" href="#L367">367</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L368" href="#L368">368</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printPowerSources(List&lt;String&gt; lines, List&lt;PowerSource&gt; list) {
-<a class="jxr_linenumber" name="L369" href="#L369">369</a>         StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder(<span class="jxr_string">"Power Sources: "</span>);
-<a class="jxr_linenumber" name="L370" href="#L370">370</a>         <strong class="jxr_keyword">if</strong> (list.isEmpty()) {
-<a class="jxr_linenumber" name="L371" href="#L371">371</a>             sb.append(<span class="jxr_string">"Unknown"</span>);
+<a class="jxr_linenumber" name="L202" href="#L202">202</a> <em class="jxr_javadoccomment">     * Prints the available updates to the output lines: when the system last checked, how many updates there are, and</em>
+<a class="jxr_linenumber" name="L203" href="#L203">203</a> <em class="jxr_javadoccomment">     * the first few.</em>
+<a class="jxr_linenumber" name="L204" href="#L204">204</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L205" href="#L205">205</a> <em class="jxr_javadoccomment">     * @param lines            the output list</em>
+<a class="jxr_linenumber" name="L206" href="#L206">206</a> <em class="jxr_javadoccomment">     * @param availableUpdates the available updates</em>
+<a class="jxr_linenumber" name="L207" href="#L207">207</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L208" href="#L208">208</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printAvailableUpdates(List&lt;String&gt; lines, <a name="AvailableUpdates" href="../../oshi/software/os/AvailableUpdates.html#AvailableUpdates">AvailableUpdates</a> availableUpdates) {
+<a class="jxr_linenumber" name="L209" href="#L209">209</a>         <strong class="jxr_keyword">long</strong> lastChecked = availableUpdates.getLastChecked();
+<a class="jxr_linenumber" name="L210" href="#L210">210</a>         lines.add(<span class="jxr_string">"Available updates: "</span> + availableUpdates.getUpdates().size() + <span class="jxr_string">" (last checked: "</span>
+<a class="jxr_linenumber" name="L211" href="#L211">211</a>                 + (lastChecked &gt; 0 ? Instant.ofEpochMilli(lastChecked) : <span class="jxr_string">"unknown"</span>) + <span class="jxr_string">")"</span>);
+<a class="jxr_linenumber" name="L212" href="#L212">212</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; 5 &amp;&amp; i &lt; availableUpdates.getUpdates().size(); i++) {
+<a class="jxr_linenumber" name="L213" href="#L213">213</a>             lines.add(<span class="jxr_string">" "</span> + availableUpdates.getUpdates().get(i).toString());
+<a class="jxr_linenumber" name="L214" href="#L214">214</a>         }
+<a class="jxr_linenumber" name="L215" href="#L215">215</a>     }
+<a class="jxr_linenumber" name="L216" href="#L216">216</a> 
+<a class="jxr_linenumber" name="L217" href="#L217">217</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L218" href="#L218">218</a> <em class="jxr_javadoccomment">     * Prints the detected virtualization platform to the output lines, if one was detected.</em>
+<a class="jxr_linenumber" name="L219" href="#L219">219</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L220" href="#L220">220</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L221" href="#L221">221</a> <em class="jxr_javadoccomment">     * @param hal   the hardware abstraction layer</em>
+<a class="jxr_linenumber" name="L222" href="#L222">222</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L223" href="#L223">223</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printVirtualization(List&lt;String&gt; lines, <a name="HardwareAbstractionLayer" href="../../oshi/hardware/HardwareAbstractionLayer.html#HardwareAbstractionLayer">HardwareAbstractionLayer</a> hal) {
+<a class="jxr_linenumber" name="L224" href="#L224">224</a>         Optional&lt;String&gt; virtualization = hal.getVirtualization();
+<a class="jxr_linenumber" name="L225" href="#L225">225</a>         <strong class="jxr_keyword">if</strong> (virtualization.isPresent()) {
+<a class="jxr_linenumber" name="L226" href="#L226">226</a>             lines.add(<span class="jxr_string">"Virtualization: "</span> + virtualization.get());
+<a class="jxr_linenumber" name="L227" href="#L227">227</a>         }
+<a class="jxr_linenumber" name="L228" href="#L228">228</a>     }
+<a class="jxr_linenumber" name="L229" href="#L229">229</a> 
+<a class="jxr_linenumber" name="L230" href="#L230">230</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L231" href="#L231">231</a> <em class="jxr_javadoccomment">     * Prints Computer System information to the output lines.</em>
+<a class="jxr_linenumber" name="L232" href="#L232">232</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L233" href="#L233">233</a> <em class="jxr_javadoccomment">     * @param lines          the output list</em>
+<a class="jxr_linenumber" name="L234" href="#L234">234</a> <em class="jxr_javadoccomment">     * @param computerSystem the computerSystem</em>
+<a class="jxr_linenumber" name="L235" href="#L235">235</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L236" href="#L236">236</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printComputerSystem(List&lt;String&gt; lines, <strong class="jxr_keyword">final</strong> <a name="ComputerSystem" href="../../oshi/hardware/ComputerSystem.html#ComputerSystem">ComputerSystem</a> computerSystem) {
+<a class="jxr_linenumber" name="L237" href="#L237">237</a>         lines.add(<span class="jxr_string">"System: "</span> + computerSystem.toString());
+<a class="jxr_linenumber" name="L238" href="#L238">238</a>         lines.add(<span class="jxr_string">" Firmware: "</span> + computerSystem.getFirmware().toString());
+<a class="jxr_linenumber" name="L239" href="#L239">239</a>         lines.add(<span class="jxr_string">" Baseboard: "</span> + computerSystem.getBaseboard().toString());
+<a class="jxr_linenumber" name="L240" href="#L240">240</a>     }
+<a class="jxr_linenumber" name="L241" href="#L241">241</a> 
+<a class="jxr_linenumber" name="L242" href="#L242">242</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L243" href="#L243">243</a> <em class="jxr_javadoccomment">     * Prints Processor information to the output lines.</em>
+<a class="jxr_linenumber" name="L244" href="#L244">244</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L245" href="#L245">245</a> <em class="jxr_javadoccomment">     * @param lines     the output list</em>
+<a class="jxr_linenumber" name="L246" href="#L246">246</a> <em class="jxr_javadoccomment">     * @param processor the processor</em>
+<a class="jxr_linenumber" name="L247" href="#L247">247</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L248" href="#L248">248</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printProcessor(List&lt;String&gt; lines, <a name="CentralProcessor" href="../../oshi/hardware/CentralProcessor.html#CentralProcessor">CentralProcessor</a> processor) {
+<a class="jxr_linenumber" name="L249" href="#L249">249</a>         lines.add(processor.toString());
+<a class="jxr_linenumber" name="L250" href="#L250">250</a> 
+<a class="jxr_linenumber" name="L251" href="#L251">251</a>         <strong class="jxr_keyword">int</strong> maxEfficiency = 0;
+<a class="jxr_linenumber" name="L252" href="#L252">252</a>         <strong class="jxr_keyword">for</strong> (PhysicalProcessor cpu : processor.getPhysicalProcessors()) {
+<a class="jxr_linenumber" name="L253" href="#L253">253</a>             maxEfficiency = Math.max(maxEfficiency, cpu.getEfficiency());
+<a class="jxr_linenumber" name="L254" href="#L254">254</a>         }
+<a class="jxr_linenumber" name="L255" href="#L255">255</a>         lines.add(<span class="jxr_string">" Topology:"</span>);
+<a class="jxr_linenumber" name="L256" href="#L256">256</a>         lines.add(String.format(Locale.ROOT, <span class="jxr_string">"  %7s %4s %4s %4s %4s %4s"</span>, <span class="jxr_string">"LogProc"</span>, <span class="jxr_string">"P/E"</span>, <span class="jxr_string">"Proc"</span>, <span class="jxr_string">"Pkg"</span>, <span class="jxr_string">"NUMA"</span>,
+<a class="jxr_linenumber" name="L257" href="#L257">257</a>                 <span class="jxr_string">"PGrp"</span>));
+<a class="jxr_linenumber" name="L258" href="#L258">258</a>         <strong class="jxr_keyword">for</strong> (PhysicalProcessor cpu : processor.getPhysicalProcessors()) {
+<a class="jxr_linenumber" name="L259" href="#L259">259</a>             lines.add(String.format(Locale.ROOT, <span class="jxr_string">"  %7s %4s %4d %4s %4d %4d"</span>,
+<a class="jxr_linenumber" name="L260" href="#L260">260</a>                     processor.getLogicalProcessors().stream()
+<a class="jxr_linenumber" name="L261" href="#L261">261</a>                             .filter(p -&gt; p.getPhysicalProcessorNumber() == cpu.getPhysicalProcessorNumber())
+<a class="jxr_linenumber" name="L262" href="#L262">262</a>                             .filter(p -&gt; p.getPhysicalPackageNumber() == cpu.getPhysicalPackageNumber())
+<a class="jxr_linenumber" name="L263" href="#L263">263</a>                             .map(p -&gt; Integer.toString(p.getProcessorNumber())).collect(Collectors.joining(<span class="jxr_string">","</span>)),
+<a class="jxr_linenumber" name="L264" href="#L264">264</a>                     cpu.getEfficiency() == maxEfficiency ? <span class="jxr_string">"P"</span> : <span class="jxr_string">"E"</span>, cpu.getPhysicalProcessorNumber(),
+<a class="jxr_linenumber" name="L265" href="#L265">265</a>                     cpu.getPhysicalPackageNumber(),
+<a class="jxr_linenumber" name="L266" href="#L266">266</a>                     processor.getLogicalProcessors().stream()
+<a class="jxr_linenumber" name="L267" href="#L267">267</a>                             .filter(p -&gt; p.getPhysicalProcessorNumber() == cpu.getPhysicalProcessorNumber())
+<a class="jxr_linenumber" name="L268" href="#L268">268</a>                             .filter(p -&gt; p.getPhysicalPackageNumber() == cpu.getPhysicalPackageNumber())
+<a class="jxr_linenumber" name="L269" href="#L269">269</a>                             .mapToInt(p -&gt; p.getNumaNode()).findFirst().orElse(0),
+<a class="jxr_linenumber" name="L270" href="#L270">270</a>                     processor.getLogicalProcessors().stream()
+<a class="jxr_linenumber" name="L271" href="#L271">271</a>                             .filter(p -&gt; p.getPhysicalProcessorNumber() == cpu.getPhysicalProcessorNumber())
+<a class="jxr_linenumber" name="L272" href="#L272">272</a>                             .filter(p -&gt; p.getPhysicalPackageNumber() == cpu.getPhysicalPackageNumber())
+<a class="jxr_linenumber" name="L273" href="#L273">273</a>                             .mapToInt(p -&gt; p.getProcessorGroup()).findFirst().orElse(0)));
+<a class="jxr_linenumber" name="L274" href="#L274">274</a>         }
+<a class="jxr_linenumber" name="L275" href="#L275">275</a>         List&lt;ProcessorCache&gt; caches = processor.getProcessorCaches();
+<a class="jxr_linenumber" name="L276" href="#L276">276</a>         <strong class="jxr_keyword">if</strong> (!caches.isEmpty()) {
+<a class="jxr_linenumber" name="L277" href="#L277">277</a>             lines.add(<span class="jxr_string">" Caches:"</span>);
+<a class="jxr_linenumber" name="L278" href="#L278">278</a>         }
+<a class="jxr_linenumber" name="L279" href="#L279">279</a>         <strong class="jxr_keyword">for</strong> (ProcessorCache cache : caches) {
+<a class="jxr_linenumber" name="L280" href="#L280">280</a>             StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder(<span class="jxr_string">"  "</span>).append(cache);
+<a class="jxr_linenumber" name="L281" href="#L281">281</a>             <em class="jxr_comment">// L1 and L2 are per-core; L3 and above are shared. On a hybrid CPU a level appears once per core</em>
+<a class="jxr_linenumber" name="L282" href="#L282">282</a>             <em class="jxr_comment">// type, but which entry belongs to which type cannot be told from the cache list alone: the caches</em>
+<a class="jxr_linenumber" name="L283" href="#L283">283</a>             <em class="jxr_comment">// are ordered largest-first, which puts the performance core's entry first on Apple Silicon and ARM</em>
+<a class="jxr_linenumber" name="L284" href="#L284">284</a>             <em class="jxr_comment">// big.LITTLE, but last for the L1 instruction and L2 caches on hybrid Intel, where the efficiency</em>
+<a class="jxr_linenumber" name="L285" href="#L285">285</a>             <em class="jxr_comment">// core's are the larger. So the entries are printed unlabeled rather than guessed at.</em>
+<a class="jxr_linenumber" name="L286" href="#L286">286</a>             <strong class="jxr_keyword">if</strong> (cache.getLevel() &lt; 3) {
+<a class="jxr_linenumber" name="L287" href="#L287">287</a>                 sb.append(<span class="jxr_string">" (per core)"</span>);
+<a class="jxr_linenumber" name="L288" href="#L288">288</a>             }
+<a class="jxr_linenumber" name="L289" href="#L289">289</a>             lines.add(sb.toString());
+<a class="jxr_linenumber" name="L290" href="#L290">290</a>         }
+<a class="jxr_linenumber" name="L291" href="#L291">291</a>     }
+<a class="jxr_linenumber" name="L292" href="#L292">292</a> 
+<a class="jxr_linenumber" name="L293" href="#L293">293</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L294" href="#L294">294</a> <em class="jxr_javadoccomment">     * Prints Memory information to the output lines.</em>
+<a class="jxr_linenumber" name="L295" href="#L295">295</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L296" href="#L296">296</a> <em class="jxr_javadoccomment">     * @param lines  the output list</em>
+<a class="jxr_linenumber" name="L297" href="#L297">297</a> <em class="jxr_javadoccomment">     * @param memory the memory</em>
+<a class="jxr_linenumber" name="L298" href="#L298">298</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L299" href="#L299">299</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printMemory(List&lt;String&gt; lines, <a name="GlobalMemory" href="../../oshi/hardware/GlobalMemory.html#GlobalMemory">GlobalMemory</a> memory) {
+<a class="jxr_linenumber" name="L300" href="#L300">300</a>         lines.add(<span class="jxr_string">"Physical Memory: \n "</span> + memory.toString());
+<a class="jxr_linenumber" name="L301" href="#L301">301</a>         <a name="VirtualMemory" href="../../oshi/hardware/VirtualMemory.html#VirtualMemory">VirtualMemory</a> vm = memory.getVirtualMemory();
+<a class="jxr_linenumber" name="L302" href="#L302">302</a>         lines.add(<span class="jxr_string">"Virtual Memory: \n "</span> + vm.toString());
+<a class="jxr_linenumber" name="L303" href="#L303">303</a>         List&lt;PhysicalMemory&gt; pmList = memory.getPhysicalMemory();
+<a class="jxr_linenumber" name="L304" href="#L304">304</a>         <strong class="jxr_keyword">if</strong> (!pmList.isEmpty()) {
+<a class="jxr_linenumber" name="L305" href="#L305">305</a>             lines.add(<span class="jxr_string">"Physical Memory: "</span>);
+<a class="jxr_linenumber" name="L306" href="#L306">306</a>             <strong class="jxr_keyword">for</strong> (<a name="PhysicalMemory" href="../../oshi/hardware/PhysicalMemory.html#PhysicalMemory">PhysicalMemory</a> pm : pmList) {
+<a class="jxr_linenumber" name="L307" href="#L307">307</a>                 lines.add(<span class="jxr_string">" "</span> + pm.toString());
+<a class="jxr_linenumber" name="L308" href="#L308">308</a>             }
+<a class="jxr_linenumber" name="L309" href="#L309">309</a>         }
+<a class="jxr_linenumber" name="L310" href="#L310">310</a>     }
+<a class="jxr_linenumber" name="L311" href="#L311">311</a> 
+<a class="jxr_linenumber" name="L312" href="#L312">312</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L313" href="#L313">313</a> <em class="jxr_javadoccomment">     * Prints Cpu information to the output lines.</em>
+<a class="jxr_linenumber" name="L314" href="#L314">314</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L315" href="#L315">315</a> <em class="jxr_javadoccomment">     * @param lines     the output list</em>
+<a class="jxr_linenumber" name="L316" href="#L316">316</a> <em class="jxr_javadoccomment">     * @param processor the processor</em>
+<a class="jxr_linenumber" name="L317" href="#L317">317</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L318" href="#L318">318</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printCpu(List&lt;String&gt; lines, <a name="CentralProcessor" href="../../oshi/hardware/CentralProcessor.html#CentralProcessor">CentralProcessor</a> processor) {
+<a class="jxr_linenumber" name="L319" href="#L319">319</a>         lines.add(<span class="jxr_string">"Context Switches/Interrupts: "</span> + processor.getContextSwitches() + <span class="jxr_string">" / "</span> + processor.getInterrupts());
+<a class="jxr_linenumber" name="L320" href="#L320">320</a> 
+<a class="jxr_linenumber" name="L321" href="#L321">321</a>         <strong class="jxr_keyword">long</strong>[] prevTicks = processor.getSystemCpuLoadTicks();
+<a class="jxr_linenumber" name="L322" href="#L322">322</a>         <strong class="jxr_keyword">long</strong>[][] prevProcTicks = processor.getProcessorCpuLoadTicks();
+<a class="jxr_linenumber" name="L323" href="#L323">323</a>         lines.add(<span class="jxr_string">"CPU, IOWait, and IRQ ticks @ 0 sec:"</span> + Arrays.toString(prevTicks));
+<a class="jxr_linenumber" name="L324" href="#L324">324</a>         Util.sleep(1000);
+<a class="jxr_linenumber" name="L325" href="#L325">325</a>         <strong class="jxr_keyword">long</strong>[] ticks = processor.getSystemCpuLoadTicks();
+<a class="jxr_linenumber" name="L326" href="#L326">326</a>         lines.add(<span class="jxr_string">"CPU, IOWait, and IRQ ticks @ 1 sec:"</span> + Arrays.toString(ticks));
+<a class="jxr_linenumber" name="L327" href="#L327">327</a>         <strong class="jxr_keyword">long</strong> user = ticks[TickType.USER.getIndex()] - prevTicks[TickType.USER.getIndex()];
+<a class="jxr_linenumber" name="L328" href="#L328">328</a>         <strong class="jxr_keyword">long</strong> nice = ticks[TickType.NICE.getIndex()] - prevTicks[TickType.NICE.getIndex()];
+<a class="jxr_linenumber" name="L329" href="#L329">329</a>         <strong class="jxr_keyword">long</strong> sys = ticks[TickType.SYSTEM.getIndex()] - prevTicks[TickType.SYSTEM.getIndex()];
+<a class="jxr_linenumber" name="L330" href="#L330">330</a>         <strong class="jxr_keyword">long</strong> idle = ticks[TickType.IDLE.getIndex()] - prevTicks[TickType.IDLE.getIndex()];
+<a class="jxr_linenumber" name="L331" href="#L331">331</a>         <strong class="jxr_keyword">long</strong> iowait = ticks[TickType.IOWAIT.getIndex()] - prevTicks[TickType.IOWAIT.getIndex()];
+<a class="jxr_linenumber" name="L332" href="#L332">332</a>         <strong class="jxr_keyword">long</strong> irq = ticks[TickType.IRQ.getIndex()] - prevTicks[TickType.IRQ.getIndex()];
+<a class="jxr_linenumber" name="L333" href="#L333">333</a>         <strong class="jxr_keyword">long</strong> softirq = ticks[TickType.SOFTIRQ.getIndex()] - prevTicks[TickType.SOFTIRQ.getIndex()];
+<a class="jxr_linenumber" name="L334" href="#L334">334</a>         <strong class="jxr_keyword">long</strong> steal = ticks[TickType.STEAL.getIndex()] - prevTicks[TickType.STEAL.getIndex()];
+<a class="jxr_linenumber" name="L335" href="#L335">335</a>         <strong class="jxr_keyword">long</strong> totalCpu = user + nice + sys + idle + iowait + irq + softirq + steal;
+<a class="jxr_linenumber" name="L336" href="#L336">336</a> 
+<a class="jxr_linenumber" name="L337" href="#L337">337</a>         lines.add(String.format(Locale.ROOT,
+<a class="jxr_linenumber" name="L338" href="#L338">338</a>                 <span class="jxr_string">"User: %.1f%% Nice: %.1f%% System: %.1f%% Idle: %.1f%% IOwait: %.1f%% IRQ: %.1f%% SoftIRQ: %.1f%% Steal: %.1f%%"</span>,
+<a class="jxr_linenumber" name="L339" href="#L339">339</a>                 100d * user / totalCpu, 100d * nice / totalCpu, 100d * sys / totalCpu, 100d * idle / totalCpu,
+<a class="jxr_linenumber" name="L340" href="#L340">340</a>                 100d * iowait / totalCpu, 100d * irq / totalCpu, 100d * softirq / totalCpu, 100d * steal / totalCpu));
+<a class="jxr_linenumber" name="L341" href="#L341">341</a>         lines.add(String.format(Locale.ROOT, <span class="jxr_string">"CPU load: %.1f%%"</span>,
+<a class="jxr_linenumber" name="L342" href="#L342">342</a>                 processor.getSystemCpuLoadBetweenTicks(prevTicks) * 100));
+<a class="jxr_linenumber" name="L343" href="#L343">343</a>         <strong class="jxr_keyword">double</strong>[] loadAverage = processor.getSystemLoadAverage(3);
+<a class="jxr_linenumber" name="L344" href="#L344">344</a>         lines.add(<span class="jxr_string">"CPU load averages:"</span>
+<a class="jxr_linenumber" name="L345" href="#L345">345</a>                 + (loadAverage[0] &lt; 0 ? <span class="jxr_string">" N/A"</span> : String.format(Locale.ROOT, <span class="jxr_string">" %.2f"</span>, loadAverage[0]))
+<a class="jxr_linenumber" name="L346" href="#L346">346</a>                 + (loadAverage[1] &lt; 0 ? <span class="jxr_string">" N/A"</span> : String.format(Locale.ROOT, <span class="jxr_string">" %.2f"</span>, loadAverage[1]))
+<a class="jxr_linenumber" name="L347" href="#L347">347</a>                 + (loadAverage[2] &lt; 0 ? <span class="jxr_string">" N/A"</span> : String.format(Locale.ROOT, <span class="jxr_string">" %.2f"</span>, loadAverage[2])));
+<a class="jxr_linenumber" name="L348" href="#L348">348</a>         StringBuilder procCpu = <strong class="jxr_keyword">new</strong> StringBuilder(<span class="jxr_string">"CPU load per processor:"</span>);
+<a class="jxr_linenumber" name="L349" href="#L349">349</a>         <strong class="jxr_keyword">double</strong>[] load = processor.getProcessorCpuLoadBetweenTicks(prevProcTicks);
+<a class="jxr_linenumber" name="L350" href="#L350">350</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">double</strong> avg : load) {
+<a class="jxr_linenumber" name="L351" href="#L351">351</a>             procCpu.append(String.format(Locale.ROOT, <span class="jxr_string">" %.1f%%"</span>, avg * 100));
+<a class="jxr_linenumber" name="L352" href="#L352">352</a>         }
+<a class="jxr_linenumber" name="L353" href="#L353">353</a>         lines.add(procCpu.toString());
+<a class="jxr_linenumber" name="L354" href="#L354">354</a>         <strong class="jxr_keyword">long</strong> freq = processor.getProcessorIdentifier().getVendorFreq();
+<a class="jxr_linenumber" name="L355" href="#L355">355</a>         <strong class="jxr_keyword">if</strong> (freq &gt; 0) {
+<a class="jxr_linenumber" name="L356" href="#L356">356</a>             lines.add(<span class="jxr_string">"Vendor Frequency: "</span> + FormatUtil.formatHertz(freq));
+<a class="jxr_linenumber" name="L357" href="#L357">357</a>         }
+<a class="jxr_linenumber" name="L358" href="#L358">358</a>         freq = processor.getMaxFreq();
+<a class="jxr_linenumber" name="L359" href="#L359">359</a>         <strong class="jxr_keyword">if</strong> (freq &gt; 0) {
+<a class="jxr_linenumber" name="L360" href="#L360">360</a>             lines.add(<span class="jxr_string">"Max Frequency: "</span> + FormatUtil.formatHertz(freq));
+<a class="jxr_linenumber" name="L361" href="#L361">361</a>         }
+<a class="jxr_linenumber" name="L362" href="#L362">362</a>         <strong class="jxr_keyword">long</strong>[] freqs = processor.getCurrentFreq();
+<a class="jxr_linenumber" name="L363" href="#L363">363</a>         <strong class="jxr_keyword">if</strong> (freqs[0] &gt; 0) {
+<a class="jxr_linenumber" name="L364" href="#L364">364</a>             StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder(<span class="jxr_string">"Current Frequencies: "</span>);
+<a class="jxr_linenumber" name="L365" href="#L365">365</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; freqs.length; i++) {
+<a class="jxr_linenumber" name="L366" href="#L366">366</a>                 <strong class="jxr_keyword">if</strong> (i &gt; 0) {
+<a class="jxr_linenumber" name="L367" href="#L367">367</a>                     sb.append(<span class="jxr_string">", "</span>);
+<a class="jxr_linenumber" name="L368" href="#L368">368</a>                 }
+<a class="jxr_linenumber" name="L369" href="#L369">369</a>                 sb.append(FormatUtil.formatHertz(freqs[i]));
+<a class="jxr_linenumber" name="L370" href="#L370">370</a>             }
+<a class="jxr_linenumber" name="L371" href="#L371">371</a>             lines.add(sb.toString());
 <a class="jxr_linenumber" name="L372" href="#L372">372</a>         }
-<a class="jxr_linenumber" name="L373" href="#L373">373</a>         <strong class="jxr_keyword">for</strong> (<a name="PowerSource" href="../../oshi/hardware/PowerSource.html#PowerSource">PowerSource</a> powerSource : list) {
-<a class="jxr_linenumber" name="L374" href="#L374">374</a>             sb.append(<span class="jxr_string">"\n "</span>).append(powerSource.toString());
-<a class="jxr_linenumber" name="L375" href="#L375">375</a>         }
-<a class="jxr_linenumber" name="L376" href="#L376">376</a>         lines.add(sb.toString());
-<a class="jxr_linenumber" name="L377" href="#L377">377</a>     }
-<a class="jxr_linenumber" name="L378" href="#L378">378</a> 
-<a class="jxr_linenumber" name="L379" href="#L379">379</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L380" href="#L380">380</a> <em class="jxr_javadoccomment">     * Prints Disks information to the output lines.</em>
-<a class="jxr_linenumber" name="L381" href="#L381">381</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L382" href="#L382">382</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L383" href="#L383">383</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
-<a class="jxr_linenumber" name="L384" href="#L384">384</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L385" href="#L385">385</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printDisks(List&lt;String&gt; lines, List&lt;HWDiskStore&gt; list) {
-<a class="jxr_linenumber" name="L386" href="#L386">386</a>         lines.add(<span class="jxr_string">"Disks:"</span>);
-<a class="jxr_linenumber" name="L387" href="#L387">387</a>         <strong class="jxr_keyword">for</strong> (<a name="HWDiskStore" href="../../oshi/hardware/HWDiskStore.html#HWDiskStore">HWDiskStore</a> disk : list) {
-<a class="jxr_linenumber" name="L388" href="#L388">388</a>             lines.add(<span class="jxr_string">" "</span> + disk.toString());
-<a class="jxr_linenumber" name="L389" href="#L389">389</a>             <strong class="jxr_keyword">for</strong> (<a name="HWPartition" href="../../oshi/hardware/HWPartition.html#HWPartition">HWPartition</a> part : disk.getPartitions()) {
-<a class="jxr_linenumber" name="L390" href="#L390">390</a>                 lines.add(<span class="jxr_string">" |-- "</span> + part.toString());
-<a class="jxr_linenumber" name="L391" href="#L391">391</a>             }
+<a class="jxr_linenumber" name="L373" href="#L373">373</a>         <strong class="jxr_keyword">if</strong> (!processor.getFeatureFlags().isEmpty()) {
+<a class="jxr_linenumber" name="L374" href="#L374">374</a>             lines.add(<span class="jxr_string">"CPU Features:"</span>);
+<a class="jxr_linenumber" name="L375" href="#L375">375</a>             <strong class="jxr_keyword">for</strong> (String features : processor.getFeatureFlags()) {
+<a class="jxr_linenumber" name="L376" href="#L376">376</a>                 lines.add(<span class="jxr_string">"  "</span> + features);
+<a class="jxr_linenumber" name="L377" href="#L377">377</a>             }
+<a class="jxr_linenumber" name="L378" href="#L378">378</a>         }
+<a class="jxr_linenumber" name="L379" href="#L379">379</a>     }
+<a class="jxr_linenumber" name="L380" href="#L380">380</a> 
+<a class="jxr_linenumber" name="L381" href="#L381">381</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L382" href="#L382">382</a> <em class="jxr_javadoccomment">     * Prints Processes information to the output lines.</em>
+<a class="jxr_linenumber" name="L383" href="#L383">383</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L384" href="#L384">384</a> <em class="jxr_javadoccomment">     * @param lines  the output list</em>
+<a class="jxr_linenumber" name="L385" href="#L385">385</a> <em class="jxr_javadoccomment">     * @param os     the os</em>
+<a class="jxr_linenumber" name="L386" href="#L386">386</a> <em class="jxr_javadoccomment">     * @param memory the memory</em>
+<a class="jxr_linenumber" name="L387" href="#L387">387</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L388" href="#L388">388</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printProcesses(List&lt;String&gt; lines, <a name="OperatingSystem" href="../../oshi/software/os/OperatingSystem.html#OperatingSystem">OperatingSystem</a> os, <a name="GlobalMemory" href="../../oshi/hardware/GlobalMemory.html#GlobalMemory">GlobalMemory</a> memory) {
+<a class="jxr_linenumber" name="L389" href="#L389">389</a>         <a name="OSProcess" href="../../oshi/software/os/OSProcess.html#OSProcess">OSProcess</a> myProc = os.getProcess(os.getProcessId());
+<a class="jxr_linenumber" name="L390" href="#L390">390</a>         <strong class="jxr_keyword">if</strong> (myProc == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L391" href="#L391">391</a>             <strong class="jxr_keyword">return</strong>;
 <a class="jxr_linenumber" name="L392" href="#L392">392</a>         }
-<a class="jxr_linenumber" name="L393" href="#L393">393</a>     }
-<a class="jxr_linenumber" name="L394" href="#L394">394</a> 
-<a class="jxr_linenumber" name="L395" href="#L395">395</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L396" href="#L396">396</a> <em class="jxr_javadoccomment">     * Prints L Vgroups information to the output lines.</em>
-<a class="jxr_linenumber" name="L397" href="#L397">397</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L398" href="#L398">398</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L399" href="#L399">399</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
-<a class="jxr_linenumber" name="L400" href="#L400">400</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L401" href="#L401">401</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printLVgroups(List&lt;String&gt; lines, List&lt;LogicalVolumeGroup&gt; list) {
-<a class="jxr_linenumber" name="L402" href="#L402">402</a>         <strong class="jxr_keyword">if</strong> (!list.isEmpty()) {
-<a class="jxr_linenumber" name="L403" href="#L403">403</a>             lines.add(<span class="jxr_string">"Logical Volume Groups:"</span>);
-<a class="jxr_linenumber" name="L404" href="#L404">404</a>             <strong class="jxr_keyword">for</strong> (<a name="LogicalVolumeGroup" href="../../oshi/hardware/LogicalVolumeGroup.html#LogicalVolumeGroup">LogicalVolumeGroup</a> lvg : list) {
-<a class="jxr_linenumber" name="L405" href="#L405">405</a>                 lines.add(<span class="jxr_string">" "</span> + lvg.toString());
-<a class="jxr_linenumber" name="L406" href="#L406">406</a>             }
-<a class="jxr_linenumber" name="L407" href="#L407">407</a>         }
-<a class="jxr_linenumber" name="L408" href="#L408">408</a>     }
-<a class="jxr_linenumber" name="L409" href="#L409">409</a> 
-<a class="jxr_linenumber" name="L410" href="#L410">410</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L411" href="#L411">411</a> <em class="jxr_javadoccomment">     * Prints File System information to the output lines.</em>
-<a class="jxr_linenumber" name="L412" href="#L412">412</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L413" href="#L413">413</a> <em class="jxr_javadoccomment">     * @param lines      the output list</em>
-<a class="jxr_linenumber" name="L414" href="#L414">414</a> <em class="jxr_javadoccomment">     * @param fileSystem the fileSystem</em>
-<a class="jxr_linenumber" name="L415" href="#L415">415</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L416" href="#L416">416</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printFileSystem(List&lt;String&gt; lines, <a name="FileSystem" href="../../oshi/software/os/FileSystem.html#FileSystem">FileSystem</a> fileSystem) {
-<a class="jxr_linenumber" name="L417" href="#L417">417</a>         lines.add(<span class="jxr_string">"File System:"</span>);
-<a class="jxr_linenumber" name="L418" href="#L418">418</a>         lines.add(String.format(Locale.ROOT, <span class="jxr_string">" File Descriptors: %d/%d"</span>, fileSystem.getOpenFileDescriptors(),
-<a class="jxr_linenumber" name="L419" href="#L419">419</a>                 fileSystem.getMaxFileDescriptors()));
-<a class="jxr_linenumber" name="L420" href="#L420">420</a>         <strong class="jxr_keyword">for</strong> (<a name="OSFileStore" href="../../oshi/software/os/OSFileStore.html#OSFileStore">OSFileStore</a> fs : fileSystem.getFileStores(<strong class="jxr_keyword">true</strong>)) {
-<a class="jxr_linenumber" name="L421" href="#L421">421</a>             <strong class="jxr_keyword">long</strong> usable = fs.getUsableSpace();
-<a class="jxr_linenumber" name="L422" href="#L422">422</a>             <strong class="jxr_keyword">long</strong> total = fs.getTotalSpace();
-<a class="jxr_linenumber" name="L423" href="#L423">423</a>             String fmt = <span class="jxr_string">" %s (%s) [%s] %s of %s free (%.1f%%), %s of %s files free (%.1f%%) is %s "</span>
-<a class="jxr_linenumber" name="L424" href="#L424">424</a>                     + (fs.getLogicalVolume().isEmpty() ? <span class="jxr_string">"%s"</span> : <span class="jxr_string">"[%s]"</span>) + <span class="jxr_string">" and is mounted at %s"</span>;
-<a class="jxr_linenumber" name="L425" href="#L425">425</a>             lines.add(String.format(Locale.ROOT, fmt, fs.getName(),
-<a class="jxr_linenumber" name="L426" href="#L426">426</a>                     fs.getDescription().isEmpty() ? <span class="jxr_string">"file system"</span> : fs.getDescription(), fs.getType(),
-<a class="jxr_linenumber" name="L427" href="#L427">427</a>                     FormatUtil.formatBytes(usable), FormatUtil.formatBytes(fs.getTotalSpace()), 100d * usable / total,
-<a class="jxr_linenumber" name="L428" href="#L428">428</a>                     FormatUtil.formatValue(fs.getFreeInodes(), <span class="jxr_string">""</span>), FormatUtil.formatValue(fs.getTotalInodes(), <span class="jxr_string">""</span>),
-<a class="jxr_linenumber" name="L429" href="#L429">429</a>                     100d * fs.getFreeInodes() / fs.getTotalInodes(), fs.getVolume(), fs.getLogicalVolume(),
-<a class="jxr_linenumber" name="L430" href="#L430">430</a>                     fs.getMount()));
-<a class="jxr_linenumber" name="L431" href="#L431">431</a>         }
-<a class="jxr_linenumber" name="L432" href="#L432">432</a>     }
-<a class="jxr_linenumber" name="L433" href="#L433">433</a> 
-<a class="jxr_linenumber" name="L434" href="#L434">434</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L435" href="#L435">435</a> <em class="jxr_javadoccomment">     * Prints Network Interfaces information to the output lines.</em>
-<a class="jxr_linenumber" name="L436" href="#L436">436</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L437" href="#L437">437</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L438" href="#L438">438</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
-<a class="jxr_linenumber" name="L439" href="#L439">439</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L440" href="#L440">440</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printNetworkInterfaces(List&lt;String&gt; lines, List&lt;NetworkIF&gt; list) {
-<a class="jxr_linenumber" name="L441" href="#L441">441</a>         StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder(<span class="jxr_string">"Network Interfaces:"</span>);
-<a class="jxr_linenumber" name="L442" href="#L442">442</a>         <strong class="jxr_keyword">if</strong> (list.isEmpty()) {
-<a class="jxr_linenumber" name="L443" href="#L443">443</a>             sb.append(<span class="jxr_string">" Unknown"</span>);
-<a class="jxr_linenumber" name="L444" href="#L444">444</a>         } <strong class="jxr_keyword">else</strong> {
-<a class="jxr_linenumber" name="L445" href="#L445">445</a>             <strong class="jxr_keyword">for</strong> (<a name="NetworkIF" href="../../oshi/hardware/NetworkIF.html#NetworkIF">NetworkIF</a> net : list) {
-<a class="jxr_linenumber" name="L446" href="#L446">446</a>                 sb.append(<span class="jxr_string">"\n "</span>).append(net.toString());
-<a class="jxr_linenumber" name="L447" href="#L447">447</a>             }
-<a class="jxr_linenumber" name="L448" href="#L448">448</a>         }
-<a class="jxr_linenumber" name="L449" href="#L449">449</a>         lines.add(sb.toString());
-<a class="jxr_linenumber" name="L450" href="#L450">450</a>     }
-<a class="jxr_linenumber" name="L451" href="#L451">451</a> 
-<a class="jxr_linenumber" name="L452" href="#L452">452</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L453" href="#L453">453</a> <em class="jxr_javadoccomment">     * Prints Network Parameters information to the output lines.</em>
-<a class="jxr_linenumber" name="L454" href="#L454">454</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L455" href="#L455">455</a> <em class="jxr_javadoccomment">     * @param lines         the output list</em>
-<a class="jxr_linenumber" name="L456" href="#L456">456</a> <em class="jxr_javadoccomment">     * @param networkParams the networkParams</em>
-<a class="jxr_linenumber" name="L457" href="#L457">457</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L458" href="#L458">458</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printNetworkParameters(List&lt;String&gt; lines, <a name="NetworkParams" href="../../oshi/software/os/NetworkParams.html#NetworkParams">NetworkParams</a> networkParams) {
-<a class="jxr_linenumber" name="L459" href="#L459">459</a>         lines.add(<span class="jxr_string">"Network parameters:\n "</span> + networkParams.toString());
-<a class="jxr_linenumber" name="L460" href="#L460">460</a>         List&lt;NetworkParams.IPRoute&gt; routes = networkParams.getRoutes();
-<a class="jxr_linenumber" name="L461" href="#L461">461</a>         lines.add(<span class="jxr_string">" Routing table: "</span> + routes.size() + <span class="jxr_string">" routes"</span>);
-<a class="jxr_linenumber" name="L462" href="#L462">462</a>         <strong class="jxr_keyword">for</strong> (NetworkParams.IPRoute route : routes) {
-<a class="jxr_linenumber" name="L463" href="#L463">463</a>             lines.add(<span class="jxr_string">"  "</span> + route.toString());
+<a class="jxr_linenumber" name="L393" href="#L393">393</a>         lines.add(
+<a class="jxr_linenumber" name="L394" href="#L394">394</a>                 <span class="jxr_string">"My PID: "</span> + myProc.getProcessID() + <span class="jxr_string">" with affinity "</span> + Long.toBinaryString(myProc.getAffinityMask()));
+<a class="jxr_linenumber" name="L395" href="#L395">395</a>         lines.add(<span class="jxr_string">"My TID: "</span> + os.getThreadId() + <span class="jxr_string">" with details "</span> + os.getCurrentThread());
+<a class="jxr_linenumber" name="L396" href="#L396">396</a>         lines.add(<span class="jxr_string">"Processes: "</span> + os.getProcessCount() + <span class="jxr_string">", Threads: "</span> + os.getThreadCount());
+<a class="jxr_linenumber" name="L397" href="#L397">397</a>         List&lt;OSProcess&gt; procs = os.getProcesses(ProcessFiltering.ALL_PROCESSES, ProcessSorting.CPU_DESC, 5);
+<a class="jxr_linenumber" name="L398" href="#L398">398</a>         lines.add(<span class="jxr_string">"   PID  %CPU %MEM       VSZ       RSS   Private Name"</span>);
+<a class="jxr_linenumber" name="L399" href="#L399">399</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; procs.size(); i++) {
+<a class="jxr_linenumber" name="L400" href="#L400">400</a>             <a name="OSProcess" href="../../oshi/software/os/OSProcess.html#OSProcess">OSProcess</a> p = procs.get(i);
+<a class="jxr_linenumber" name="L401" href="#L401">401</a>             lines.add(String.format(Locale.ROOT, <span class="jxr_string">" %5d %5.1f %4.1f %9s %9s %9s %s"</span>, p.getProcessID(),
+<a class="jxr_linenumber" name="L402" href="#L402">402</a>                     100d * (p.getKernelTime() + p.getUserTime()) / p.getUpTime(),
+<a class="jxr_linenumber" name="L403" href="#L403">403</a>                     100d * p.getResidentMemory() / memory.getTotal(), FormatUtil.formatBytes(p.getVirtualSize()),
+<a class="jxr_linenumber" name="L404" href="#L404">404</a>                     FormatUtil.formatBytes(p.getResidentMemory()), FormatUtil.formatBytes(p.getPrivateResidentMemory()),
+<a class="jxr_linenumber" name="L405" href="#L405">405</a>                     p.getName()));
+<a class="jxr_linenumber" name="L406" href="#L406">406</a>         }
+<a class="jxr_linenumber" name="L407" href="#L407">407</a>         <a name="OSProcess" href="../../oshi/software/os/OSProcess.html#OSProcess">OSProcess</a> p = os.getProcess(os.getProcessId());
+<a class="jxr_linenumber" name="L408" href="#L408">408</a>         <strong class="jxr_keyword">if</strong> (p == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L409" href="#L409">409</a>             <strong class="jxr_keyword">return</strong>;
+<a class="jxr_linenumber" name="L410" href="#L410">410</a>         }
+<a class="jxr_linenumber" name="L411" href="#L411">411</a>         lines.add(<span class="jxr_string">"Current process arguments: "</span>);
+<a class="jxr_linenumber" name="L412" href="#L412">412</a>         <strong class="jxr_keyword">for</strong> (String s : p.getArguments()) {
+<a class="jxr_linenumber" name="L413" href="#L413">413</a>             lines.add(<span class="jxr_string">"  "</span> + s);
+<a class="jxr_linenumber" name="L414" href="#L414">414</a>         }
+<a class="jxr_linenumber" name="L415" href="#L415">415</a>         lines.add(<span class="jxr_string">"Current process environment: "</span>);
+<a class="jxr_linenumber" name="L416" href="#L416">416</a>         <strong class="jxr_keyword">for</strong> (Entry&lt;String, String&gt; e : p.getEnvironmentVariables().entrySet()) {
+<a class="jxr_linenumber" name="L417" href="#L417">417</a>             lines.add(<span class="jxr_string">"  "</span> + e.getKey() + <span class="jxr_string">"="</span> + e.getValue());
+<a class="jxr_linenumber" name="L418" href="#L418">418</a>         }
+<a class="jxr_linenumber" name="L419" href="#L419">419</a>     }
+<a class="jxr_linenumber" name="L420" href="#L420">420</a> 
+<a class="jxr_linenumber" name="L421" href="#L421">421</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L422" href="#L422">422</a> <em class="jxr_javadoccomment">     * Prints Services information to the output lines.</em>
+<a class="jxr_linenumber" name="L423" href="#L423">423</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L424" href="#L424">424</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L425" href="#L425">425</a> <em class="jxr_javadoccomment">     * @param os    the os</em>
+<a class="jxr_linenumber" name="L426" href="#L426">426</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L427" href="#L427">427</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printServices(List&lt;String&gt; lines, <a name="OperatingSystem" href="../../oshi/software/os/OperatingSystem.html#OperatingSystem">OperatingSystem</a> os) {
+<a class="jxr_linenumber" name="L428" href="#L428">428</a>         lines.add(<span class="jxr_string">"Services: "</span>);
+<a class="jxr_linenumber" name="L429" href="#L429">429</a>         lines.add(<span class="jxr_string">"   PID   State   Name"</span>);
+<a class="jxr_linenumber" name="L430" href="#L430">430</a>         <strong class="jxr_keyword">int</strong> i = 0;
+<a class="jxr_linenumber" name="L431" href="#L431">431</a>         <strong class="jxr_keyword">for</strong> (<a name="OSService" href="../../oshi/software/os/OSService.html#OSService">OSService</a> s : os.getServices()) {
+<a class="jxr_linenumber" name="L432" href="#L432">432</a>             <strong class="jxr_keyword">if</strong> (s.getState().equals(OSService.State.RUNNING) &amp;&amp; i++ &lt; 5) {
+<a class="jxr_linenumber" name="L433" href="#L433">433</a>                 lines.add(String.format(Locale.ROOT, <span class="jxr_string">" %5d  %7s  %s"</span>, s.getProcessID(), s.getState(), s.getName()));
+<a class="jxr_linenumber" name="L434" href="#L434">434</a>             }
+<a class="jxr_linenumber" name="L435" href="#L435">435</a>         }
+<a class="jxr_linenumber" name="L436" href="#L436">436</a>         i = 0;
+<a class="jxr_linenumber" name="L437" href="#L437">437</a>         <strong class="jxr_keyword">for</strong> (<a name="OSService" href="../../oshi/software/os/OSService.html#OSService">OSService</a> s : os.getServices()) {
+<a class="jxr_linenumber" name="L438" href="#L438">438</a>             <strong class="jxr_keyword">if</strong> (s.getState().equals(OSService.State.STOPPED) &amp;&amp; i++ &lt; 5) {
+<a class="jxr_linenumber" name="L439" href="#L439">439</a>                 lines.add(String.format(Locale.ROOT, <span class="jxr_string">" %5d  %7s  %s"</span>, s.getProcessID(), s.getState(), s.getName()));
+<a class="jxr_linenumber" name="L440" href="#L440">440</a>             }
+<a class="jxr_linenumber" name="L441" href="#L441">441</a>         }
+<a class="jxr_linenumber" name="L442" href="#L442">442</a>     }
+<a class="jxr_linenumber" name="L443" href="#L443">443</a> 
+<a class="jxr_linenumber" name="L444" href="#L444">444</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L445" href="#L445">445</a> <em class="jxr_javadoccomment">     * Prints Sensors information to the output lines.</em>
+<a class="jxr_linenumber" name="L446" href="#L446">446</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L447" href="#L447">447</a> <em class="jxr_javadoccomment">     * @param lines   the output list</em>
+<a class="jxr_linenumber" name="L448" href="#L448">448</a> <em class="jxr_javadoccomment">     * @param sensors the sensors</em>
+<a class="jxr_linenumber" name="L449" href="#L449">449</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L450" href="#L450">450</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printSensors(List&lt;String&gt; lines, <a name="Sensors" href="../../oshi/hardware/Sensors.html#Sensors">Sensors</a> sensors) {
+<a class="jxr_linenumber" name="L451" href="#L451">451</a>         lines.add(<span class="jxr_string">"Sensors: "</span> + sensors.toString());
+<a class="jxr_linenumber" name="L452" href="#L452">452</a>     }
+<a class="jxr_linenumber" name="L453" href="#L453">453</a> 
+<a class="jxr_linenumber" name="L454" href="#L454">454</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L455" href="#L455">455</a> <em class="jxr_javadoccomment">     * Prints Power Sources information to the output lines.</em>
+<a class="jxr_linenumber" name="L456" href="#L456">456</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L457" href="#L457">457</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L458" href="#L458">458</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
+<a class="jxr_linenumber" name="L459" href="#L459">459</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L460" href="#L460">460</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printPowerSources(List&lt;String&gt; lines, List&lt;PowerSource&gt; list) {
+<a class="jxr_linenumber" name="L461" href="#L461">461</a>         StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder(<span class="jxr_string">"Power Sources: "</span>);
+<a class="jxr_linenumber" name="L462" href="#L462">462</a>         <strong class="jxr_keyword">if</strong> (list.isEmpty()) {
+<a class="jxr_linenumber" name="L463" href="#L463">463</a>             sb.append(<span class="jxr_string">"Unknown"</span>);
 <a class="jxr_linenumber" name="L464" href="#L464">464</a>         }
-<a class="jxr_linenumber" name="L465" href="#L465">465</a>     }
-<a class="jxr_linenumber" name="L466" href="#L466">466</a> 
-<a class="jxr_linenumber" name="L467" href="#L467">467</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L468" href="#L468">468</a> <em class="jxr_javadoccomment">     * Prints Internet Protocol Stats information to the output lines.</em>
-<a class="jxr_linenumber" name="L469" href="#L469">469</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L470" href="#L470">470</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L471" href="#L471">471</a> <em class="jxr_javadoccomment">     * @param ip    the ip</em>
-<a class="jxr_linenumber" name="L472" href="#L472">472</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L473" href="#L473">473</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printInternetProtocolStats(List&lt;String&gt; lines, <a name="InternetProtocolStats" href="../../oshi/software/os/InternetProtocolStats.html#InternetProtocolStats">InternetProtocolStats</a> ip) {
-<a class="jxr_linenumber" name="L474" href="#L474">474</a>         lines.add(<span class="jxr_string">"Internet Protocol statistics:"</span>);
-<a class="jxr_linenumber" name="L475" href="#L475">475</a>         lines.add(<span class="jxr_string">" TCPv4: "</span> + ip.getTCPv4Stats());
-<a class="jxr_linenumber" name="L476" href="#L476">476</a>         lines.add(<span class="jxr_string">" TCPv6: "</span> + ip.getTCPv6Stats());
-<a class="jxr_linenumber" name="L477" href="#L477">477</a>         lines.add(<span class="jxr_string">" UDPv4: "</span> + ip.getUDPv4Stats());
-<a class="jxr_linenumber" name="L478" href="#L478">478</a>         lines.add(<span class="jxr_string">" UDPv6: "</span> + ip.getUDPv6Stats());
-<a class="jxr_linenumber" name="L479" href="#L479">479</a>     }
-<a class="jxr_linenumber" name="L480" href="#L480">480</a> 
-<a class="jxr_linenumber" name="L481" href="#L481">481</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L482" href="#L482">482</a> <em class="jxr_javadoccomment">     * Prints Displays information to the output lines.</em>
-<a class="jxr_linenumber" name="L483" href="#L483">483</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L484" href="#L484">484</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L485" href="#L485">485</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
-<a class="jxr_linenumber" name="L486" href="#L486">486</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L487" href="#L487">487</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printDisplays(List&lt;String&gt; lines, List&lt;Display&gt; list) {
-<a class="jxr_linenumber" name="L488" href="#L488">488</a>         lines.add(<span class="jxr_string">"Displays:"</span>);
-<a class="jxr_linenumber" name="L489" href="#L489">489</a>         <strong class="jxr_keyword">int</strong> i = 0;
-<a class="jxr_linenumber" name="L490" href="#L490">490</a>         <strong class="jxr_keyword">for</strong> (<a name="Display" href="../../oshi/hardware/Display.html#Display">Display</a> display : list) {
-<a class="jxr_linenumber" name="L491" href="#L491">491</a>             lines.add(<span class="jxr_string">" Display "</span> + i + <span class="jxr_string">":"</span>);
-<a class="jxr_linenumber" name="L492" href="#L492">492</a>             lines.add(<span class="jxr_string">"  Device Port: "</span> + display.getDevicePort());
-<a class="jxr_linenumber" name="L493" href="#L493">493</a>             lines.add(<span class="jxr_string">"  Built In: "</span> + display.isBuiltIn().map(String::valueOf).orElse(Constants.UNKNOWN));
-<a class="jxr_linenumber" name="L494" href="#L494">494</a>             lines.add(<span class="jxr_string">"  Primary: "</span> + display.isPrimary().map(String::valueOf).orElse(Constants.UNKNOWN));
-<a class="jxr_linenumber" name="L495" href="#L495">495</a>             lines.add(<span class="jxr_string">"  Current Mode: "</span> + display.getCurrentMode().map(String::valueOf).orElse(Constants.UNKNOWN));
-<a class="jxr_linenumber" name="L496" href="#L496">496</a>             lines.add(String.valueOf(display));
-<a class="jxr_linenumber" name="L497" href="#L497">497</a>             i++;
-<a class="jxr_linenumber" name="L498" href="#L498">498</a>         }
-<a class="jxr_linenumber" name="L499" href="#L499">499</a>     }
-<a class="jxr_linenumber" name="L500" href="#L500">500</a> 
-<a class="jxr_linenumber" name="L501" href="#L501">501</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L502" href="#L502">502</a> <em class="jxr_javadoccomment">     * Prints Usb Devices information to the output lines.</em>
-<a class="jxr_linenumber" name="L503" href="#L503">503</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L504" href="#L504">504</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L505" href="#L505">505</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
-<a class="jxr_linenumber" name="L506" href="#L506">506</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L507" href="#L507">507</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printUsbDevices(List&lt;String&gt; lines, List&lt;UsbDevice&gt; list) {
-<a class="jxr_linenumber" name="L508" href="#L508">508</a>         lines.add(<span class="jxr_string">"USB Devices:"</span>);
-<a class="jxr_linenumber" name="L509" href="#L509">509</a>         <strong class="jxr_keyword">for</strong> (<a name="UsbDevice" href="../../oshi/hardware/UsbDevice.html#UsbDevice">UsbDevice</a> usbDevice : list) {
-<a class="jxr_linenumber" name="L510" href="#L510">510</a>             lines.add(String.valueOf(usbDevice));
-<a class="jxr_linenumber" name="L511" href="#L511">511</a>         }
-<a class="jxr_linenumber" name="L512" href="#L512">512</a>     }
-<a class="jxr_linenumber" name="L513" href="#L513">513</a> 
-<a class="jxr_linenumber" name="L514" href="#L514">514</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L515" href="#L515">515</a> <em class="jxr_javadoccomment">     * Prints Bluetooth Devices information to the output lines.</em>
-<a class="jxr_linenumber" name="L516" href="#L516">516</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L517" href="#L517">517</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L518" href="#L518">518</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
-<a class="jxr_linenumber" name="L519" href="#L519">519</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L520" href="#L520">520</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printBluetoothDevices(List&lt;String&gt; lines, List&lt;BluetoothDevice&gt; list) {
-<a class="jxr_linenumber" name="L521" href="#L521">521</a>         lines.add(<span class="jxr_string">"Bluetooth Devices:"</span>);
-<a class="jxr_linenumber" name="L522" href="#L522">522</a>         <strong class="jxr_keyword">if</strong> (list.isEmpty()) {
-<a class="jxr_linenumber" name="L523" href="#L523">523</a>             lines.add(<span class="jxr_string">" None detected."</span>);
-<a class="jxr_linenumber" name="L524" href="#L524">524</a>         } <strong class="jxr_keyword">else</strong> {
-<a class="jxr_linenumber" name="L525" href="#L525">525</a>             <strong class="jxr_keyword">for</strong> (<a name="BluetoothDevice" href="../../oshi/hardware/BluetoothDevice.html#BluetoothDevice">BluetoothDevice</a> device : list) {
-<a class="jxr_linenumber" name="L526" href="#L526">526</a>                 lines.add(<span class="jxr_string">" "</span> + device);
-<a class="jxr_linenumber" name="L527" href="#L527">527</a>             }
-<a class="jxr_linenumber" name="L528" href="#L528">528</a>         }
-<a class="jxr_linenumber" name="L529" href="#L529">529</a>     }
-<a class="jxr_linenumber" name="L530" href="#L530">530</a> 
-<a class="jxr_linenumber" name="L531" href="#L531">531</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L532" href="#L532">532</a> <em class="jxr_javadoccomment">     * Prints Sound Cards information to the output lines.</em>
-<a class="jxr_linenumber" name="L533" href="#L533">533</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L534" href="#L534">534</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L535" href="#L535">535</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
-<a class="jxr_linenumber" name="L536" href="#L536">536</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L537" href="#L537">537</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printSoundCards(List&lt;String&gt; lines, List&lt;SoundCard&gt; list) {
-<a class="jxr_linenumber" name="L538" href="#L538">538</a>         lines.add(<span class="jxr_string">"Sound Cards:"</span>);
-<a class="jxr_linenumber" name="L539" href="#L539">539</a>         <strong class="jxr_keyword">for</strong> (<a name="SoundCard" href="../../oshi/hardware/SoundCard.html#SoundCard">SoundCard</a> card : list) {
-<a class="jxr_linenumber" name="L540" href="#L540">540</a>             lines.add(<span class="jxr_string">" "</span> + card);
-<a class="jxr_linenumber" name="L541" href="#L541">541</a>         }
+<a class="jxr_linenumber" name="L465" href="#L465">465</a>         <strong class="jxr_keyword">for</strong> (<a name="PowerSource" href="../../oshi/hardware/PowerSource.html#PowerSource">PowerSource</a> powerSource : list) {
+<a class="jxr_linenumber" name="L466" href="#L466">466</a>             sb.append(<span class="jxr_string">"\n "</span>).append(powerSource.toString());
+<a class="jxr_linenumber" name="L467" href="#L467">467</a>         }
+<a class="jxr_linenumber" name="L468" href="#L468">468</a>         lines.add(sb.toString());
+<a class="jxr_linenumber" name="L469" href="#L469">469</a>     }
+<a class="jxr_linenumber" name="L470" href="#L470">470</a> 
+<a class="jxr_linenumber" name="L471" href="#L471">471</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L472" href="#L472">472</a> <em class="jxr_javadoccomment">     * Prints Disks information to the output lines.</em>
+<a class="jxr_linenumber" name="L473" href="#L473">473</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L474" href="#L474">474</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L475" href="#L475">475</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
+<a class="jxr_linenumber" name="L476" href="#L476">476</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L477" href="#L477">477</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printDisks(List&lt;String&gt; lines, List&lt;HWDiskStore&gt; list) {
+<a class="jxr_linenumber" name="L478" href="#L478">478</a>         lines.add(<span class="jxr_string">"Disks:"</span>);
+<a class="jxr_linenumber" name="L479" href="#L479">479</a>         <strong class="jxr_keyword">for</strong> (<a name="HWDiskStore" href="../../oshi/hardware/HWDiskStore.html#HWDiskStore">HWDiskStore</a> disk : list) {
+<a class="jxr_linenumber" name="L480" href="#L480">480</a>             lines.add(<span class="jxr_string">" "</span> + disk.toString());
+<a class="jxr_linenumber" name="L481" href="#L481">481</a>             <strong class="jxr_keyword">for</strong> (<a name="HWPartition" href="../../oshi/hardware/HWPartition.html#HWPartition">HWPartition</a> part : disk.getPartitions()) {
+<a class="jxr_linenumber" name="L482" href="#L482">482</a>                 lines.add(<span class="jxr_string">" |-- "</span> + part.toString());
+<a class="jxr_linenumber" name="L483" href="#L483">483</a>             }
+<a class="jxr_linenumber" name="L484" href="#L484">484</a>         }
+<a class="jxr_linenumber" name="L485" href="#L485">485</a>     }
+<a class="jxr_linenumber" name="L486" href="#L486">486</a> 
+<a class="jxr_linenumber" name="L487" href="#L487">487</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L488" href="#L488">488</a> <em class="jxr_javadoccomment">     * Prints L Vgroups information to the output lines.</em>
+<a class="jxr_linenumber" name="L489" href="#L489">489</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L490" href="#L490">490</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L491" href="#L491">491</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
+<a class="jxr_linenumber" name="L492" href="#L492">492</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L493" href="#L493">493</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printLVgroups(List&lt;String&gt; lines, List&lt;LogicalVolumeGroup&gt; list) {
+<a class="jxr_linenumber" name="L494" href="#L494">494</a>         <strong class="jxr_keyword">if</strong> (!list.isEmpty()) {
+<a class="jxr_linenumber" name="L495" href="#L495">495</a>             lines.add(<span class="jxr_string">"Logical Volume Groups:"</span>);
+<a class="jxr_linenumber" name="L496" href="#L496">496</a>             <strong class="jxr_keyword">for</strong> (<a name="LogicalVolumeGroup" href="../../oshi/hardware/LogicalVolumeGroup.html#LogicalVolumeGroup">LogicalVolumeGroup</a> lvg : list) {
+<a class="jxr_linenumber" name="L497" href="#L497">497</a>                 lines.add(<span class="jxr_string">" "</span> + lvg.toString());
+<a class="jxr_linenumber" name="L498" href="#L498">498</a>             }
+<a class="jxr_linenumber" name="L499" href="#L499">499</a>         }
+<a class="jxr_linenumber" name="L500" href="#L500">500</a>     }
+<a class="jxr_linenumber" name="L501" href="#L501">501</a> 
+<a class="jxr_linenumber" name="L502" href="#L502">502</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L503" href="#L503">503</a> <em class="jxr_javadoccomment">     * Prints File System information to the output lines.</em>
+<a class="jxr_linenumber" name="L504" href="#L504">504</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L505" href="#L505">505</a> <em class="jxr_javadoccomment">     * @param lines      the output list</em>
+<a class="jxr_linenumber" name="L506" href="#L506">506</a> <em class="jxr_javadoccomment">     * @param fileSystem the fileSystem</em>
+<a class="jxr_linenumber" name="L507" href="#L507">507</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L508" href="#L508">508</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printFileSystem(List&lt;String&gt; lines, <a name="FileSystem" href="../../oshi/software/os/FileSystem.html#FileSystem">FileSystem</a> fileSystem) {
+<a class="jxr_linenumber" name="L509" href="#L509">509</a>         lines.add(<span class="jxr_string">"File System:"</span>);
+<a class="jxr_linenumber" name="L510" href="#L510">510</a>         lines.add(String.format(Locale.ROOT, <span class="jxr_string">" File Descriptors: %d/%d"</span>, fileSystem.getOpenFileDescriptors(),
+<a class="jxr_linenumber" name="L511" href="#L511">511</a>                 fileSystem.getMaxFileDescriptors()));
+<a class="jxr_linenumber" name="L512" href="#L512">512</a>         <strong class="jxr_keyword">for</strong> (<a name="OSFileStore" href="../../oshi/software/os/OSFileStore.html#OSFileStore">OSFileStore</a> fs : fileSystem.getFileStores(<strong class="jxr_keyword">true</strong>)) {
+<a class="jxr_linenumber" name="L513" href="#L513">513</a>             <strong class="jxr_keyword">long</strong> usable = fs.getUsableSpace();
+<a class="jxr_linenumber" name="L514" href="#L514">514</a>             <strong class="jxr_keyword">long</strong> total = fs.getTotalSpace();
+<a class="jxr_linenumber" name="L515" href="#L515">515</a>             String fmt = <span class="jxr_string">" %s (%s) [%s] %s of %s free (%.1f%%), %s of %s files free (%.1f%%) is %s "</span>
+<a class="jxr_linenumber" name="L516" href="#L516">516</a>                     + (fs.getLogicalVolume().isEmpty() ? <span class="jxr_string">"%s"</span> : <span class="jxr_string">"[%s]"</span>) + <span class="jxr_string">" and is mounted at %s"</span>;
+<a class="jxr_linenumber" name="L517" href="#L517">517</a>             lines.add(String.format(Locale.ROOT, fmt, fs.getName(),
+<a class="jxr_linenumber" name="L518" href="#L518">518</a>                     fs.getDescription().isEmpty() ? <span class="jxr_string">"file system"</span> : fs.getDescription(), fs.getType(),
+<a class="jxr_linenumber" name="L519" href="#L519">519</a>                     FormatUtil.formatBytes(usable), FormatUtil.formatBytes(fs.getTotalSpace()), 100d * usable / total,
+<a class="jxr_linenumber" name="L520" href="#L520">520</a>                     FormatUtil.formatValue(fs.getFreeInodes(), <span class="jxr_string">""</span>), FormatUtil.formatValue(fs.getTotalInodes(), <span class="jxr_string">""</span>),
+<a class="jxr_linenumber" name="L521" href="#L521">521</a>                     100d * fs.getFreeInodes() / fs.getTotalInodes(), fs.getVolume(), fs.getLogicalVolume(),
+<a class="jxr_linenumber" name="L522" href="#L522">522</a>                     fs.getMount()));
+<a class="jxr_linenumber" name="L523" href="#L523">523</a>         }
+<a class="jxr_linenumber" name="L524" href="#L524">524</a>     }
+<a class="jxr_linenumber" name="L525" href="#L525">525</a> 
+<a class="jxr_linenumber" name="L526" href="#L526">526</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L527" href="#L527">527</a> <em class="jxr_javadoccomment">     * Prints Network Interfaces information to the output lines.</em>
+<a class="jxr_linenumber" name="L528" href="#L528">528</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L529" href="#L529">529</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L530" href="#L530">530</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
+<a class="jxr_linenumber" name="L531" href="#L531">531</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L532" href="#L532">532</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printNetworkInterfaces(List&lt;String&gt; lines, List&lt;NetworkIF&gt; list) {
+<a class="jxr_linenumber" name="L533" href="#L533">533</a>         StringBuilder sb = <strong class="jxr_keyword">new</strong> StringBuilder(<span class="jxr_string">"Network Interfaces:"</span>);
+<a class="jxr_linenumber" name="L534" href="#L534">534</a>         <strong class="jxr_keyword">if</strong> (list.isEmpty()) {
+<a class="jxr_linenumber" name="L535" href="#L535">535</a>             sb.append(<span class="jxr_string">" Unknown"</span>);
+<a class="jxr_linenumber" name="L536" href="#L536">536</a>         } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L537" href="#L537">537</a>             <strong class="jxr_keyword">for</strong> (<a name="NetworkIF" href="../../oshi/hardware/NetworkIF.html#NetworkIF">NetworkIF</a> net : list) {
+<a class="jxr_linenumber" name="L538" href="#L538">538</a>                 sb.append(<span class="jxr_string">"\n "</span>).append(net.toString());
+<a class="jxr_linenumber" name="L539" href="#L539">539</a>             }
+<a class="jxr_linenumber" name="L540" href="#L540">540</a>         }
+<a class="jxr_linenumber" name="L541" href="#L541">541</a>         lines.add(sb.toString());
 <a class="jxr_linenumber" name="L542" href="#L542">542</a>     }
 <a class="jxr_linenumber" name="L543" href="#L543">543</a> 
 <a class="jxr_linenumber" name="L544" href="#L544">544</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L545" href="#L545">545</a> <em class="jxr_javadoccomment">     * Prints Graphics Cards information to the output lines.</em>
+<a class="jxr_linenumber" name="L545" href="#L545">545</a> <em class="jxr_javadoccomment">     * Prints Network Parameters information to the output lines.</em>
 <a class="jxr_linenumber" name="L546" href="#L546">546</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L547" href="#L547">547</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L548" href="#L548">548</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
+<a class="jxr_linenumber" name="L547" href="#L547">547</a> <em class="jxr_javadoccomment">     * @param lines         the output list</em>
+<a class="jxr_linenumber" name="L548" href="#L548">548</a> <em class="jxr_javadoccomment">     * @param networkParams the networkParams</em>
 <a class="jxr_linenumber" name="L549" href="#L549">549</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L550" href="#L550">550</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printGraphicsCards(List&lt;String&gt; lines, List&lt;GraphicsCard&gt; list) {
-<a class="jxr_linenumber" name="L551" href="#L551">551</a>         lines.add(<span class="jxr_string">"Graphics Cards:"</span>);
-<a class="jxr_linenumber" name="L552" href="#L552">552</a>         <strong class="jxr_keyword">if</strong> (list.isEmpty()) {
-<a class="jxr_linenumber" name="L553" href="#L553">553</a>             lines.add(<span class="jxr_string">" None detected."</span>);
-<a class="jxr_linenumber" name="L554" href="#L554">554</a>         } <strong class="jxr_keyword">else</strong> {
-<a class="jxr_linenumber" name="L555" href="#L555">555</a>             <strong class="jxr_keyword">for</strong> (<a name="GraphicsCard" href="../../oshi/hardware/GraphicsCard.html#GraphicsCard">GraphicsCard</a> card : list) {
-<a class="jxr_linenumber" name="L556" href="#L556">556</a>                 lines.add(<span class="jxr_string">" "</span> + card);
-<a class="jxr_linenumber" name="L557" href="#L557">557</a>             }
-<a class="jxr_linenumber" name="L558" href="#L558">558</a>         }
-<a class="jxr_linenumber" name="L559" href="#L559">559</a>     }
-<a class="jxr_linenumber" name="L560" href="#L560">560</a> 
-<a class="jxr_linenumber" name="L561" href="#L561">561</a>     <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L562" href="#L562">562</a> <em class="jxr_javadoccomment">     * Prints Printers information to the output lines.</em>
-<a class="jxr_linenumber" name="L563" href="#L563">563</a> <em class="jxr_javadoccomment">     *</em>
-<a class="jxr_linenumber" name="L564" href="#L564">564</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
-<a class="jxr_linenumber" name="L565" href="#L565">565</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
-<a class="jxr_linenumber" name="L566" href="#L566">566</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L567" href="#L567">567</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printPrinters(List&lt;String&gt; lines, List&lt;Printer&gt; list) {
-<a class="jxr_linenumber" name="L568" href="#L568">568</a>         lines.add(<span class="jxr_string">"Printers:"</span>);
-<a class="jxr_linenumber" name="L569" href="#L569">569</a>         <strong class="jxr_keyword">if</strong> (list.isEmpty()) {
-<a class="jxr_linenumber" name="L570" href="#L570">570</a>             lines.add(<span class="jxr_string">" None detected."</span>);
-<a class="jxr_linenumber" name="L571" href="#L571">571</a>         } <strong class="jxr_keyword">else</strong> {
-<a class="jxr_linenumber" name="L572" href="#L572">572</a>             <strong class="jxr_keyword">for</strong> (<a name="Printer" href="../../oshi/hardware/Printer.html#Printer">Printer</a> printer : list) {
-<a class="jxr_linenumber" name="L573" href="#L573">573</a>                 lines.add(<span class="jxr_string">" "</span> + printer);
-<a class="jxr_linenumber" name="L574" href="#L574">574</a>             }
-<a class="jxr_linenumber" name="L575" href="#L575">575</a>         }
-<a class="jxr_linenumber" name="L576" href="#L576">576</a>     }
-<a class="jxr_linenumber" name="L577" href="#L577">577</a> }
+<a class="jxr_linenumber" name="L550" href="#L550">550</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printNetworkParameters(List&lt;String&gt; lines, <a name="NetworkParams" href="../../oshi/software/os/NetworkParams.html#NetworkParams">NetworkParams</a> networkParams) {
+<a class="jxr_linenumber" name="L551" href="#L551">551</a>         lines.add(<span class="jxr_string">"Network parameters:\n "</span> + networkParams.toString());
+<a class="jxr_linenumber" name="L552" href="#L552">552</a>         List&lt;NetworkParams.IPRoute&gt; routes = networkParams.getRoutes();
+<a class="jxr_linenumber" name="L553" href="#L553">553</a>         lines.add(<span class="jxr_string">" Routing table: "</span> + routes.size() + <span class="jxr_string">" routes"</span>);
+<a class="jxr_linenumber" name="L554" href="#L554">554</a>         <strong class="jxr_keyword">for</strong> (NetworkParams.IPRoute route : routes) {
+<a class="jxr_linenumber" name="L555" href="#L555">555</a>             lines.add(<span class="jxr_string">"  "</span> + route.toString());
+<a class="jxr_linenumber" name="L556" href="#L556">556</a>         }
+<a class="jxr_linenumber" name="L557" href="#L557">557</a>     }
+<a class="jxr_linenumber" name="L558" href="#L558">558</a> 
+<a class="jxr_linenumber" name="L559" href="#L559">559</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L560" href="#L560">560</a> <em class="jxr_javadoccomment">     * Prints Internet Protocol Stats information to the output lines.</em>
+<a class="jxr_linenumber" name="L561" href="#L561">561</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L562" href="#L562">562</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L563" href="#L563">563</a> <em class="jxr_javadoccomment">     * @param ip    the ip</em>
+<a class="jxr_linenumber" name="L564" href="#L564">564</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L565" href="#L565">565</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printInternetProtocolStats(List&lt;String&gt; lines, <a name="InternetProtocolStats" href="../../oshi/software/os/InternetProtocolStats.html#InternetProtocolStats">InternetProtocolStats</a> ip) {
+<a class="jxr_linenumber" name="L566" href="#L566">566</a>         lines.add(<span class="jxr_string">"Internet Protocol statistics:"</span>);
+<a class="jxr_linenumber" name="L567" href="#L567">567</a>         lines.add(<span class="jxr_string">" TCPv4: "</span> + ip.getTCPv4Stats());
+<a class="jxr_linenumber" name="L568" href="#L568">568</a>         lines.add(<span class="jxr_string">" TCPv6: "</span> + ip.getTCPv6Stats());
+<a class="jxr_linenumber" name="L569" href="#L569">569</a>         lines.add(<span class="jxr_string">" UDPv4: "</span> + ip.getUDPv4Stats());
+<a class="jxr_linenumber" name="L570" href="#L570">570</a>         lines.add(<span class="jxr_string">" UDPv6: "</span> + ip.getUDPv6Stats());
+<a class="jxr_linenumber" name="L571" href="#L571">571</a>     }
+<a class="jxr_linenumber" name="L572" href="#L572">572</a> 
+<a class="jxr_linenumber" name="L573" href="#L573">573</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L574" href="#L574">574</a> <em class="jxr_javadoccomment">     * Prints Displays information to the output lines.</em>
+<a class="jxr_linenumber" name="L575" href="#L575">575</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L576" href="#L576">576</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L577" href="#L577">577</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
+<a class="jxr_linenumber" name="L578" href="#L578">578</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L579" href="#L579">579</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printDisplays(List&lt;String&gt; lines, List&lt;Display&gt; list) {
+<a class="jxr_linenumber" name="L580" href="#L580">580</a>         lines.add(<span class="jxr_string">"Displays:"</span>);
+<a class="jxr_linenumber" name="L581" href="#L581">581</a>         <strong class="jxr_keyword">int</strong> i = 0;
+<a class="jxr_linenumber" name="L582" href="#L582">582</a>         <strong class="jxr_keyword">for</strong> (<a name="Display" href="../../oshi/hardware/Display.html#Display">Display</a> display : list) {
+<a class="jxr_linenumber" name="L583" href="#L583">583</a>             lines.add(<span class="jxr_string">" Display "</span> + i + <span class="jxr_string">":"</span>);
+<a class="jxr_linenumber" name="L584" href="#L584">584</a>             lines.add(<span class="jxr_string">"  Device Port: "</span> + display.getDevicePort());
+<a class="jxr_linenumber" name="L585" href="#L585">585</a>             lines.add(<span class="jxr_string">"  Built In: "</span> + display.isBuiltIn().map(String::valueOf).orElse(Constants.UNKNOWN));
+<a class="jxr_linenumber" name="L586" href="#L586">586</a>             lines.add(<span class="jxr_string">"  Primary: "</span> + display.isPrimary().map(String::valueOf).orElse(Constants.UNKNOWN));
+<a class="jxr_linenumber" name="L587" href="#L587">587</a>             lines.add(<span class="jxr_string">"  Current Mode: "</span> + display.getCurrentMode().map(String::valueOf).orElse(Constants.UNKNOWN));
+<a class="jxr_linenumber" name="L588" href="#L588">588</a>             lines.add(String.valueOf(display));
+<a class="jxr_linenumber" name="L589" href="#L589">589</a>             i++;
+<a class="jxr_linenumber" name="L590" href="#L590">590</a>         }
+<a class="jxr_linenumber" name="L591" href="#L591">591</a>     }
+<a class="jxr_linenumber" name="L592" href="#L592">592</a> 
+<a class="jxr_linenumber" name="L593" href="#L593">593</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L594" href="#L594">594</a> <em class="jxr_javadoccomment">     * Prints Usb Devices information to the output lines.</em>
+<a class="jxr_linenumber" name="L595" href="#L595">595</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L596" href="#L596">596</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L597" href="#L597">597</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
+<a class="jxr_linenumber" name="L598" href="#L598">598</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L599" href="#L599">599</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printUsbDevices(List&lt;String&gt; lines, List&lt;UsbDevice&gt; list) {
+<a class="jxr_linenumber" name="L600" href="#L600">600</a>         lines.add(<span class="jxr_string">"USB Devices:"</span>);
+<a class="jxr_linenumber" name="L601" href="#L601">601</a>         <strong class="jxr_keyword">for</strong> (<a name="UsbDevice" href="../../oshi/hardware/UsbDevice.html#UsbDevice">UsbDevice</a> usbDevice : list) {
+<a class="jxr_linenumber" name="L602" href="#L602">602</a>             lines.add(String.valueOf(usbDevice));
+<a class="jxr_linenumber" name="L603" href="#L603">603</a>         }
+<a class="jxr_linenumber" name="L604" href="#L604">604</a>     }
+<a class="jxr_linenumber" name="L605" href="#L605">605</a> 
+<a class="jxr_linenumber" name="L606" href="#L606">606</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L607" href="#L607">607</a> <em class="jxr_javadoccomment">     * Prints Bluetooth Devices information to the output lines.</em>
+<a class="jxr_linenumber" name="L608" href="#L608">608</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L609" href="#L609">609</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L610" href="#L610">610</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
+<a class="jxr_linenumber" name="L611" href="#L611">611</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L612" href="#L612">612</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printBluetoothDevices(List&lt;String&gt; lines, List&lt;BluetoothDevice&gt; list) {
+<a class="jxr_linenumber" name="L613" href="#L613">613</a>         lines.add(<span class="jxr_string">"Bluetooth Devices:"</span>);
+<a class="jxr_linenumber" name="L614" href="#L614">614</a>         <strong class="jxr_keyword">if</strong> (list.isEmpty()) {
+<a class="jxr_linenumber" name="L615" href="#L615">615</a>             lines.add(<span class="jxr_string">" None detected."</span>);
+<a class="jxr_linenumber" name="L616" href="#L616">616</a>         } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L617" href="#L617">617</a>             <strong class="jxr_keyword">for</strong> (<a name="BluetoothDevice" href="../../oshi/hardware/BluetoothDevice.html#BluetoothDevice">BluetoothDevice</a> device : list) {
+<a class="jxr_linenumber" name="L618" href="#L618">618</a>                 lines.add(<span class="jxr_string">" "</span> + device);
+<a class="jxr_linenumber" name="L619" href="#L619">619</a>             }
+<a class="jxr_linenumber" name="L620" href="#L620">620</a>         }
+<a class="jxr_linenumber" name="L621" href="#L621">621</a>     }
+<a class="jxr_linenumber" name="L622" href="#L622">622</a> 
+<a class="jxr_linenumber" name="L623" href="#L623">623</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L624" href="#L624">624</a> <em class="jxr_javadoccomment">     * Prints Sound Cards information to the output lines.</em>
+<a class="jxr_linenumber" name="L625" href="#L625">625</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L626" href="#L626">626</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L627" href="#L627">627</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
+<a class="jxr_linenumber" name="L628" href="#L628">628</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L629" href="#L629">629</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printSoundCards(List&lt;String&gt; lines, List&lt;SoundCard&gt; list) {
+<a class="jxr_linenumber" name="L630" href="#L630">630</a>         lines.add(<span class="jxr_string">"Sound Cards:"</span>);
+<a class="jxr_linenumber" name="L631" href="#L631">631</a>         <strong class="jxr_keyword">for</strong> (<a name="SoundCard" href="../../oshi/hardware/SoundCard.html#SoundCard">SoundCard</a> card : list) {
+<a class="jxr_linenumber" name="L632" href="#L632">632</a>             lines.add(<span class="jxr_string">" "</span> + card);
+<a class="jxr_linenumber" name="L633" href="#L633">633</a>         }
+<a class="jxr_linenumber" name="L634" href="#L634">634</a>     }
+<a class="jxr_linenumber" name="L635" href="#L635">635</a> 
+<a class="jxr_linenumber" name="L636" href="#L636">636</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L637" href="#L637">637</a> <em class="jxr_javadoccomment">     * Prints Graphics Cards information to the output lines.</em>
+<a class="jxr_linenumber" name="L638" href="#L638">638</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L639" href="#L639">639</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L640" href="#L640">640</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
+<a class="jxr_linenumber" name="L641" href="#L641">641</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L642" href="#L642">642</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printGraphicsCards(List&lt;String&gt; lines, List&lt;GraphicsCard&gt; list) {
+<a class="jxr_linenumber" name="L643" href="#L643">643</a>         lines.add(<span class="jxr_string">"Graphics Cards:"</span>);
+<a class="jxr_linenumber" name="L644" href="#L644">644</a>         <strong class="jxr_keyword">if</strong> (list.isEmpty()) {
+<a class="jxr_linenumber" name="L645" href="#L645">645</a>             lines.add(<span class="jxr_string">" None detected."</span>);
+<a class="jxr_linenumber" name="L646" href="#L646">646</a>         } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L647" href="#L647">647</a>             <strong class="jxr_keyword">for</strong> (<a name="GraphicsCard" href="../../oshi/hardware/GraphicsCard.html#GraphicsCard">GraphicsCard</a> card : list) {
+<a class="jxr_linenumber" name="L648" href="#L648">648</a>                 lines.add(<span class="jxr_string">" "</span> + card);
+<a class="jxr_linenumber" name="L649" href="#L649">649</a>             }
+<a class="jxr_linenumber" name="L650" href="#L650">650</a>         }
+<a class="jxr_linenumber" name="L651" href="#L651">651</a>     }
+<a class="jxr_linenumber" name="L652" href="#L652">652</a> 
+<a class="jxr_linenumber" name="L653" href="#L653">653</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L654" href="#L654">654</a> <em class="jxr_javadoccomment">     * Prints Printers information to the output lines.</em>
+<a class="jxr_linenumber" name="L655" href="#L655">655</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L656" href="#L656">656</a> <em class="jxr_javadoccomment">     * @param lines the output list</em>
+<a class="jxr_linenumber" name="L657" href="#L657">657</a> <em class="jxr_javadoccomment">     * @param list  the list</em>
+<a class="jxr_linenumber" name="L658" href="#L658">658</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L659" href="#L659">659</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> printPrinters(List&lt;String&gt; lines, List&lt;Printer&gt; list) {
+<a class="jxr_linenumber" name="L660" href="#L660">660</a>         lines.add(<span class="jxr_string">"Printers:"</span>);
+<a class="jxr_linenumber" name="L661" href="#L661">661</a>         <strong class="jxr_keyword">if</strong> (list.isEmpty()) {
+<a class="jxr_linenumber" name="L662" href="#L662">662</a>             lines.add(<span class="jxr_string">" None detected."</span>);
+<a class="jxr_linenumber" name="L663" href="#L663">663</a>         } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L664" href="#L664">664</a>             <strong class="jxr_keyword">for</strong> (<a name="Printer" href="../../oshi/hardware/Printer.html#Printer">Printer</a> printer : list) {
+<a class="jxr_linenumber" name="L665" href="#L665">665</a>                 lines.add(<span class="jxr_string">" "</span> + printer);
+<a class="jxr_linenumber" name="L666" href="#L666">666</a>             }
+<a class="jxr_linenumber" name="L667" href="#L667">667</a>         }
+<a class="jxr_linenumber" name="L668" href="#L668">668</a>     }
+<a class="jxr_linenumber" name="L669" href="#L669">669</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>

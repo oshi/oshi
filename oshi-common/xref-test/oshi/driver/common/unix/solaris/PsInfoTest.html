@@ -110,61 +110,69 @@
 <a class="jxr_linenumber" name="L102" href="#L102">102</a>     }
 <a class="jxr_linenumber" name="L103" href="#L103">103</a> 
 <a class="jxr_linenumber" name="L104" href="#L104">104</a>     @Test
-<a class="jxr_linenumber" name="L105" href="#L105">105</a>     <strong class="jxr_keyword">void</strong> testQueryArgsEnv() {
-<a class="jxr_linenumber" name="L106" href="#L106">106</a>         List&lt;String&gt; args = List.of(<span class="jxr_string">"/usr/bin/java"</span>, <span class="jxr_string">"-version"</span>);
-<a class="jxr_linenumber" name="L107" href="#L107">107</a>         List&lt;String&gt; env = List.of(<span class="jxr_string">"HOME=/root"</span>, <span class="jxr_string">"LANG=C.UTF-8"</span>);
-<a class="jxr_linenumber" name="L108" href="#L108">108</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> ptrSize : <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">int</strong>[] { 4, 8 }) {
-<a class="jxr_linenumber" name="L109" href="#L109">109</a>             byte[] memory = addressSpace(ptrSize, args, env);
-<a class="jxr_linenumber" name="L110" href="#L110">110</a>             Pair&lt;List&lt;String&gt;, Map&lt;String, String&gt;&gt; result = PsInfo.queryArgsEnv(1, psinfo(args.size(), ptrSize),
-<a class="jxr_linenumber" name="L111" href="#L111">111</a>                     pageSize -&gt; <strong class="jxr_keyword">new</strong> ArraySpace(memory));
-<a class="jxr_linenumber" name="L112" href="#L112">112</a>             assertThat(result.getA(), is(args));
-<a class="jxr_linenumber" name="L113" href="#L113">113</a>             assertThat(result.getB().keySet(), contains(<span class="jxr_string">"HOME"</span>, <span class="jxr_string">"LANG"</span>));
-<a class="jxr_linenumber" name="L114" href="#L114">114</a>             assertThat(result.getB().get(<span class="jxr_string">"LANG"</span>), is(<span class="jxr_string">"C.UTF-8"</span>));
-<a class="jxr_linenumber" name="L115" href="#L115">115</a>         }
-<a class="jxr_linenumber" name="L116" href="#L116">116</a>     }
-<a class="jxr_linenumber" name="L117" href="#L117">117</a> 
-<a class="jxr_linenumber" name="L118" href="#L118">118</a>     @Test
-<a class="jxr_linenumber" name="L119" href="#L119">119</a>     <strong class="jxr_keyword">void</strong> testQueryEnvWithoutArgs() {
-<a class="jxr_linenumber" name="L120" href="#L120">120</a>         byte[] memory = addressSpace(8, List.of(), List.of(<span class="jxr_string">"A=1"</span>));
-<a class="jxr_linenumber" name="L121" href="#L121">121</a>         Pair&lt;List&lt;String&gt;, Map&lt;String, String&gt;&gt; result = PsInfo.queryArgsEnv(1, psinfo(0, 8),
-<a class="jxr_linenumber" name="L122" href="#L122">122</a>                 pageSize -&gt; <strong class="jxr_keyword">new</strong> ArraySpace(memory));
-<a class="jxr_linenumber" name="L123" href="#L123">123</a>         assertThat(result.getA(), is(empty()));
-<a class="jxr_linenumber" name="L124" href="#L124">124</a>         assertThat(result.getB().get(<span class="jxr_string">"A"</span>), is(<span class="jxr_string">"1"</span>));
-<a class="jxr_linenumber" name="L125" href="#L125">125</a>     }
-<a class="jxr_linenumber" name="L126" href="#L126">126</a> 
-<a class="jxr_linenumber" name="L127" href="#L127">127</a>     @Test
-<a class="jxr_linenumber" name="L128" href="#L128">128</a>     <strong class="jxr_keyword">void</strong> testQueryManyEnv() {
-<a class="jxr_linenumber" name="L129" href="#L129">129</a>         List&lt;String&gt; env = IntStream.range(0, 600).mapToObj(i -&gt; <span class="jxr_string">"V"</span> + i + <span class="jxr_string">"="</span> + i).toList();
-<a class="jxr_linenumber" name="L130" href="#L130">130</a>         byte[] memory = addressSpace(8, List.of(<span class="jxr_string">"a"</span>), env);
-<a class="jxr_linenumber" name="L131" href="#L131">131</a>         Pair&lt;List&lt;String&gt;, Map&lt;String, String&gt;&gt; result = PsInfo.queryArgsEnv(1, psinfo(1, 8),
-<a class="jxr_linenumber" name="L132" href="#L132">132</a>                 pageSize -&gt; <strong class="jxr_keyword">new</strong> ArraySpace(memory));
-<a class="jxr_linenumber" name="L133" href="#L133">133</a>         assertThat(result.getB().size(), is(600));
-<a class="jxr_linenumber" name="L134" href="#L134">134</a>         assertThat(result.getB().get(<span class="jxr_string">"V599"</span>), is(<span class="jxr_string">"599"</span>));
-<a class="jxr_linenumber" name="L135" href="#L135">135</a>     }
-<a class="jxr_linenumber" name="L136" href="#L136">136</a> 
-<a class="jxr_linenumber" name="L137" href="#L137">137</a>     @Test
-<a class="jxr_linenumber" name="L138" href="#L138">138</a>     <strong class="jxr_keyword">void</strong> testQueryArgsEnvRejectsBadTables() {
-<a class="jxr_linenumber" name="L139" href="#L139">139</a>         AtomicInteger opened = <strong class="jxr_keyword">new</strong> AtomicInteger();
-<a class="jxr_linenumber" name="L140" href="#L140">140</a>         byte[] memory = addressSpace(8, List.of(<span class="jxr_string">"a"</span>), List.of());
-<a class="jxr_linenumber" name="L141" href="#L141">141</a>         <em class="jxr_comment">// A data model that does not match the table spacing, and a negative argument count, are not read</em>
-<a class="jxr_linenumber" name="L142" href="#L142">142</a>         SolarisPsInfo wrongModel = psinfo(1, 8);
-<a class="jxr_linenumber" name="L143" href="#L143">143</a>         wrongModel.pr_dmodel = 1;
-<a class="jxr_linenumber" name="L144" href="#L144">144</a>         SolarisPsInfo negative = psinfo(1, 8);
-<a class="jxr_linenumber" name="L145" href="#L145">145</a>         negative.pr_argc = -1;
-<a class="jxr_linenumber" name="L146" href="#L146">146</a>         <strong class="jxr_keyword">for</strong> (SolarisPsInfo info : List.of(wrongModel, negative)) {
-<a class="jxr_linenumber" name="L147" href="#L147">147</a>             Pair&lt;List&lt;String&gt;, Map&lt;String, String&gt;&gt; result = PsInfo.queryArgsEnv(1, info, pageSize -&gt; {
-<a class="jxr_linenumber" name="L148" href="#L148">148</a>                 opened.incrementAndGet();
-<a class="jxr_linenumber" name="L149" href="#L149">149</a>                 <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> ArraySpace(memory);
-<a class="jxr_linenumber" name="L150" href="#L150">150</a>             });
-<a class="jxr_linenumber" name="L151" href="#L151">151</a>             assertThat(result.getA(), is(empty()));
-<a class="jxr_linenumber" name="L152" href="#L152">152</a>             assertThat(result.getB(), is(anEmptyMap()));
-<a class="jxr_linenumber" name="L153" href="#L153">153</a>         }
-<a class="jxr_linenumber" name="L154" href="#L154">154</a>         assertThat(opened.get(), is(0));
-<a class="jxr_linenumber" name="L155" href="#L155">155</a>         <em class="jxr_comment">// Nor is a missing psinfo, or an address space that cannot be opened</em>
-<a class="jxr_linenumber" name="L156" href="#L156">156</a>         assertThat(PsInfo.queryArgsEnv(1, <strong class="jxr_keyword">null</strong>, pageSize -&gt; <strong class="jxr_keyword">new</strong> ArraySpace(memory)).getA(), is(empty()));
-<a class="jxr_linenumber" name="L157" href="#L157">157</a>         assertThat(PsInfo.queryArgsEnv(1, psinfo(1, 8), pageSize -&gt; <strong class="jxr_keyword">null</strong>).getA(), is(empty()));
-<a class="jxr_linenumber" name="L158" href="#L158">158</a>     }
-<a class="jxr_linenumber" name="L159" href="#L159">159</a> }
+<a class="jxr_linenumber" name="L105" href="#L105">105</a>     <strong class="jxr_keyword">void</strong> testBytesToString() {
+<a class="jxr_linenumber" name="L106" href="#L106">106</a>         assertThat(PsInfo.bytesToString(<strong class="jxr_keyword">new</strong> byte[] { 'a', 'b', 'c', 0, 'd' }), is(<span class="jxr_string">"abc"</span>));
+<a class="jxr_linenumber" name="L107" href="#L107">107</a>         assertThat(PsInfo.bytesToString(<strong class="jxr_keyword">new</strong> byte[] { 'a', 'b', 'c' }), is(<span class="jxr_string">"abc"</span>));
+<a class="jxr_linenumber" name="L108" href="#L108">108</a>         assertThat(PsInfo.bytesToString(<strong class="jxr_keyword">new</strong> byte[0]), is(<span class="jxr_string">""</span>));
+<a class="jxr_linenumber" name="L109" href="#L109">109</a>         assertThat(PsInfo.bytesToString(<strong class="jxr_keyword">new</strong> byte[] { 0 }), is(<span class="jxr_string">""</span>));
+<a class="jxr_linenumber" name="L110" href="#L110">110</a>     }
+<a class="jxr_linenumber" name="L111" href="#L111">111</a> 
+<a class="jxr_linenumber" name="L112" href="#L112">112</a>     @Test
+<a class="jxr_linenumber" name="L113" href="#L113">113</a>     <strong class="jxr_keyword">void</strong> testQueryArgsEnv() {
+<a class="jxr_linenumber" name="L114" href="#L114">114</a>         List&lt;String&gt; args = List.of(<span class="jxr_string">"/usr/bin/java"</span>, <span class="jxr_string">"-version"</span>);
+<a class="jxr_linenumber" name="L115" href="#L115">115</a>         List&lt;String&gt; env = List.of(<span class="jxr_string">"HOME=/root"</span>, <span class="jxr_string">"LANG=C.UTF-8"</span>);
+<a class="jxr_linenumber" name="L116" href="#L116">116</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> ptrSize : <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">int</strong>[] { 4, 8 }) {
+<a class="jxr_linenumber" name="L117" href="#L117">117</a>             byte[] memory = addressSpace(ptrSize, args, env);
+<a class="jxr_linenumber" name="L118" href="#L118">118</a>             Pair&lt;List&lt;String&gt;, Map&lt;String, String&gt;&gt; result = PsInfo.queryArgsEnv(1, psinfo(args.size(), ptrSize),
+<a class="jxr_linenumber" name="L119" href="#L119">119</a>                     pageSize -&gt; <strong class="jxr_keyword">new</strong> ArraySpace(memory));
+<a class="jxr_linenumber" name="L120" href="#L120">120</a>             assertThat(result.getA(), is(args));
+<a class="jxr_linenumber" name="L121" href="#L121">121</a>             assertThat(result.getB().keySet(), contains(<span class="jxr_string">"HOME"</span>, <span class="jxr_string">"LANG"</span>));
+<a class="jxr_linenumber" name="L122" href="#L122">122</a>             assertThat(result.getB().get(<span class="jxr_string">"LANG"</span>), is(<span class="jxr_string">"C.UTF-8"</span>));
+<a class="jxr_linenumber" name="L123" href="#L123">123</a>         }
+<a class="jxr_linenumber" name="L124" href="#L124">124</a>     }
+<a class="jxr_linenumber" name="L125" href="#L125">125</a> 
+<a class="jxr_linenumber" name="L126" href="#L126">126</a>     @Test
+<a class="jxr_linenumber" name="L127" href="#L127">127</a>     <strong class="jxr_keyword">void</strong> testQueryEnvWithoutArgs() {
+<a class="jxr_linenumber" name="L128" href="#L128">128</a>         byte[] memory = addressSpace(8, List.of(), List.of(<span class="jxr_string">"A=1"</span>));
+<a class="jxr_linenumber" name="L129" href="#L129">129</a>         Pair&lt;List&lt;String&gt;, Map&lt;String, String&gt;&gt; result = PsInfo.queryArgsEnv(1, psinfo(0, 8),
+<a class="jxr_linenumber" name="L130" href="#L130">130</a>                 pageSize -&gt; <strong class="jxr_keyword">new</strong> ArraySpace(memory));
+<a class="jxr_linenumber" name="L131" href="#L131">131</a>         assertThat(result.getA(), is(empty()));
+<a class="jxr_linenumber" name="L132" href="#L132">132</a>         assertThat(result.getB().get(<span class="jxr_string">"A"</span>), is(<span class="jxr_string">"1"</span>));
+<a class="jxr_linenumber" name="L133" href="#L133">133</a>     }
+<a class="jxr_linenumber" name="L134" href="#L134">134</a> 
+<a class="jxr_linenumber" name="L135" href="#L135">135</a>     @Test
+<a class="jxr_linenumber" name="L136" href="#L136">136</a>     <strong class="jxr_keyword">void</strong> testQueryManyEnv() {
+<a class="jxr_linenumber" name="L137" href="#L137">137</a>         List&lt;String&gt; env = IntStream.range(0, 600).mapToObj(i -&gt; <span class="jxr_string">"V"</span> + i + <span class="jxr_string">"="</span> + i).toList();
+<a class="jxr_linenumber" name="L138" href="#L138">138</a>         byte[] memory = addressSpace(8, List.of(<span class="jxr_string">"a"</span>), env);
+<a class="jxr_linenumber" name="L139" href="#L139">139</a>         Pair&lt;List&lt;String&gt;, Map&lt;String, String&gt;&gt; result = PsInfo.queryArgsEnv(1, psinfo(1, 8),
+<a class="jxr_linenumber" name="L140" href="#L140">140</a>                 pageSize -&gt; <strong class="jxr_keyword">new</strong> ArraySpace(memory));
+<a class="jxr_linenumber" name="L141" href="#L141">141</a>         assertThat(result.getB().size(), is(600));
+<a class="jxr_linenumber" name="L142" href="#L142">142</a>         assertThat(result.getB().get(<span class="jxr_string">"V599"</span>), is(<span class="jxr_string">"599"</span>));
+<a class="jxr_linenumber" name="L143" href="#L143">143</a>     }
+<a class="jxr_linenumber" name="L144" href="#L144">144</a> 
+<a class="jxr_linenumber" name="L145" href="#L145">145</a>     @Test
+<a class="jxr_linenumber" name="L146" href="#L146">146</a>     <strong class="jxr_keyword">void</strong> testQueryArgsEnvRejectsBadTables() {
+<a class="jxr_linenumber" name="L147" href="#L147">147</a>         AtomicInteger opened = <strong class="jxr_keyword">new</strong> AtomicInteger();
+<a class="jxr_linenumber" name="L148" href="#L148">148</a>         byte[] memory = addressSpace(8, List.of(<span class="jxr_string">"a"</span>), List.of());
+<a class="jxr_linenumber" name="L149" href="#L149">149</a>         <em class="jxr_comment">// A data model that does not match the table spacing, and a negative argument count, are not read</em>
+<a class="jxr_linenumber" name="L150" href="#L150">150</a>         SolarisPsInfo wrongModel = psinfo(1, 8);
+<a class="jxr_linenumber" name="L151" href="#L151">151</a>         wrongModel.pr_dmodel = 1;
+<a class="jxr_linenumber" name="L152" href="#L152">152</a>         SolarisPsInfo negative = psinfo(1, 8);
+<a class="jxr_linenumber" name="L153" href="#L153">153</a>         negative.pr_argc = -1;
+<a class="jxr_linenumber" name="L154" href="#L154">154</a>         <strong class="jxr_keyword">for</strong> (SolarisPsInfo info : List.of(wrongModel, negative)) {
+<a class="jxr_linenumber" name="L155" href="#L155">155</a>             Pair&lt;List&lt;String&gt;, Map&lt;String, String&gt;&gt; result = PsInfo.queryArgsEnv(1, info, pageSize -&gt; {
+<a class="jxr_linenumber" name="L156" href="#L156">156</a>                 opened.incrementAndGet();
+<a class="jxr_linenumber" name="L157" href="#L157">157</a>                 <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> ArraySpace(memory);
+<a class="jxr_linenumber" name="L158" href="#L158">158</a>             });
+<a class="jxr_linenumber" name="L159" href="#L159">159</a>             assertThat(result.getA(), is(empty()));
+<a class="jxr_linenumber" name="L160" href="#L160">160</a>             assertThat(result.getB(), is(anEmptyMap()));
+<a class="jxr_linenumber" name="L161" href="#L161">161</a>         }
+<a class="jxr_linenumber" name="L162" href="#L162">162</a>         assertThat(opened.get(), is(0));
+<a class="jxr_linenumber" name="L163" href="#L163">163</a>         <em class="jxr_comment">// Nor is a missing psinfo, or an address space that cannot be opened</em>
+<a class="jxr_linenumber" name="L164" href="#L164">164</a>         assertThat(PsInfo.queryArgsEnv(1, <strong class="jxr_keyword">null</strong>, pageSize -&gt; <strong class="jxr_keyword">new</strong> ArraySpace(memory)).getA(), is(empty()));
+<a class="jxr_linenumber" name="L165" href="#L165">165</a>         assertThat(PsInfo.queryArgsEnv(1, psinfo(1, 8), pageSize -&gt; <strong class="jxr_keyword">null</strong>).getA(), is(empty()));
+<a class="jxr_linenumber" name="L166" href="#L166">166</a>     }
+<a class="jxr_linenumber" name="L167" href="#L167">167</a> }
 </pre>
 <hr/>
 <div id="footer">© 2010–2026 <a href="https://github.com/oshi/">oshi</a></div>
