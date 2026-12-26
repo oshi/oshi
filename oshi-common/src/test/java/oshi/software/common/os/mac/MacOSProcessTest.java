@@ -157,6 +157,10 @@ class MacOSProcessTest {
         assertThat("cleared", parseEnv(cleared.toArray(new String[0])),
                 is(Map.of("A", "1", "main_stack", "", "B", "2")));
 
+        cleared.add(1, "ptr_munge=x");
+        assertThat("user ptr_munge", parseEnv(cleared.toArray(new String[0])),
+                is(Map.of("A", "1", "ptr_munge", "x", "main_stack", "", "B", "2")));
+
         assertThat("no anchor", parseEnv("A=1", "pfz=0x1", "stack_guard=0x1"),
                 is(Map.of("A", "1", "pfz", "0x1", "stack_guard", "0x1")));
     }

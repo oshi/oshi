@@ -66,12 +66,13 @@ public abstract class MacOSProcess extends AbstractOSProcess {
     /*
      * The kernel appends its own strings for the dynamic linker after the complete environment. Their names and order
      * were checked against exec_add_apple_strings() in bsd/kern/kern_exec.c, tag xnu-12377.121.6. At startup the
-     * process zeroes the first ones in place, but of the two anchors only the values, so their names are still there.
+     * process zeroes the first ones in place, but of ptr_munge and main_stack only the values, so their names are still
+     * there.
      */
-    // Everything from the last entry that starts with an anchor belongs to the kernel. ptr_munge was added in macOS
-    // 10.14, main_stack is the fallback for older versions.
-    private static final String KERNEL_ANCHOR = "ptr_munge=";
-    private static final String KERNEL_ANCHOR_FALLBACK = "main_stack=";
+    // Everything from the last main_stack belongs to the kernel, and so does a ptr_munge directly before it. ptr_munge
+    // was added in macOS 10.14.
+    private static final String KERNEL_ANCHOR = "main_stack=";
+    private static final String KERNEL_PTR_MUNGE = "ptr_munge=";
     // The kernel only adds this one for processes started with the nano allocator flag. Users can set the same
     // variable.
     private static final String KERNEL_NANO_ZONE = "MallocNanoZone=1";
@@ -348,7 +349,6 @@ public abstract class MacOSProcess extends AbstractOSProcess {
         // The number of nulls in front of each entry
         List<Integer> gaps = new ArrayList<>();
         int anchor = -1;
-        int fallback = -1;
         int offset = from;
         while (offset < limit) {
             int start = offset;
@@ -363,17 +363,16 @@ public abstract class MacOSProcess extends AbstractOSProcess {
             String entry = decode(buf, start, end);
             if (entry.startsWith(KERNEL_ANCHOR)) {
                 anchor = entries.size();
-            } else if (entry.startsWith(KERNEL_ANCHOR_FALLBACK)) {
-                fallback = entries.size();
             }
             entries.add(entry);
             gaps.add(start - offset);
             offset = end;
         }
-        int size = anchor >= 0 ? anchor : fallback;
-        if (size < 0) {
+        if (anchor < 0) {
             return entries;
         }
+        int beforeAnchor = Math.max(anchor - 1, 0);
+        int size = entries.get(beforeAnchor).startsWith(KERNEL_PTR_MUNGE) ? beforeAnchor : anchor;
         // Drop the strings between the environment and the anchor that the process has not cleared, each at most once
         for (int i = KERNEL_STRINGS_BEFORE_ANCHOR.size() - 1; i >= 0 && size > 0; i--) {
             String kernelString = KERNEL_STRINGS_BEFORE_ANCHOR.get(i);
