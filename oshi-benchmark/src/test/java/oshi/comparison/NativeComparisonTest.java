@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -56,6 +57,7 @@ import oshi.software.os.OSThread;
 import oshi.software.os.OperatingSystem;
 import oshi.util.ExecutingCommand;
 import oshi.util.GlobalConfig;
+import oshi.util.Memoizer;
 import oshi.util.ParseUtil;
 import oshi.util.PlatformEnum;
 import oshi.util.Util;
@@ -569,12 +571,22 @@ class NativeComparisonTest {
         // accumulates thousands of switches per second, and this test runs on one only seconds old, so 20% amounts
         // to requiring the two snapshots be under half a second apart. An OpenIndiana run measured 2708 against
         // 3496. Ordering still catches the wrong-field or wrong-process binding this is here to detect.
-        assertThat(ffm.getContextSwitches()).as("process.contextSwitches")
-                .isGreaterThanOrEqualTo(jna.getContextSwitches());
+        // Read JNA's counts before FFM's, in separate statements. On Windows the getters sum the process's threads,
+        // whose counters are read when first asked for rather than with the process, so the order of the reads, not
+        // of the snapshots, decides which is later. assertThat(ffm...).isGreaterThanOrEqualTo(jna...) reads FFM's
+        // first, and so failed on every attempt. Each backend also caches its thread read briefly, so on Windows wait
+        // for both caches to expire, or a read an earlier test left behind could be the older of the two.
+        if (OS.WINDOWS.isCurrentOs()) {
+            Util.sleep(TimeUnit.NANOSECONDS.toMillis(Memoizer.defaultExpiration()) + 50L);
+        }
+        long jnaSwitches = jna.getContextSwitches();
+        long jnaVoluntary = jna.getVoluntaryContextSwitches();
+        long jnaInvoluntary = jna.getInvoluntaryContextSwitches();
+        assertThat(ffm.getContextSwitches()).as("process.contextSwitches").isGreaterThanOrEqualTo(jnaSwitches);
         assertThat(ffm.getVoluntaryContextSwitches()).as("process.voluntaryContextSwitches")
-                .isGreaterThanOrEqualTo(jna.getVoluntaryContextSwitches());
+                .isGreaterThanOrEqualTo(jnaVoluntary);
         assertThat(ffm.getInvoluntaryContextSwitches()).as("process.involuntaryContextSwitches")
-                .isGreaterThanOrEqualTo(jna.getInvoluntaryContextSwitches());
+                .isGreaterThanOrEqualTo(jnaInvoluntary);
     }
 
     @Test

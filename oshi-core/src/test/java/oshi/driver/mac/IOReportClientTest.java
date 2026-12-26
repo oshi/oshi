@@ -127,9 +127,13 @@ class IOReportClientTest {
             Assumptions.assumeTrue(sample != null && !sample.getCoreStates().isEmpty(),
                     "Skipping: no CPU performance state channels");
             for (Map.Entry<String, Map<String, Long>> complex : sample.getComplexStates().entrySet()) {
+                // The M5 adds channels such as ECPM_IDLE beside the complexes. The driver reads none of them, so their
+                // states are not checked.
                 assertThat("channel " + complex.getKey() + " names a CPU complex", complex.getKey(),
-                        matchesPattern("(DIE_\\d+_)?[A-Z]CP[UM]\\d*"));
-                assertThat("states of " + complex.getKey(), complex.getValue().size(), is(greaterThan(1)));
+                        matchesPattern("(DIE_\\d+_)?[A-Z]CP[UM]\\d*(_[A-Z]+)?"));
+                if (complex.getKey().matches("(DIE_\\d+_)?[A-Z]CP[UM]\\d*")) {
+                    assertThat("states of " + complex.getKey(), complex.getValue().size(), is(greaterThan(1)));
+                }
             }
             for (Map.Entry<String, Map<String, Long>> core : sample.getCoreStates().entrySet()) {
                 assertThat("channel " + core.getKey() + " names a core", core.getKey(),

@@ -12,14 +12,14 @@ import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTimeout;
 
-import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
@@ -351,13 +351,34 @@ class PlistUtilTest {
 
     @Test
     void testDecodingIsLinear() {
-        // Ampersands with no semicolon, or one far away, must not make decoding search the rest of the text for each
-        String many = "&".repeat(1_000_000);
-        assertTimeout(Duration.ofSeconds(10), () -> {
-            assertThat(PlistUtil.decode(many), is(many));
-            assertThat(PlistUtil.decode(many + ";"), is(many + ";"));
-            assertThat(PlistUtil.decode(many + "&amp;"), is(many + "&"));
-        });
+        // Ampersands with no semicolon, or one far away, must not make decoding search the rest of the text for each.
+        // Each case is timed against decoding text of the same length made of complete entities rather than against a
+        // fixed limit, so the bound holds on a slow or emulated machine: searching the rest of the text for every
+        // ampersand takes thousands of times as long as the entities do at this length, not a few times.
+        int length = 200_000;
+        String many = "&".repeat(length);
+        String entities = "&lt;".repeat(length / 4);
+        String decodedEntities = "<".repeat(length / 4);
+        long baseline = fastestNanos(() -> assertThat(PlistUtil.decode(entities), is(decodedEntities)));
+        long bound = 50 * baseline + TimeUnit.MILLISECONDS.toNanos(50);
+        assertThat("no semicolon", fastestNanos(() -> assertThat(PlistUtil.decode(many), is(many))),
+                is(lessThan(bound)));
+        assertThat("semicolon at the end", fastestNanos(() -> assertThat(PlistUtil.decode(many + ";"), is(many + ";"))),
+                is(lessThan(bound)));
+        assertThat("entity at the end",
+                fastestNanos(() -> assertThat(PlistUtil.decode(many + "&amp;"), is(many + "&"))), is(lessThan(bound)));
+    }
+
+    /** Runs a task once to warm it up, then returns the fastest of five timed runs, which a pause rarely reaches. */
+    private static long fastestNanos(Runnable task) {
+        task.run();
+        long fastest = Long.MAX_VALUE;
+        for (int i = 0; i < 5; i++) {
+            long start = System.nanoTime();
+            task.run();
+            fastest = Math.min(fastest, System.nanoTime() - start);
+        }
+        return fastest;
     }
 
     @Test
