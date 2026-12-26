@@ -8,6 +8,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -16,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,8 +61,7 @@ public final class MacInstalledApps {
 
                         String version = dictValues.get("version");
 
-                        String lastModified = dictValues.get("lastModified");
-                        long lastModifiedEpoch = ParseUtil.parseDateToEpoch(lastModified, "yyyy-MM-dd'T'HH:mm:ss'Z'");
+                        long lastModifiedEpoch = parseLastModified(dictValues.get("lastModified"));
 
                         Map<String, String> additionalInfo = new LinkedHashMap<>();
                         additionalInfo.put("Kind", ParseUtil.getStringValueOrUnknown(dictValues.get("arch_kind")));
@@ -105,6 +107,17 @@ public final class MacInstalledApps {
             LOG.trace("Unable to read installed apps", e);
         }
         return Collections.emptyList();
+    }
+
+    static long parseLastModified(@Nullable String timestamp) {
+        if (timestamp == null) {
+            return 0L;
+        }
+        try {
+            return Instant.parse(timestamp).toEpochMilli();
+        } catch (DateTimeParseException | ArithmeticException e) {
+            return 0L;
+        }
     }
 
     private static byte[] readFirstBytes(File file) throws IOException {
