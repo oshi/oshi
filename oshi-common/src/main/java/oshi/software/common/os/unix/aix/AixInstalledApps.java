@@ -22,6 +22,8 @@ import oshi.util.ParseUtil;
  */
 public final class AixInstalledApps {
 
+    private static final int BUILD_DATE_COLUMN = 17;
+
     /** A four-digit YYWW build date, as opposed to the full {@code EEE MMM dd HH:mm:ss yyyy} form. */
     private static final Pattern YYWW_DATE = Pattern.compile("\\d{4}");
 
@@ -39,7 +41,7 @@ public final class AixInstalledApps {
         return parseAixAppInfo(output);
     }
 
-    private static List<ApplicationInfo> parseAixAppInfo(List<String> lines) {
+    static List<ApplicationInfo> parseAixAppInfo(List<String> lines) {
         Set<ApplicationInfo> appInfoSet = new LinkedHashSet<>();
         String architecture = System.getProperty("os.arch");
         boolean isFirstLine = true;
@@ -56,7 +58,11 @@ public final class AixInstalledApps {
             // split by the colon character
             // Not a precompiled Pattern: String.split takes a regex-free fast path for a single
             // non-metacharacter separator, which measures about 3x faster than Pattern.split
-            String[] parts = line.split(":", -1); // -1 to keep empty fields
+            // Leave the final field intact because RPM build times contain colons.
+            String[] parts = line.split(":", BUILD_DATE_COLUMN + 1);
+            if (parts.length <= BUILD_DATE_COLUMN) {
+                continue;
+            }
             String name = ParseUtil.getStringValueOrUnknown(parts[0]);
             if (name.equals(Constants.UNKNOWN)) {
                 continue;
@@ -65,7 +71,7 @@ public final class AixInstalledApps {
             String vendor = Constants.UNKNOWN; // lslpp command does not provide vendor info, hence, assigning as
             // unknown
             // Build Date is of two formats YYWW and EEE MMM dd HH:mm:ss yyyy
-            String buildDate = ParseUtil.getStringValueOrUnknown(parts[17]);
+            String buildDate = ParseUtil.getStringValueOrUnknown(parts[BUILD_DATE_COLUMN].trim());
             long timestamp = 0;
             if (!buildDate.equals(Constants.UNKNOWN)) {
                 if (YYWW_DATE.matcher(buildDate).matches()) {
@@ -73,7 +79,7 @@ public final class AixInstalledApps {
                     String isoWeekString = "20" + buildDate.substring(0, 2) + "-W" + buildDate.substring(2) + "-2";
                     timestamp = ParseUtil.parseDateToEpoch(isoWeekString, "YYYY-'W'ww-e");
                 } else {
-                    timestamp = ParseUtil.parseDateToEpoch(buildDate, "EEE MMM dd HH:mm:ss yyyy");
+                    timestamp = ParseUtil.parseDateToEpoch(buildDate, "EEE MMM ppd HH:mm:ss yyyy");
                 }
             }
             String description = ParseUtil.getStringValueOrUnknown(parts[7].trim());
