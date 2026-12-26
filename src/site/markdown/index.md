@@ -53,9 +53,9 @@ Both implementations share the same API interfaces from `oshi-common`. Choose on
 Downloads and Dependency Management
 -----------------------------------
 Stable Release Versions
-  * JNA: [oshi-core-7.9.0](https://central.sonatype.com/artifact/com.github.oshi/oshi-core/7.9.0)
-  * FFM: [oshi-core-ffm-7.9.0](https://central.sonatype.com/artifact/com.github.oshi/oshi-core-ffm/7.9.0)
-  * Common: [oshi-common-7.9.0](https://central.sonatype.com/artifact/com.github.oshi/oshi-common/7.9.0)
+  * JNA: [oshi-core-7.9.1](https://central.sonatype.com/artifact/com.github.oshi/oshi-core/7.9.1)
+  * FFM: [oshi-core-ffm-7.9.1](https://central.sonatype.com/artifact/com.github.oshi/oshi-core-ffm/7.9.1)
+  * Common: [oshi-common-7.9.1](https://central.sonatype.com/artifact/com.github.oshi/oshi-common/7.9.1)
 
 Snapshot builds of the next version are published to `https://central.sonatype.com/repository/maven-snapshots/`, which your build must be configured to use.
 
@@ -106,7 +106,13 @@ Some settings are configurable in the [`oshi.properties`](https://github.com/osh
 
 Sample Output for Your System
 -----------------------------
-To print a full report of your own system, clone the repository and run the `SystemInfoTest` main method. Both native implementations provide one:
+To print a full report of your own system with [jbang](https://www.jbang.dev/) and JDK 17+, no clone or build required:
+
+```sh
+jbang report@oshi/oshi
+```
+
+Or clone the repository and run the `SystemInfoTest` main method. Both native implementations provide one:
 
 ```sh
 git clone https://github.com/oshi/oshi.git && cd oshi
@@ -145,6 +151,7 @@ Additional Modules
 Proof-of-concept examples including a Swing GUI, JSON output, JMX integration, and more. Requires JDK 17+. Try instantly with [jbang](https://www.jbang.dev/):
 
 ```sh
+jbang report@oshi/oshi  # Full report of this system
 jbang json@oshi/oshi    # JSON dump of system info
 jbang gui@oshi/oshi     # Swing GUI dashboard
 
@@ -168,7 +175,7 @@ See the [oshi-metrics README](https://github.com/oshi/oshi/blob/master/oshi-metr
 JMH benchmarks comparing JNA and FFM implementations side by side. Requires JDK 25+. The published jar runs on its own; on NetBSD, JNA's native library comes from pkgsrc's `java-jna` package:
 
 ```sh
-VERSION=7.9.0
+VERSION=7.9.1
 curl -LO https://repo1.maven.org/maven2/com/github/oshi/oshi-benchmark/$VERSION/oshi-benchmark-$VERSION.jar
 java -jar oshi-benchmark-$VERSION.jar
 ```

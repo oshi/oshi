@@ -138,7 +138,9 @@ grep '^\[WARNING\]' /tmp/lint.log | sed -E 's/.*\[([a-z-]+)\].*/\1/' | sort | un
   nothing new: `this-escape` grew by seven memoized suppliers in the Linux, AIX, FreeBSD and Solaris
   classes the performance work touched, in `AbstractOperatingSystem` for available updates, and in a
   JNA `Pdh` structure; `restricted` by one libc binding; and `exports` fell by one, as
-  `SystemInfoTest` lost two with its `@EnabledForJreRange` and `PerfDataUtilFFM` gained one.
+  `SystemInfoTest` lost two with its `@EnabledForJreRange` and `PerfDataUtilFFM` gained one. The 7.9.1 sweep found one
+  `deprecation`: the JNA Windows boot time read JNA's deprecated `EventLogRecord.getEventId()`,
+  which was replaced with `getInstanceId()`, returning the same field. The four categories were unchanged.
 
 ### Release
 

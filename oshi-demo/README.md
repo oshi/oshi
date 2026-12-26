@@ -12,6 +12,9 @@ The fastest way to try OSHI — no clone or build required:
 # List all available demos, with a description of each
 jbang alias list oshi/oshi
 
+# Full report of this system, as SystemInfoTest prints it
+jbang report@oshi/oshi
+
 # JSON dump of all system info
 jbang json@oshi/oshi
 

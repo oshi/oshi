@@ -1,36 +1,43 @@
 {
   "catalogs": {},
   "aliases": {
+    "report": {
+      "script-ref": "com.github.oshi:oshi-demo:7.9.1",
+      "description": "Full report of this system, as SystemInfoTest prints it",
+      "main": "oshi.demo.SystemReport",
+      "java": "17+",
+      "java-agents": []
+    },
     "json": {
-      "script-ref": "com.github.oshi:oshi-demo:7.9.0",
+      "script-ref": "com.github.oshi:oshi-demo:7.9.1",
       "description": "JSON dump of the CPU and memory",
       "main": "oshi.demo.Json",
       "java": "17+",
       "java-agents": []
     },
     "gui": {
-      "script-ref": "com.github.oshi:oshi-demo:7.9.0",
+      "script-ref": "com.github.oshi:oshi-demo:7.9.1",
       "description": "Swing GUI dashboard",
       "main": "oshi.demo.OshiGui",
       "java": "17+",
       "java-agents": []
     },
     "detectvm": {
-      "script-ref": "com.github.oshi:oshi-demo:7.9.0",
+      "script-ref": "com.github.oshi:oshi-demo:7.9.1",
       "description": "Detect a virtual machine or container",
       "main": "oshi.demo.DetectVM",
       "java": "17+",
       "java-agents": []
     },
     "id": {
-      "script-ref": "com.github.oshi:oshi-demo:7.9.0",
+      "script-ref": "com.github.oshi:oshi-demo:7.9.1",
       "description": "Generate a hardware-based machine identifier",
       "main": "oshi.demo.ComputerID",
       "java": "17+",
       "java-agents": []
     },
     "diskstore": {
-      "script-ref": "com.github.oshi:oshi-demo:7.9.0",
+      "script-ref": "com.github.oshi:oshi-demo:7.9.1",
       "description": "Show the disk store backing a path",
       "main": "oshi.demo.DiskStoreForPath",
       "java": "17+",
