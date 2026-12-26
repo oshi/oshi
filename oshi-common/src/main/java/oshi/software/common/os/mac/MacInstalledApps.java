@@ -58,8 +58,8 @@ public final class MacInstalledApps {
 
                         String version = dictValues.get("version");
 
-                        String lastModified = dictValues.get("lastModified");
-                        long lastModifiedEpoch = ParseUtil.parseDateToEpoch(lastModified, "yyyy-MM-dd'T'HH:mm:ss'Z'");
+                        long lastModifiedEpoch = ParseUtil.parseDateToEpoch(dictValues.get("lastModified"),
+                                "yyyy-MM-dd'T'HH:mm:ssX");
 
                         Map<String, String> additionalInfo = new LinkedHashMap<>();
                         additionalInfo.put("Kind", ParseUtil.getStringValueOrUnknown(dictValues.get("arch_kind")));
