@@ -3,6 +3,7 @@
 ##### Bug Fixes and Improvements
 
 * [#4061](https://github.com/oshi/oshi/pull/4061): Fixed the time zone offset in `ApplicationInfo.getTimestamp()` on macOS - [@naslouby-salahe](https://github.com/naslouby-salahe).
+* [#4062](https://github.com/oshi/oshi/pull/4062): Fixed RPM build times returned by `ApplicationInfo.getTimestamp()` on AIX - [@naslouby-salahe](https://github.com/naslouby-salahe).
 
 # 7.9.0 (2026-12-13), 7.9.1 (2026-12-26)
 
