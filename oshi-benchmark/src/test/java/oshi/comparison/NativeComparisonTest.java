@@ -16,7 +16,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -57,7 +56,6 @@ import oshi.software.os.OSThread;
 import oshi.software.os.OperatingSystem;
 import oshi.util.ExecutingCommand;
 import oshi.util.GlobalConfig;
-import oshi.util.Memoizer;
 import oshi.util.ParseUtil;
 import oshi.util.PlatformEnum;
 import oshi.util.Util;
@@ -574,10 +572,10 @@ class NativeComparisonTest {
         // Read JNA's counts before FFM's, in separate statements. On Windows the getters sum the process's threads,
         // whose counters are read when first asked for rather than with the process, so the order of the reads, not
         // of the snapshots, decides which is later. assertThat(ffm...).isGreaterThanOrEqualTo(jna...) reads FFM's
-        // first, and so failed on every attempt. Each backend also caches its thread read briefly, so on Windows wait
-        // for both caches to expire, or a read an earlier test left behind could be the older of the two.
+        // first, and so failed on every attempt. setUp sets the memoizer expiration to 0, so each read is fresh and
+        // the order alone is the fix; the short pause on Windows is only a margin.
         if (OS.WINDOWS.isCurrentOs()) {
-            Util.sleep(TimeUnit.NANOSECONDS.toMillis(Memoizer.defaultExpiration()) + 50L);
+            Util.sleep(50L);
         }
         long jnaSwitches = jna.getContextSwitches();
         long jnaVoluntary = jna.getVoluntaryContextSwitches();
