@@ -39,7 +39,7 @@ public final class AixInstalledApps {
         return parseAixAppInfo(output);
     }
 
-    private static List<ApplicationInfo> parseAixAppInfo(List<String> lines) {
+    static List<ApplicationInfo> parseAixAppInfo(List<String> lines) {
         Set<ApplicationInfo> appInfoSet = new LinkedHashSet<>();
         String architecture = System.getProperty("os.arch");
         boolean isFirstLine = true;
@@ -69,9 +69,9 @@ public final class AixInstalledApps {
             long timestamp = 0;
             if (!buildDate.equals(Constants.UNKNOWN)) {
                 if (YYWW_DATE.matcher(buildDate).matches()) {
-                    // Convert to ISO week date string (e.g., 1125 -> 2011-W25-2 for Monday)
-                    String isoWeekString = "20" + buildDate.substring(0, 2) + "-W" + buildDate.substring(2) + "-2";
-                    timestamp = ParseUtil.parseDateToEpoch(isoWeekString, "YYYY-'W'ww-e");
+                    // Represent the build week by its ISO Monday.
+                    String isoWeekDate = "20" + buildDate.substring(0, 2) + "-W" + buildDate.substring(2) + "-1";
+                    timestamp = ParseUtil.parseIsoWeekDateToEpoch(isoWeekDate);
                 } else {
                     timestamp = ParseUtil.parseDateToEpoch(buildDate, "EEE MMM dd HH:mm:ss yyyy");
                 }

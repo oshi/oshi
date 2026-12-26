@@ -14,6 +14,7 @@ import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -2073,6 +2074,22 @@ public final class ParseUtil {
             return dateTime.toInstant().toEpochMilli();
         } catch (DateTimeParseException | ArithmeticException e) {
             LOG.trace("Unable to parse date string: {}", dateString);
+            return 0;
+        }
+    }
+
+    /**
+     * Parses an ISO week date, such as {@code 2020-W53-1}, at the start of the day in the system default time zone.
+     *
+     * @param weekDate the ISO week date to parse
+     * @return epoch milliseconds, or {@code 0} if parsing fails
+     */
+    public static long parseIsoWeekDateToEpoch(String weekDate) {
+        try {
+            return LocalDate.parse(weekDate, DateTimeFormatter.ISO_WEEK_DATE).atStartOfDay(ZoneId.systemDefault())
+                    .toInstant().toEpochMilli();
+        } catch (DateTimeParseException e) {
+            LOG.trace("Unable to parse ISO week date: {}", weekDate);
             return 0;
         }
     }
