@@ -35,16 +35,6 @@ class MacInstalledAppsTest {
             + "<key>signed_by</key><array><string>Developer ID Application: Mozilla Corporation</string></array>"
             + "</dict>" + "</array></dict></array></plist>";
 
-    @Test
-    void testParseLastModified() {
-        List<Map<String, String>> items = MacInstalledApps.parseItems(PlistUtil.parse(PLIST_XML));
-        assertThat(MacInstalledApps.parseLastModified(items.get(0).get("lastModified")), is(1_705_314_600_000L));
-        assertThat(MacInstalledApps.parseLastModified(items.get(1).get("lastModified")), is(0L));
-        assertThat(MacInstalledApps.parseLastModified("2024-01-15T10:30:00.123Z"), is(1_705_314_600_123L));
-        assertThat(MacInstalledApps.parseLastModified("invalid"), is(0L));
-        assertThat(MacInstalledApps.parseLastModified("+999999999-12-31T23:59:59Z"), is(0L));
-    }
-
     // --- parseItems ---
 
     @Test

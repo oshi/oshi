@@ -4,13 +4,9 @@
  */
 package oshi.software.common.os.unix.solaris;
 
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,6 +14,7 @@ import java.util.regex.Pattern;
 import oshi.annotation.concurrent.ThreadSafe;
 import oshi.software.os.ApplicationInfo;
 import oshi.util.ExecutingCommand;
+import oshi.util.ParseUtil;
 
 /**
  * Queries the packages installed on Solaris and illumos from the Image Packaging System, {@code pkg}.
@@ -31,8 +28,6 @@ public final class SolarisInstalledApps {
      */
     private static final Pattern FMRI = Pattern
             .compile("pkg://([^/]++)/([^@\\s]++)@([^:\\s]++):(\\d{8}T\\d{6}Z)\\s++(\\S++)");
-    /** The FMRI's timestamp, in ISO 8601 basic format and UTC. */
-    private static final DateTimeFormatter FMRI_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssX", Locale.ROOT);
 
     private SolarisInstalledApps() {
     }
@@ -66,17 +61,9 @@ public final class SolarisInstalledApps {
             Map<String, String> additionalInfo = new LinkedHashMap<>();
             additionalInfo.put("fmri", line.trim().split("\\s+", 2)[0]);
             additionalInfo.put("state", m.group(5));
-            apps.add(
-                    new ApplicationInfo(m.group(2), m.group(3), m.group(1), parseFmriTime(m.group(4)), additionalInfo));
+            long timestamp = ParseUtil.parseDateToEpoch(m.group(4), "yyyyMMdd'T'HHmmssX");
+            apps.add(new ApplicationInfo(m.group(2), m.group(3), m.group(1), timestamp, additionalInfo));
         }
         return apps;
-    }
-
-    private static long parseFmriTime(String timestamp) {
-        try {
-            return OffsetDateTime.parse(timestamp, FMRI_TIME).toInstant().toEpochMilli();
-        } catch (DateTimeParseException e) {
-            return 0L;
-        }
     }
 }

@@ -18,11 +18,13 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.time.temporal.ChronoField;
+import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -2048,6 +2050,8 @@ public final class ParseUtil {
      * <li>{@code yyyyMMdd}</li>
      * <li>{@code dd/MM/yy, HH:mm}</li>
      * </ul>
+     * An offset or zone in the input is honored when the pattern parses it. Otherwise the system default time zone is
+     * used. Use an offset pattern such as {@code X} for a trailing {@code Z}; quoting it makes it literal text.
      *
      * @param dateString  The date string to parse.
      * @param datePattern The expected date format pattern (e.g., {@code "yyyyMMdd"}).
@@ -2063,9 +2067,11 @@ public final class ParseUtil {
                     .parseDefaulting(ChronoField.HOUR_OF_DAY, 0).parseDefaulting(ChronoField.MINUTE_OF_HOUR, 0)
                     .parseDefaulting(ChronoField.SECOND_OF_MINUTE, 0).parseDefaulting(ChronoField.MILLI_OF_SECOND, 0)
                     .toFormatter(Locale.ROOT);
-            LocalDateTime localDateTime = LocalDateTime.parse(dateString, formatter);
-            return localDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        } catch (DateTimeParseException e) {
+            TemporalAccessor parsed = formatter.parseBest(dateString, ZonedDateTime::from, LocalDateTime::from);
+            ZonedDateTime dateTime = parsed instanceof ZonedDateTime ? (ZonedDateTime) parsed
+                    : ((LocalDateTime) parsed).atZone(ZoneId.systemDefault());
+            return dateTime.toInstant().toEpochMilli();
+        } catch (DateTimeParseException | ArithmeticException e) {
             LOG.trace("Unable to parse date string: {}", dateString);
             return 0;
         }

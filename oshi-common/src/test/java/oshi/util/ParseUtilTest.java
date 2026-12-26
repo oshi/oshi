@@ -1338,6 +1338,17 @@ class ParseUtilTest {
     }
 
     @Test
+    void testParseDateToEpochHonorsOffset() {
+        String pattern = "yyyy-MM-dd'T'HH:mm:ssX";
+        long expected = 1_705_314_600_000L;
+        assertThat(ParseUtil.parseDateToEpoch("2024-01-15T10:30:00Z", pattern), is(expected));
+        assertThat(ParseUtil.parseDateToEpoch("2024-01-15T05:30:00-05", pattern), is(expected));
+        assertThat(ParseUtil.parseDateToEpoch("2024-01-15T16:00:00+0530", pattern), is(expected));
+        assertThat(ParseUtil.parseDateToEpoch("20240115T103000Z", "yyyyMMdd'T'HHmmssX"), is(expected));
+        assertThat(ParseUtil.parseDateToEpoch(null, pattern), is(0L));
+    }
+
+    @Test
     void testParseDateToEpoch() {
         assertThat("Parse yyyyMMdd", ParseUtil.parseDateToEpoch("20240101", "yyyyMMdd"), is(
                 LocalDate.of(2024, Month.JANUARY, 1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()));
