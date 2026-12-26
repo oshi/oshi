@@ -224,6 +224,21 @@ class CpuFrequencyResidencyTest {
     }
 
     @Test
+    void testAChannelBesideAComplexIsNotSummedWithIt() {
+        // The M5 reports ECPM_IDLE beside ECPM. It is not a complex, so it neither joins the efficiency cores' sum nor,
+        // naming its states differently, makes that sum one the caller cannot weight.
+        Map<String, Map<String, Long>> complexes = new LinkedHashMap<>();
+        complexes.put("ECPM", complexAt(E_STATES, 3));
+        complexes.put("ECPM_IDLE", residency(new String[] { "IDLE", "ACTIVE" }, 900L, 100L));
+        Map<Integer, Map<String, Long>> byRank = CpuFrequencyResidency.realizedComplexStates(complexes);
+        assertThat("one core type", byRank.keySet(), is(Collections.singleton(RANK_E)));
+        Map<String, Long> efficiency = byRank.get(RANK_E);
+        assertNotNull(efficiency, "efficiency complex");
+        assertThat("efficiency cluster", CpuFrequencyResidency.activeWeightedFrequency(efficiency, E_TABLE),
+                is(E_TABLE[3]));
+    }
+
+    @Test
     void testAClusterOfACoreTypeThisReleaseDoesNotKnowIsKeyedAsUnknown() {
         Map<String, Map<String, Long>> complexes = new LinkedHashMap<>();
         complexes.put("XCPM", complexAt(P_STATES, 5));

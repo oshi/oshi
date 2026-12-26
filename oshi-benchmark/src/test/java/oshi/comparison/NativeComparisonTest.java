@@ -569,12 +569,22 @@ class NativeComparisonTest {
         // accumulates thousands of switches per second, and this test runs on one only seconds old, so 20% amounts
         // to requiring the two snapshots be under half a second apart. An OpenIndiana run measured 2708 against
         // 3496. Ordering still catches the wrong-field or wrong-process binding this is here to detect.
-        assertThat(ffm.getContextSwitches()).as("process.contextSwitches")
-                .isGreaterThanOrEqualTo(jna.getContextSwitches());
+        // Read JNA's counts before FFM's, in separate statements. On Windows the getters sum the process's threads,
+        // whose counters are read when first asked for rather than with the process, so the order of the reads, not
+        // of the snapshots, decides which is later. assertThat(ffm...).isGreaterThanOrEqualTo(jna...) reads FFM's
+        // first, and so failed on every attempt. setUp sets the memoizer expiration to 0, so each read is fresh and
+        // the order alone is the fix; the short pause on Windows is only a margin.
+        if (OS.WINDOWS.isCurrentOs()) {
+            Util.sleep(50L);
+        }
+        long jnaSwitches = jna.getContextSwitches();
+        long jnaVoluntary = jna.getVoluntaryContextSwitches();
+        long jnaInvoluntary = jna.getInvoluntaryContextSwitches();
+        assertThat(ffm.getContextSwitches()).as("process.contextSwitches").isGreaterThanOrEqualTo(jnaSwitches);
         assertThat(ffm.getVoluntaryContextSwitches()).as("process.voluntaryContextSwitches")
-                .isGreaterThanOrEqualTo(jna.getVoluntaryContextSwitches());
+                .isGreaterThanOrEqualTo(jnaVoluntary);
         assertThat(ffm.getInvoluntaryContextSwitches()).as("process.involuntaryContextSwitches")
-                .isGreaterThanOrEqualTo(jna.getInvoluntaryContextSwitches());
+                .isGreaterThanOrEqualTo(jnaInvoluntary);
     }
 
     @Test
