@@ -3,6 +3,7 @@
 ##### Behavior Changes
 
 * [#4048](https://github.com/oshi/oshi/pull/4048): `getSystemBootTime()` returns 0 when the boot time cannot be determined, rather than the current time, and always returns the value it first returned; where the operating system reports none, or one in the future or before 1970 as DragonFly BSD 6.4.2 can, it is derived from the uptime or the oldest running process. `getSystemUptime()` never decreases between calls, even if the clock is set back - [@dbwiddis](https://github.com/dbwiddis).
+* [#4058](https://github.com/oshi/oshi/pull/4058): On macOS, `OSProcess.getEnvironmentVariables()` returns only the environment the process was given. The strings the kernel adds after it, such as `executable_file`, `dyld_file` and `ptr_munge`, are no longer in the map - [@DaniilPak](https://github.com/DaniilPak).
 
 ##### Bug Fixes and Improvements
 

@@ -15,6 +15,7 @@ import static oshi.util.Memoizer.memoize;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,6 +62,27 @@ public abstract class MacOSProcess extends AbstractOSProcess {
     private static final int SIDL = 4; // intermediate state in process creation
     private static final int SZOMB = 5; // intermediate state in process termination
     private static final int SSTOP = 6; // process being traced
+
+    /*
+     * The kernel appends its own strings for the dynamic linker after the complete environment. Their names and order
+     * were checked against exec_add_apple_strings() in bsd/kern/kern_exec.c, tag xnu-12377.121.6. At startup the
+     * process zeroes the first ones in place, but of ptr_munge and main_stack only the values, so their names are still
+     * there.
+     */
+    // Everything from the last main_stack belongs to the kernel, and so does a ptr_munge directly before it. ptr_munge
+    // was added in macOS 10.14.
+    private static final String KERNEL_ANCHOR = "main_stack=";
+    private static final String KERNEL_PTR_MUNGE = "ptr_munge=";
+    // The kernel only adds this one for processes started with the nano allocator flag. Users can set the same
+    // variable.
+    private static final String KERNEL_NANO_ZONE = "MallocNanoZone=1";
+    private static final String KERNEL_PFZ = "pfz=0x";
+    // The strings that can come before the anchor, in the order the kernel adds them. All but the nano zone have hex
+    // values, so these are prefixes.
+    private static final List<String> KERNEL_STRINGS_BEFORE_ANCHOR = Collections
+            .unmodifiableList(Arrays.asList(KERNEL_PFZ, KERNEL_NANO_ZONE, "stack_guard=0x", "malloc_entropy=0x"));
+    // The nulls that a zeroed pfz string leaves: 8 is the length of the shortest one, pfz=0x0, plus its terminator
+    private static final int MIN_CLEARED_PFZ_NULLS = 8;
 
     protected final int majorVersion;
     protected final int minorVersion;
@@ -268,7 +290,8 @@ public abstract class MacOSProcess extends AbstractOSProcess {
      * <p>
      * The buffer holds an {@code int} argument count, a null-terminated {@code exec_path} string, null padding, then
      * exactly that many contiguous null-terminated arguments (the first of which repeats {@code exec_path}), then the
-     * null-terminated environment entries.
+     * null-terminated environment entries. After those come strings the kernel passes to the dynamic linker, which are
+     * not part of the environment.
      *
      * @param procargs the raw sysctl buffer
      * @param size     the number of valid bytes in {@code procargs}, as reported by the sysctl
@@ -304,29 +327,67 @@ public abstract class MacOSProcess extends AbstractOSProcess {
                     args.add(decode(procargs, offset, end));
                     offset = end + 1;
                 }
-                // The environment entries follow, separated by nulls
-                while (offset < limit) {
-                    while (offset < limit && procargs[offset] == 0) {
-                        offset++;
-                    }
-                    if (offset >= limit) {
-                        break;
-                    }
-                    int end = nextNull(procargs, offset, limit);
-                    if (end == limit) {
-                        // Unterminated, as above: a truncated value is worse than a missing one
-                        break;
-                    }
-                    String entry = decode(procargs, offset, end);
+                for (String entry : environmentEntries(procargs, offset, limit)) {
                     int idx = entry.indexOf('=');
                     if (idx > 0) {
                         env.put(entry.substring(0, idx), entry.substring(idx + 1));
                     }
-                    offset = end;
                 }
             }
         }
         return new Pair<>(Collections.unmodifiableList(args), Collections.unmodifiableMap(env));
+    }
+
+    /**
+     * Returns the null-terminated entries in {@code [from, limit)}, without the kernel's strings at the end.
+     * <p>
+     * The kernel's strings always follow the complete environment, so they are found from the end: a variable that
+     * looks like one of them does not cut off the variables after it.
+     */
+    private static List<String> environmentEntries(byte[] buf, int from, int limit) {
+        List<String> entries = new ArrayList<>();
+        // The number of nulls in front of each entry
+        List<Integer> gaps = new ArrayList<>();
+        int anchor = -1;
+        int offset = from;
+        while (offset < limit) {
+            int start = offset;
+            while (start < limit && buf[start] == 0) {
+                start++;
+            }
+            int end = nextNull(buf, start, limit);
+            if (end == limit) {
+                // Nothing left, or unterminated: a truncated value is worse than a missing one
+                break;
+            }
+            String entry = decode(buf, start, end);
+            if (entry.startsWith(KERNEL_ANCHOR)) {
+                anchor = entries.size();
+            }
+            entries.add(entry);
+            gaps.add(start - offset);
+            offset = end;
+        }
+        if (anchor < 0) {
+            return entries;
+        }
+        int beforeAnchor = Math.max(anchor - 1, 0);
+        int size = entries.get(beforeAnchor).startsWith(KERNEL_PTR_MUNGE) ? beforeAnchor : anchor;
+        // Drop the strings between the environment and the anchor that the process has not cleared, each at most once
+        for (int i = KERNEL_STRINGS_BEFORE_ANCHOR.size() - 1; i >= 0 && size > 0; i--) {
+            String kernelString = KERNEL_STRINGS_BEFORE_ANCHOR.get(i);
+            // The process clears these strings in order, so nothing after one that is still there has been cleared
+            boolean fromKernel = entries.get(size - 1).startsWith(kernelString) && gaps.get(size) == 1;
+            if (KERNEL_NANO_ZONE.equals(kernelString)) {
+                // This one is never cleared. The kernel's own always follows pfz, or the nulls that are left of it.
+                fromKernel = entries.get(size - 1).equals(kernelString) && (gaps.get(size - 1) >= MIN_CLEARED_PFZ_NULLS
+                        || (fromKernel && size > 1 && entries.get(size - 2).startsWith(KERNEL_PFZ)));
+            }
+            if (fromKernel) {
+                size--;
+            }
+        }
+        return entries.subList(0, size);
     }
 
     /**
