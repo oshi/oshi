@@ -1108,7 +1108,16 @@ public final class ParseUtil {
         // But alter last 3 characters from a minute offset to hh:mm
         try {
             // From WMI as 20160513072950.782000-420,
-            int tzInMinutes = Integer.parseInt(cimDateTime.substring(22));
+            String tzMinutes = cimDateTime.substring(22);
+            if (!isAsciiDigits(tzMinutes)) {
+                LOG.trace("Unable to parse {} to CIM DateTime.", cimDateTime);
+                return Constants.UNIX_EPOCH;
+            }
+            int tzInMinutes = Integer.parseInt(tzMinutes);
+            if (tzInMinutes > 1080) {
+                LOG.trace("Unable to parse {} to CIM DateTime.", cimDateTime);
+                return Constants.UNIX_EPOCH;
+            }
             // modified to 20160513072950.782000-07:00 which can be parsed
             LocalTime offsetAsLocalTime = LocalTime.MIDNIGHT.plusMinutes(tzInMinutes);
             return OffsetDateTime.parse(
@@ -1120,6 +1129,19 @@ public final class ParseUtil {
             LOG.trace("Unable to parse {} to CIM DateTime.", cimDateTime);
             return Constants.UNIX_EPOCH;
         }
+    }
+
+    private static boolean isAsciiDigits(String s) {
+        if (s.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
