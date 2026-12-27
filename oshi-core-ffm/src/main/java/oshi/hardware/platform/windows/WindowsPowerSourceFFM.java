@@ -233,14 +233,18 @@ public final class WindowsPowerSourceFFM extends WindowsPowerSource {
                                     psCharging = true;
                                     psTimeRemainingEstimated = -2d;
                                 }
-                                psCurrentCapacity = bs.get(JAVA_INT, OFF_BS_CAPACITY);
+                                int capacity = bs.get(JAVA_INT, OFF_BS_CAPACITY);
+                                if (capacity != BATTERY_UNKNOWN_CAPACITY) {
+                                    psCurrentCapacity = capacity;
+                                    psRemainingCapacityPercent = Math.min(1d,
+                                            (double) psCurrentCapacity / maxCapacitySafe);
+                                }
                                 int voltage = bs.get(JAVA_INT, OFF_BS_VOLTAGE);
                                 psVoltage = voltage > 0 ? voltage / 1000d : voltage;
-                                psPowerUsageRate = bs.get(JAVA_INT, OFF_BS_RATE);
+                                psPowerUsageRate = knownRate(bs.get(JAVA_INT, OFF_BS_RATE));
                                 if (psVoltage > 0) {
                                     psAmperage = psPowerUsageRate / psVoltage;
                                 }
-                                psRemainingCapacityPercent = Math.min(1d, (double) psCurrentCapacity / maxCapacitySafe);
                             }
 
                             MemorySegment nameBuf = arena.allocate(1024);

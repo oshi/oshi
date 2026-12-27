@@ -88,6 +88,12 @@ public final class SolarisPowerSourceFFM extends SolarisPowerSource {
                     readings.bstState = KstatUtilFFM.dataLookupLong(ksp, "bst_state");
                     readings.bstVoltage = KstatUtilFFM.dataLookupLong(ksp, "bst_voltage");
                 }
+
+                // Whether the system runs on AC or on battery; the read fails if the driver has no power source
+                ksp = kc.lookup(KSTAT_BATT_MOD[KSTAT_BATT_IDX], 0, "power");
+                if (ksp.address() != 0L && kc.read(ksp)) {
+                    readings.systemPower = KstatUtilFFM.dataLookupString(ksp, "system power");
+                }
             }
         }
         return readings;

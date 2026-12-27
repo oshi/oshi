@@ -289,7 +289,7 @@ public abstract class AbstractPowerSource implements PowerSource {
     private static String formatTimeRemaining(double timeInSeconds) {
         String formattedTimeRemaining;
         if (timeInSeconds < -1.5) {
-            formattedTimeRemaining = "Charging";
+            formattedTimeRemaining = "Unlimited";
         } else if (timeInSeconds < 0) {
             formattedTimeRemaining = "Unknown";
         } else {
