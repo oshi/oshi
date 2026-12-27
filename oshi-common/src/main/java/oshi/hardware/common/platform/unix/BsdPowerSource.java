@@ -49,21 +49,31 @@ public final class BsdPowerSource extends AbstractPowerSource {
      */
     public static List<PowerSource> getPowerSources() {
         List<String> sensorLines = Systat.querySensorLines();
-        return Systat.parsePowerSourceNames(sensorLines).stream().map(name -> getPowerSource(name, sensorLines))
+        // apm answers every flag from one status reply, so its values agree with each other
+        int[] apm = parseApm(ExecutingCommand.runNative("apm -b -l -m -a"));
+        return Systat
+                .parsePowerSourceNames(sensorLines).stream().map(name -> buildPowerSource(name,
+                        Systat.parseBatteryFields(name, sensorLines), apm[0], apm[3], apm[2], apm[1]))
                 .collect(Collectors.toList());
     }
 
-    private static BsdPowerSource getPowerSource(String name, List<String> sensorLines) {
-        BatteryFields b = Systat.parseBatteryFields(name, sensorLines);
-        // state 0=high, 1=low, 2=critical, 3=charging, 4=absent, 255=unknown
-        int state = ParseUtil.parseIntOrDefault(ExecutingCommand.getFirstAnswer("apm -b"), 255);
-        // A/C 0=disconnected, 1=connected, 2=backup, 255=unknown
-        int ac = ParseUtil.parseIntOrDefault(ExecutingCommand.getFirstAnswer("apm -a"), 255);
-        // apm -m reports the minutes to empty, or to full while charging, or "unknown"
-        int time = state < 4 ? ParseUtil.parseIntOrDefault(ExecutingCommand.getFirstAnswer("apm -m"), -1) : -1;
-        // life is in percent
-        int life = ParseUtil.parseIntOrDefault(ExecutingCommand.getFirstAnswer("apm -l"), -1);
-        return buildPowerSource(name, b, state, ac, time, life);
+    /**
+     * Parses {@code apm -b -l -m -a}, which prints one value per line in that order whatever the order of the flags:
+     * the battery state (0=high, 1=low, 2=critical, 3=charging, 4=absent, 255=unknown), the remaining percent, the
+     * minutes to empty or to full while charging (or {@code unknown}), and the A/C state (0=disconnected, 1=connected,
+     * 2=backup, 255=unknown).
+     *
+     * @param lines the command output
+     * @return the state, percent, minutes and A/C state, with 255, -1, -1 and 255 for any not reported
+     */
+    static int[] parseApm(List<String> lines) {
+        int[] values = { 255, -1, -1, 255 };
+        if (lines.size() >= values.length) {
+            for (int i = 0; i < values.length; i++) {
+                values[i] = ParseUtil.parseIntOrDefault(lines.get(i).trim(), values[i]);
+            }
+        }
+        return values;
     }
 
     /**
@@ -118,7 +128,8 @@ public final class BsdPowerSource extends AbstractPowerSource {
             psTimeRemainingEstimated = -2d;
         }
         // life is in percent
-        if (life > 0) {
+        // apm also reports 0 when it counts no battery
+        if (life >= 0 && state < 4) {
             psRemainingCapacityPercent = life / 100d;
         }
         if (psMaxCapacity < psDesignCapacity && psMaxCapacity < psCurrentCapacity) {

@@ -126,6 +126,25 @@ class BsdPowerSourceTest {
     }
 
     @Test
+    void testParseApm() {
+        // apm -b -l -m -a: state, percent, minutes, A/C
+        assertThat(BsdPowerSource.parseApm(List.of("1", "64", "142", "0")), is(new int[] { 1, 64, 142, 0 }));
+        assertThat(BsdPowerSource.parseApm(List.of("3", "80", "unknown", "1")), is(new int[] { 3, 80, -1, 1 }));
+        // apm failed, or printed fewer lines than asked for
+        assertThat(BsdPowerSource.parseApm(Collections.<String>emptyList()), is(new int[] { 255, -1, -1, 255 }));
+        assertThat(BsdPowerSource.parseApm(List.of("1", "64")), is(new int[] { 255, -1, -1, 255 }));
+    }
+
+    @Test
+    void testEmptyBatteryReadsZeroPercent() {
+        // apm -l 0 is an empty battery while one is present, and apm's no-battery value when absent
+        PowerSource ps = BsdPowerSource.buildPowerSource("acpibat0", watthourFields(1), 2, 0, 0, 0);
+        assertThat(ps.getRemainingCapacityPercent(), is(closeTo(0d, 1e-9)));
+        ps = BsdPowerSource.buildPowerSource("acpibat0", watthourFields(), 4, 0, -1, 0);
+        assertThat(ps.getRemainingCapacityPercent(), is(closeTo(1d, 1e-9)));
+    }
+
+    @Test
     void testAmphourBatteryReportsCurrent() {
         // A battery measured in Ah has a current rate sensor, in A
         List<String> systat = """
