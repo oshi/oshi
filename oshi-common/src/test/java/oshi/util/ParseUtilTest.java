@@ -753,9 +753,9 @@ class ParseUtilTest {
                 is(Instant.ofEpochMilli(1463124590_782L - 60 * 1080_000L)));
         assertThat(ParseUtil.parseCimDateTimeToOffset("20160513072950.782000-1080").toInstant(),
                 is(Instant.ofEpochMilli(1463124590_782L + 60 * 1080_000L)));
-        for (String invalid : List.of("20160513072950.782000+1081", "20160513072950.782000+1440",
-                "20160513072950.782000+1500", "20160513072950.782000+-420", "20160513072950.782000--420",
-                "20160513072950.782000-+420")) {
+        for (String invalid : List.of("20160513072950.782000+", "20160513072950.782000+42a",
+                "20160513072950.782000+1081", "20160513072950.782000+1440", "20160513072950.782000+1500",
+                "20160513072950.782000+-420", "20160513072950.782000--420", "20160513072950.782000-+420")) {
             assertThat(invalid, ParseUtil.parseCimDateTimeToOffset(invalid).toInstant(), is(Instant.EPOCH));
         }
     }
