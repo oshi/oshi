@@ -64,6 +64,11 @@ class UtilTest {
         assertThat("supplementary code point with suffix should match ?a", Util.wildcardMatch("\uD83D\uDE00a", "?a"),
                 is(true));
         assertThat("supplementary code point should not match ??", Util.wildcardMatch("\uD83D\uDE00", "??"), is(false));
+        assertThat("_Total should match _Total|Idle", Util.wildcardMatch("_Total", "_Total|Idle"), is(true));
+        assertThat("Idle should match _Total|Idle", Util.wildcardMatch("Idle", "_Total|Idle"), is(true));
+        assertThat("Other should not match _Total|Idle", Util.wildcardMatch("Other", "_Total|Idle"), is(false));
+        assertThat("_Total should not match ^_Total|Idle", Util.wildcardMatch("_Total", "^_Total|Idle"), is(false));
+        assertThat("Other should match ^_Total|Idle", Util.wildcardMatch("Other", "^_Total|Idle"), is(true));
     }
 
     @Test

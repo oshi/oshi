@@ -72,6 +72,22 @@ public final class Util {
         if (!pattern.isEmpty() && pattern.charAt(0) == '^') {
             return !wildcardMatch(text, pattern.substring(1));
         }
+        int barIdx = pattern.indexOf('|');
+        if (barIdx >= 0) {
+            int start = 0;
+            while (barIdx >= 0) {
+                if (wildcardMatchSingle(text, pattern.substring(start, barIdx))) {
+                    return true;
+                }
+                start = barIdx + 1;
+                barIdx = pattern.indexOf('|', start);
+            }
+            return wildcardMatchSingle(text, pattern.substring(start));
+        }
+        return wildcardMatchSingle(text, pattern);
+    }
+
+    private static boolean wildcardMatchSingle(String text, String pattern) {
         int ti = 0;
         int pi = 0;
         int starIdx = -1;
