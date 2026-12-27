@@ -61,6 +61,20 @@ class LinuxInstalledAppsTest {
     }
 
     @Test
+    void testDpkgPackagesThatAreNotInstalledAreSkipped() {
+        // dpkg-query -W also lists removed packages that left configuration files behind
+        List<String> lines = List.of("keep|1.0|amd64|10|1700000000|M|||installed",
+                "removed|2.0|amd64|20||M|||config-files", "purged||||||||not-installed",
+                "pending|3.0|amd64|30|1700000000|M|||triggers-pending");
+
+        List<ApplicationInfo> result = LinuxInstalledApps.parseLinuxAppInfo(lines);
+
+        assertThat(result, hasSize(2));
+        assertThat(result.get(0).getName(), is("keep"));
+        assertThat(result.get(1).getName(), is("pending"));
+    }
+
+    @Test
     void testLineWithFewerThanEightFieldsIsSkipped() {
         List<String> lines = List.of("firefox|120.0|amd64|250000|1700000000|Mozilla Team|firefox-source",
                 "vim|9.0|amd64|3500|1690000000|Vim Maintainers|vim-source|https://vim.org");

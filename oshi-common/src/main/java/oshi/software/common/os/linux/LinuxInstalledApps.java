@@ -41,7 +41,7 @@ public final class LinuxInstalledApps {
 
         if (isPackageManagerAvailable("dpkg")) {
             commands.put("dpkg",
-                    "dpkg-query -W -f=${Package}|${Version}|${Architecture}|${Installed-Size}|${db-fsys:Last-Modified}|${Maintainer}|${Source}|${Homepage}\\n");
+                    "dpkg-query -W -f=${Package}|${Version}|${Architecture}|${Installed-Size}|${db-fsys:Last-Modified}|${Maintainer}|${Source}|${Homepage}|${db:Status-Status}\\n");
         } else if (isPackageManagerAvailable("rpm")) {
             commands.put("rpm",
                     "rpm -qa --queryformat %{NAME}|%{VERSION}-%{RELEASE}|%{ARCH}|%{SIZE}|%{INSTALLTIME}|%{PACKAGER}|%{SOURCERPM}|%{URL}\\n");
@@ -141,8 +141,8 @@ public final class LinuxInstalledApps {
             // regex-free fast path, which measures about 3x faster than Pattern.split
             String[] parts = line.split("\\|", -1); // -1 to keep empty fields
 
-            // Check if we have all 8 fields
-            if (parts.length >= 8) {
+            // Check if we have all 8 fields; dpkg adds the package status as a ninth
+            if (parts.length >= 8 && (parts.length == 8 || isInstalled(parts[8]))) {
                 // dpkg and rpm print epoch seconds; the API reports milliseconds
                 appInfoSet.add(toAppInfo(parts[0], parts[1], parts[2], parts[3],
                         ParseUtil.parseLongOrDefault(parts[4], 0L) * 1000L, parts[5], parts[6], parts[7]));
@@ -150,6 +150,11 @@ public final class LinuxInstalledApps {
         }
 
         return new ArrayList<>(appInfoSet);
+    }
+
+    private static boolean isInstalled(String dpkgStatus) {
+        // A removed package keeps its entry until its configuration files are purged
+        return !"config-files".equals(dpkgStatus) && !"not-installed".equals(dpkgStatus);
     }
 
     /**
