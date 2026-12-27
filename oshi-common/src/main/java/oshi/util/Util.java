@@ -72,7 +72,51 @@ public final class Util {
         if (!pattern.isEmpty() && pattern.charAt(0) == '^') {
             return !wildcardMatch(text, pattern.substring(1));
         }
-        return text.matches(pattern.replace("?", ".?").replace("*", ".*?"));
+        int barIdx = pattern.indexOf('|');
+        if (barIdx >= 0) {
+            int start = 0;
+            while (barIdx >= 0) {
+                if (wildcardMatchSingle(text, pattern.substring(start, barIdx))) {
+                    return true;
+                }
+                start = barIdx + 1;
+                barIdx = pattern.indexOf('|', start);
+            }
+            return wildcardMatchSingle(text, pattern.substring(start));
+        }
+        return wildcardMatchSingle(text, pattern);
+    }
+
+    private static boolean wildcardMatchSingle(String text, String pattern) {
+        int ti = 0;
+        int pi = 0;
+        int starIdx = -1;
+        int matchIdx = 0;
+        while (ti < text.length()) {
+            if (pi < pattern.length() && pattern.charAt(pi) == '*') {
+                starIdx = pi;
+                matchIdx = ti;
+                pi++;
+            } else if (pi < pattern.length() && pattern.charAt(pi) == '?') {
+                ti += Character.charCount(text.codePointAt(ti));
+                pi++;
+            } else if (pi < pattern.length() && pattern.codePointAt(pi) == text.codePointAt(ti)) {
+                // Compare whole code points, so a lone surrogate in the pattern cannot match half of a pair
+                int width = Character.charCount(text.codePointAt(ti));
+                ti += width;
+                pi += width;
+            } else if (starIdx != -1) {
+                pi = starIdx + 1;
+                matchIdx += Character.charCount(text.codePointAt(matchIdx));
+                ti = matchIdx;
+            } else {
+                return false;
+            }
+        }
+        while (pi < pattern.length() && pattern.charAt(pi) == '*') {
+            pi++;
+        }
+        return pi == pattern.length();
     }
 
     /**
