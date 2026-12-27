@@ -214,7 +214,7 @@ public abstract class SolarisPowerSource extends AbstractPowerSource {
             }
             // The rate at the battery terminal is a magnitude, in the units the capacities are in: mW for a battery
             // measured in mWh, mA for one measured in mAh
-            long rate = readings.bstRate == UNKNOWN_CAP ? 0L : readings.bstRate;
+            double rate = readings.bstRate == UNKNOWN_CAP ? 0d : (double) readings.bstRate;
             if (psCapacityUnits == CapacityUnits.MAH) {
                 psAmperage = rate;
                 if (psVoltage > 0) {

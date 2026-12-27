@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 
 import java.time.LocalDateTime;
+import java.time.Month;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -44,7 +45,7 @@ class AixInstalledAppsTest {
         ApplicationInfo bash = apps.get(0);
         assertThat(bash.getName(), is("bash"));
         assertThat(bash.getVersion(), is("5.0.18-1"));
-        assertThat(bash.getTimestamp(), is(LocalDateTime.of(2020, 9, dayOfMonth, 15, 53, 11)
+        assertThat(bash.getTimestamp(), is(LocalDateTime.of(2020, Month.SEPTEMBER, dayOfMonth, 15, 53, 11)
                 .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()));
     }
 

@@ -51,7 +51,11 @@ class UtilTest {
 
         assertThat("Test should not match Te?", Util.wildcardMatch("Test", "Te?"), is(false));
         assertThat("Test should match Te*", Util.wildcardMatch("Test", "Te*"), is(true));
+    }
 
+    @Test
+    void testWildcardMatchIsLiteral() {
+        // ? is exactly one character, and anything but ? and * matches only itself
         assertThat("ab should not match a?b", Util.wildcardMatch("ab", "a?b"), is(false));
         assertThat("axb should not match a.b", Util.wildcardMatch("axb", "a.b"), is(false));
         assertThat("aab should not match a+b", Util.wildcardMatch("aab", "a+b"), is(false));
@@ -60,6 +64,10 @@ class UtilTest {
         assertThat("a should not match a[", Util.wildcardMatch("a", "a["), is(false));
         assertThat("a should not match a(b", Util.wildcardMatch("a", "a(b"), is(false));
         assertThat("*a should match *", Util.wildcardMatch("*a", "*"), is(true));
+    }
+
+    @Test
+    void testWildcardMatchCodePoints() {
         // U+1F600, a supplementary code point: one character, two UTF-16 units
         String emoji = new String(Character.toChars(0x1F600));
         assertThat("supplementary code point should match ?", Util.wildcardMatch(emoji, "?"), is(true));
@@ -71,6 +79,11 @@ class UtilTest {
         // a lone high surrogate in the pattern is not the code point
         assertThat("lone surrogate should not match half of a pair", Util.wildcardMatch(emoji, emoji.charAt(0) + "?"),
                 is(false));
+    }
+
+    @Test
+    void testWildcardMatchAlternatives() {
+        // | separates alternatives; a leading ^ negates the whole list
         assertThat("_Total should match _Total|Idle", Util.wildcardMatch("_Total", "_Total|Idle"), is(true));
         assertThat("Idle should match _Total|Idle", Util.wildcardMatch("Idle", "_Total|Idle"), is(true));
         assertThat("Other should not match _Total|Idle", Util.wildcardMatch("Other", "_Total|Idle"), is(false));

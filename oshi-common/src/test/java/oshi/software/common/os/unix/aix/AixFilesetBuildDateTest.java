@@ -9,6 +9,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -24,9 +25,9 @@ class AixFilesetBuildDateTest {
 
     @Test
     void testParseFilesetBuildWeek() {
-        assertFilesetBuildWeek("1125", LocalDate.of(2011, 6, 20));
-        assertFilesetBuildWeek("2053", LocalDate.of(2020, 12, 28));
-        assertFilesetBuildWeek("2001", LocalDate.of(2019, 12, 30));
+        assertFilesetBuildWeek("1125", LocalDate.of(2011, Month.JUNE, 20));
+        assertFilesetBuildWeek("2053", LocalDate.of(2020, Month.DECEMBER, 28));
+        assertFilesetBuildWeek("2001", LocalDate.of(2019, Month.DECEMBER, 30));
     }
 
     private static void assertFilesetBuildWeek(String buildDate, LocalDate monday) {
