@@ -132,4 +132,25 @@ class SolarisPowerSourceTest {
         // without the power kstat, only charging shows the battery is plugged in
         assertThat(ps.isPowerOnLine(), is(false));
     }
+
+    @Test
+    void testCapacityTooLargeForIntIsUnknown() {
+        // The kstats are unsigned 32-bit: a last-full capacity past Integer.MAX_VALUE falls back to the design one
+        BatteryReadings readings = new BatteryReadings();
+        readings.bifValid = true;
+        readings.bifLastCap = 0xFFFFFFFEL;
+        readings.bifDesignCap = 50_000L;
+        readings.bstValid = true;
+        readings.bstRemCap = 25_000L;
+        PowerSource ps = build(readings).get(0);
+        assertThat(ps.getMaxCapacity(), is(50_000));
+        assertThat(ps.getRemainingCapacityPercent(), closeTo(0.5, 1e-9));
+
+        // and with no usable capacity at all, the percent keeps its default
+        readings.bifDesignCap = 0x80000000L;
+        ps = build(readings).get(0);
+        assertThat(ps.getMaxCapacity(), is(1));
+        assertThat(ps.getDesignCapacity(), is(1));
+        assertThat(ps.getRemainingCapacityPercent(), closeTo(1d, 1e-9));
+    }
 }

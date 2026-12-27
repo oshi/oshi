@@ -72,7 +72,8 @@ class AbstractPowerSourceTest {
         assertThat(s, containsString("Name: BAT0"));
         assertThat(s, containsString("12.0V"));
         assertThat(s, containsString("35.5C"));
-        assertThat(s, containsString("Charging"));
+        // -2 is unlimited, as on external power, which need not mean charging
+        assertThat(s, containsString("Time Remaining: Unlimited"));
     }
 
     @Test

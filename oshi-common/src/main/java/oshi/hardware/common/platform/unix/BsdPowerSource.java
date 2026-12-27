@@ -107,8 +107,10 @@ public final class BsdPowerSource extends AbstractPowerSource {
         }
         boolean psPowerOnLine = ac == 1 || (ac != 0 && psCharging);
 
-        // time is in minutes
-        double psTimeRemainingInstant = (psCharging || psDischarging) && time >= 0 ? 60d * time : -1d;
+        // apm -m is to full while apm -b reports charging and to empty otherwise, so use it only when apm agrees with
+        // the battery about which; time is in minutes
+        boolean apmAgrees = (state == 3) == psCharging;
+        double psTimeRemainingInstant = (psCharging || psDischarging) && apmAgrees && time >= 0 ? 60d * time : -1d;
         double psTimeRemainingEstimated = -1d; // -1 = unknown, -2 = unlimited
         if (psDischarging) {
             psTimeRemainingEstimated = psTimeRemainingInstant;

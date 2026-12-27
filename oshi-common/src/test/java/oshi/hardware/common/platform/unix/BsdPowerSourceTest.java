@@ -117,6 +117,15 @@ class BsdPowerSourceTest {
     }
 
     @Test
+    void testApmTimeUnusedWhenApmDisagrees() {
+        // raw0 says discharging but apm -b says charging: apm -m is then a time to full, not to empty
+        PowerSource ps = BsdPowerSource.buildPowerSource("acpibat0", watthourFields(1), 3, 0, 40, 80);
+        assertThat(ps.isDischarging(), is(true));
+        assertThat(ps.getTimeRemainingInstant(), is(closeTo(-1d, 1e-9)));
+        assertThat(ps.getTimeRemainingEstimated(), is(closeTo(-1d, 1e-9)));
+    }
+
+    @Test
     void testAmphourBatteryReportsCurrent() {
         // A battery measured in Ah has a current rate sensor, in A
         List<String> systat = """

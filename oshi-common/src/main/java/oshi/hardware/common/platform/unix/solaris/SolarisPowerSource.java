@@ -166,16 +166,17 @@ public abstract class SolarisPowerSource extends AbstractPowerSource {
         boolean maxKnown = false;
         if (readings.bifValid) {
             // Predicted battery capacity when fully charged.
-            long energyFull = readings.bifLastCap;
-            if (energyFull == UNKNOWN_CAP || energyFull <= 0) {
-                energyFull = readings.bifDesignCap;
+            int energyFull = capacity(readings.bifLastCap);
+            int designCap = capacity(readings.bifDesignCap);
+            if (energyFull <= 0) {
+                energyFull = designCap;
             }
-            if (energyFull != UNKNOWN_CAP && energyFull > 0) {
-                psMaxCapacity = (int) energyFull;
+            if (energyFull > 0) {
+                psMaxCapacity = energyFull;
                 maxKnown = true;
             }
-            if (readings.bifDesignCap != UNKNOWN_CAP && readings.bifDesignCap > 0) {
-                psDesignCapacity = (int) readings.bifDesignCap;
+            if (designCap > 0) {
+                psDesignCapacity = designCap;
             }
             if (readings.bifUnit == 0) {
                 psCapacityUnits = CapacityUnits.MWH;
@@ -198,10 +199,10 @@ public abstract class SolarisPowerSource extends AbstractPowerSource {
             psCharging = (bstState & 0x2) > 0;
 
             // estimated remaining battery capacity
-            long energyNow = readings.bstRemCap;
-            boolean nowKnown = energyNow >= 0 && energyNow != UNKNOWN_CAP;
+            int energyNow = capacity(readings.bstRemCap);
+            boolean nowKnown = energyNow >= 0;
             if (nowKnown) {
-                psCurrentCapacity = (int) energyNow;
+                psCurrentCapacity = energyNow;
                 if (maxKnown) {
                     psRemainingCapacityPercent = Math.min(1d, (double) energyNow / psMaxCapacity);
                 }
@@ -258,5 +259,15 @@ public abstract class SolarisPowerSource extends AbstractPowerSource {
                 psTimeRemainingInstant, psPowerUsageRate, psVoltage, psAmperage, psPowerOnLine, psCharging,
                 psDischarging, psCapacityUnits, psCurrentCapacity, psMaxCapacity, psDesignCapacity, psCycleCount,
                 psChemistry, psManufactureDate, psManufacturer, psSerialNumber, psTemperature));
+    }
+
+    /**
+     * Narrows a capacity kstat, an unsigned 32-bit value, to an {@code int}.
+     *
+     * @param value the kstat value
+     * @return the capacity, or -1 if it is the unknown sentinel or does not fit in an {@code int}
+     */
+    private static int capacity(long value) {
+        return value >= 0 && value <= Integer.MAX_VALUE ? (int) value : -1;
     }
 }
