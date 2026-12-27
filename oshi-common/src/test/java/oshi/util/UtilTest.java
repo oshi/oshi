@@ -51,6 +51,14 @@ class UtilTest {
 
         assertThat("Test should not match Te?", Util.wildcardMatch("Test", "Te?"), is(false));
         assertThat("Test should match Te*", Util.wildcardMatch("Test", "Te*"), is(true));
+
+        assertThat("ab should not match a?b", Util.wildcardMatch("ab", "a?b"), is(false));
+        assertThat("axb should not match a.b", Util.wildcardMatch("axb", "a.b"), is(false));
+        assertThat("aab should not match a+b", Util.wildcardMatch("aab", "a+b"), is(false));
+        assertThat("svchost(1) should match svchost(1)", Util.wildcardMatch("svchost(1)", "svchost(1)"), is(true));
+        assertThat("svchost1 should not match svchost(1)", Util.wildcardMatch("svchost1", "svchost(1)"), is(false));
+        assertThat("a should not match a[", Util.wildcardMatch("a", "a["), is(false));
+        assertThat("a should not match a(b", Util.wildcardMatch("a", "a(b"), is(false));
     }
 
     @Test
