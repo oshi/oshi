@@ -76,7 +76,7 @@ rc=1
 trap 'trap "" TERM; kill 0 2>/dev/null; exit $rc' EXIT
 # Retries once on failure, within one time budget for the whole script; see build.sh
 . .github/cfarm/build.sh
-cfarm_build mvn clean test -Paggregate-coverage -B
+cfarm_build mvn clean test -Paggregate-coverage -B "-Djunit.timeout.default=$CFARM_TEST_TIMEOUT"
 rc=$?
 # The next run's git clean wipes any crash report, so print it now
 [ "$rc" -eq 0 ] || sh .github/dump-crash-reports.sh

@@ -14,6 +14,11 @@
 
 CFARM_BUDGET=1380    # 23 minutes, the whole run script
 CFARM_MIN_BUILD=300  # 5 minutes, the least a build can finish in (a normal one takes 5 to 11)
+# The per-test JUnit limit, in place of the 60 s the root pom sets for ordinary hardware. These are
+# shared boxes: another user's disk-heavy job has pushed tests that take 25 to 30 seconds, such as the
+# AIX diskStores and processorIdentifier comparisons, past a minute. The run's budget above still
+# bounds a test that hangs.
+CFARM_TEST_TIMEOUT="3 m"
 
 # Whole seconds since the run script started (ksh93 keeps a fractional $SECONDS)
 cfarm_elapsed() {
