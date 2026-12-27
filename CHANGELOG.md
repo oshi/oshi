@@ -5,7 +5,8 @@
 * [#4061](https://github.com/oshi/oshi/pull/4061): Fixed the time zone offset in `ApplicationInfo.getTimestamp()` on macOS - [@naslouby-salahe](https://github.com/naslouby-salahe).
 * [#4062](https://github.com/oshi/oshi/pull/4062): Fixed RPM build times returned by `ApplicationInfo.getTimestamp()` on AIX - [@naslouby-salahe](https://github.com/naslouby-salahe).
 * [#4064](https://github.com/oshi/oshi/pull/4064): Fixed `getInstalledApplications()` listing removed but not purged packages on dpkg systems - [@naslouby-salahe](https://github.com/naslouby-salahe).
-* [#4066](https://github.com/oshi/oshi/pull/4066): Fixed negative battery current and power readings being dropped on Linux - [@naslouby-salahe](https://github.com/naslouby-salahe).
+* [#4066](https://github.com/oshi/oshi/pull/4066),
+  [#4067](https://github.com/oshi/oshi/pull/4067): Fixed battery `getPowerUsageRate()` and `getAmperage()`: negative readings are kept on Linux, discharge is negative and the units are right on OpenBSD and Solaris, and an unknown rate reads 0 on Windows. OpenBSD and Solaris also report external power, charging and time remaining correctly - [@naslouby-salahe](https://github.com/naslouby-salahe), [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.9.0 (2026-12-13), 7.9.1 (2026-12-26)
 

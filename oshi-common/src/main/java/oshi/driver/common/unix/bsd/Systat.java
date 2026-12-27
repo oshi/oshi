@@ -130,6 +130,8 @@ public final class Systat {
     public static BatteryFields parseBatteryFields(String name, List<String> systatLines) {
         double voltage = -1d;
         double amperage = 0d;
+        double powerUsageRate = 0d;
+        int state = -1;
         double temperature = 0d;
         CapacityUnits capacityUnits = CapacityUnits.RELATIVE;
         int currentCapacity = 0;
@@ -141,7 +143,14 @@ public final class Systat {
                 if (split[0].contains("volt0") || (split[0].contains("volt") && line.contains("current"))) {
                     voltage = ParseUtil.parseDoubleOrDefault(split[1], -1d);
                 } else if (split[0].contains("current0")) {
-                    amperage = ParseUtil.parseDoubleOrDefault(split[1], 0d);
+                    // The rate sensor of a battery measured in Ah, printed in A
+                    amperage = ParseUtil.parseDoubleOrDefault(split[1], 0d) * 1000d;
+                } else if (split[0].contains("power0")) {
+                    // The rate sensor of a battery measured in Wh, printed in W
+                    powerUsageRate = ParseUtil.parseDoubleOrDefault(split[1], 0d) * 1000d;
+                } else if (split[0].contains("raw0")) {
+                    // The ACPI battery state bits: 1 discharging, 2 charging, 4 critical
+                    state = ParseUtil.parseIntOrDefault(split[1], -1);
                 } else if (split[0].contains("temp0")) {
                     temperature = ParseUtil.parseDoubleOrDefault(split[1], 0d);
                 } else if (split[0].contains("watthour") || split[0].contains("amphour")) {
@@ -156,8 +165,8 @@ public final class Systat {
                 }
             }
         }
-        return new BatteryFields(voltage, amperage, temperature, capacityUnits, currentCapacity, maxCapacity,
-                designCapacity);
+        return new BatteryFields(voltage, amperage, powerUsageRate, state, temperature, capacityUnits, currentCapacity,
+                maxCapacity, designCapacity);
     }
 
     private static int parseMilli(String decimal) {
@@ -189,16 +198,20 @@ public final class Systat {
     public static final class BatteryFields {
         private final double voltage;
         private final double amperage;
+        private final double powerUsageRate;
+        private final int state;
         private final double temperature;
         private final CapacityUnits capacityUnits;
         private final int currentCapacity;
         private final int maxCapacity;
         private final int designCapacity;
 
-        BatteryFields(double voltage, double amperage, double temperature, CapacityUnits capacityUnits,
-                int currentCapacity, int maxCapacity, int designCapacity) {
+        BatteryFields(double voltage, double amperage, double powerUsageRate, int state, double temperature,
+                CapacityUnits capacityUnits, int currentCapacity, int maxCapacity, int designCapacity) {
             this.voltage = voltage;
             this.amperage = amperage;
+            this.powerUsageRate = powerUsageRate;
+            this.state = state;
             this.temperature = temperature;
             this.capacityUnits = capacityUnits;
             this.currentCapacity = currentCapacity;
@@ -210,8 +223,31 @@ public final class Systat {
             return voltage;
         }
 
+        /**
+         * Gets the battery's rate of charge or discharge as a current, reported only by a battery measured in Ah.
+         *
+         * @return the current in mA, a magnitude, or 0 if not reported
+         */
         public double getAmperage() {
             return amperage;
+        }
+
+        /**
+         * Gets the battery's rate of charge or discharge as a power, reported only by a battery measured in Wh.
+         *
+         * @return the power in mW, a magnitude, or 0 if not reported
+         */
+        public double getPowerUsageRate() {
+            return powerUsageRate;
+        }
+
+        /**
+         * Gets the battery state bits from ACPI {@code _BST}: 1 discharging, 2 charging, 4 critical.
+         *
+         * @return the state bits, or -1 if not reported
+         */
+        public int getState() {
+            return state;
         }
 
         public double getTemperature() {
