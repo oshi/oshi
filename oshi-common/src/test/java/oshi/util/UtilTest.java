@@ -60,10 +60,17 @@ class UtilTest {
         assertThat("a should not match a[", Util.wildcardMatch("a", "a["), is(false));
         assertThat("a should not match a(b", Util.wildcardMatch("a", "a(b"), is(false));
         assertThat("*a should match *", Util.wildcardMatch("*a", "*"), is(true));
-        assertThat("supplementary code point should match ?", Util.wildcardMatch("\uD83D\uDE00", "?"), is(true));
-        assertThat("supplementary code point with suffix should match ?a", Util.wildcardMatch("\uD83D\uDE00a", "?a"),
+        // U+1F600, a supplementary code point: one character, two UTF-16 units
+        String emoji = new String(Character.toChars(0x1F600));
+        assertThat("supplementary code point should match ?", Util.wildcardMatch(emoji, "?"), is(true));
+        assertThat("supplementary code point with suffix should match ?a", Util.wildcardMatch(emoji + "a", "?a"),
                 is(true));
-        assertThat("supplementary code point should not match ??", Util.wildcardMatch("\uD83D\uDE00", "??"), is(false));
+        assertThat("supplementary code point should not match ??", Util.wildcardMatch(emoji, "??"), is(false));
+        assertThat("supplementary code point should match itself", Util.wildcardMatch(emoji, emoji), is(true));
+        assertThat("supplementary code point should match *", Util.wildcardMatch("a" + emoji + "b", "a*b"), is(true));
+        // a lone high surrogate in the pattern is not the code point
+        assertThat("lone surrogate should not match half of a pair", Util.wildcardMatch(emoji, emoji.charAt(0) + "?"),
+                is(false));
         assertThat("_Total should match _Total|Idle", Util.wildcardMatch("_Total", "_Total|Idle"), is(true));
         assertThat("Idle should match _Total|Idle", Util.wildcardMatch("Idle", "_Total|Idle"), is(true));
         assertThat("Other should not match _Total|Idle", Util.wildcardMatch("Other", "_Total|Idle"), is(false));

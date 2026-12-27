@@ -100,9 +100,11 @@ public final class Util {
             } else if (pi < pattern.length() && pattern.charAt(pi) == '?') {
                 ti += Character.charCount(text.codePointAt(ti));
                 pi++;
-            } else if (pi < pattern.length() && pattern.charAt(pi) == text.charAt(ti)) {
-                ti++;
-                pi++;
+            } else if (pi < pattern.length() && pattern.codePointAt(pi) == text.codePointAt(ti)) {
+                // Compare whole code points, so a lone surrogate in the pattern cannot match half of a pair
+                int width = Character.charCount(text.codePointAt(ti));
+                ti += width;
+                pi += width;
             } else if (starIdx != -1) {
                 pi = starIdx + 1;
                 matchIdx += Character.charCount(text.codePointAt(matchIdx));
