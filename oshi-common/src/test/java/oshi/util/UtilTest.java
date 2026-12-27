@@ -59,6 +59,11 @@ class UtilTest {
         assertThat("svchost1 should not match svchost(1)", Util.wildcardMatch("svchost1", "svchost(1)"), is(false));
         assertThat("a should not match a[", Util.wildcardMatch("a", "a["), is(false));
         assertThat("a should not match a(b", Util.wildcardMatch("a", "a(b"), is(false));
+        assertThat("*a should match *", Util.wildcardMatch("*a", "*"), is(true));
+        assertThat("supplementary code point should match ?", Util.wildcardMatch("\uD83D\uDE00", "?"), is(true));
+        assertThat("supplementary code point with suffix should match ?a", Util.wildcardMatch("\uD83D\uDE00a", "?a"),
+                is(true));
+        assertThat("supplementary code point should not match ??", Util.wildcardMatch("\uD83D\uDE00", "??"), is(false));
     }
 
     @Test

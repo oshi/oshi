@@ -77,16 +77,19 @@ public final class Util {
         int starIdx = -1;
         int matchIdx = 0;
         while (ti < text.length()) {
-            if (pi < pattern.length() && (pattern.charAt(pi) == '?' || pattern.charAt(pi) == text.charAt(ti))) {
-                ti++;
-                pi++;
-            } else if (pi < pattern.length() && pattern.charAt(pi) == '*') {
+            if (pi < pattern.length() && pattern.charAt(pi) == '*') {
                 starIdx = pi;
                 matchIdx = ti;
                 pi++;
+            } else if (pi < pattern.length() && pattern.charAt(pi) == '?') {
+                ti += Character.charCount(text.codePointAt(ti));
+                pi++;
+            } else if (pi < pattern.length() && pattern.charAt(pi) == text.charAt(ti)) {
+                ti++;
+                pi++;
             } else if (starIdx != -1) {
                 pi = starIdx + 1;
-                matchIdx++;
+                matchIdx += Character.charCount(text.codePointAt(matchIdx));
                 ti = matchIdx;
             } else {
                 return false;
