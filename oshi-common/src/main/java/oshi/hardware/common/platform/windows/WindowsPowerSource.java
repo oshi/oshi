@@ -36,6 +36,10 @@ public abstract class WindowsPowerSource extends AbstractPowerSource {
     protected static final int BATTERY_DISCHARGING = 0x00000002;
     /** Battery power state flag: charging. */
     protected static final int BATTERY_CHARGING = 0x00000004;
+    /** Battery status value: the rate of charge or discharge is unknown. */
+    protected static final int BATTERY_UNKNOWN_RATE = 0x80000000;
+    /** Battery status value: the remaining capacity is unknown. */
+    protected static final int BATTERY_UNKNOWN_CAPACITY = 0xFFFFFFFF;
 
     /** Query information level: battery information. */
     protected static final int BATTERY_INFORMATION_LEVEL = 0;
@@ -98,5 +102,15 @@ public abstract class WindowsPowerSource extends AbstractPowerSource {
      */
     protected static String batteryName(int index) {
         return index == 0 ? "System Battery" : "System Battery " + (index + 1);
+    }
+
+    /**
+     * Reads the rate from a battery status, which is negative while discharging.
+     *
+     * @param rate the {@code Rate} member of a {@code BATTERY_STATUS}
+     * @return the rate, or 0 if the battery reports it as unknown
+     */
+    protected static int knownRate(int rate) {
+        return rate == BATTERY_UNKNOWN_RATE ? 0 : rate;
     }
 }

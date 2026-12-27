@@ -106,13 +106,28 @@ class SystatTest {
 
         BatteryFields b = Systat.parseBatteryFields("acpibat0", systat);
         assertThat(b.getVoltage(), is(closeTo(11.10, 1e-9)));
-        assertThat(b.getAmperage(), is(closeTo(0.500, 1e-9)));
+        // A -> mA
+        assertThat(b.getAmperage(), is(closeTo(500d, 1e-9)));
+        assertThat(b.getPowerUsageRate(), is(closeTo(0d, 1e-9)));
+        assertThat(b.getState(), is(-1));
         assertThat(b.getTemperature(), is(closeTo(30.0, 1e-9)));
         assertThat(b.getCapacityUnits(), is(CapacityUnits.MWH));
         // x1000 conversion to mWh
         assertThat(b.getCurrentCapacity(), is(12000));
         assertThat(b.getMaxCapacity(), is(24000));
         assertThat(b.getDesignCapacity(), is(36000));
+    }
+
+    @Test
+    void testParseBatteryFieldsPowerRateAndState() {
+        // A battery measured in Wh reports its rate as a power; raw0 is the ACPI state, raw1 the cycle count
+        List<String> systat = List.of("acpibat0.power0 10.53 W", "acpibat0.raw0 2 raw", "acpibat0.raw1 117 raw");
+
+        BatteryFields b = Systat.parseBatteryFields("acpibat0", systat);
+        // W -> mW
+        assertThat(b.getPowerUsageRate(), is(closeTo(10_530d, 1e-6)));
+        assertThat(b.getAmperage(), is(closeTo(0d, 1e-9)));
+        assertThat(b.getState(), is(2));
     }
 
     @Test
@@ -158,6 +173,8 @@ class SystatTest {
         BatteryFields b = Systat.parseBatteryFields("acpibat0", Collections.<String>emptyList());
         assertThat(b.getVoltage(), is(closeTo(-1.0, 1e-9)));
         assertThat(b.getAmperage(), is(closeTo(0.0, 1e-9)));
+        assertThat(b.getPowerUsageRate(), is(closeTo(0.0, 1e-9)));
+        assertThat(b.getState(), is(-1));
         assertThat(b.getTemperature(), is(closeTo(0.0, 1e-9)));
         assertThat(b.getCapacityUnits(), is(CapacityUnits.RELATIVE));
         assertThat(b.getCurrentCapacity(), is(0));

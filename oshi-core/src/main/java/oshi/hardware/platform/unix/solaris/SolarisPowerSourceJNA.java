@@ -91,6 +91,12 @@ public final class SolarisPowerSourceJNA extends SolarisPowerSource {
                     readings.bstState = KstatUtil.dataLookupLong(ksp, "bst_state");
                     readings.bstVoltage = KstatUtil.dataLookupLong(ksp, "bst_voltage");
                 }
+
+                // Whether the system runs on AC or on battery; the read fails if the driver has no power source
+                ksp = kc.lookup(KSTAT_BATT_MOD[KSTAT_BATT_IDX], 0, "power");
+                if (ksp != null && kc.read(ksp)) {
+                    readings.systemPower = KstatUtil.dataLookupString(ksp, "system power");
+                }
             }
         }
         return readings;

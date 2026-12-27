@@ -46,6 +46,9 @@ public abstract class SolarisPowerSource extends AbstractPowerSource {
         public long bstRate;
         public long bstState;
         public long bstVoltage;
+
+        /** The {@code system power} value of the {@code power} kstat, {@code AC} or {@code battery}, if it was read. */
+        public String systemPower = Constants.UNKNOWN;
     }
 
     /** Creates a concrete (JNA or FFM) Solaris power source from the computed battery fields. */
@@ -141,7 +144,7 @@ public abstract class SolarisPowerSource extends AbstractPowerSource {
         String psDeviceName = Constants.UNKNOWN;
         double psRemainingCapacityPercent = 1d;
         double psTimeRemainingEstimated = -1d; // -1 = unknown, -2 = unlimited
-        double psTimeRemainingInstant = 0d;
+        double psTimeRemainingInstant = -1d;
         double psPowerUsageRate = 0d;
         double psVoltage = -1d;
         double psAmperage = 0d;
@@ -160,6 +163,7 @@ public abstract class SolarisPowerSource extends AbstractPowerSource {
         String psSerialNumber = Constants.UNKNOWN;
         double psTemperature = 0d;
 
+        boolean maxKnown = false;
         if (readings.bifValid) {
             // Predicted battery capacity when fully charged.
             long energyFull = readings.bifLastCap;
@@ -168,6 +172,10 @@ public abstract class SolarisPowerSource extends AbstractPowerSource {
             }
             if (energyFull != UNKNOWN_CAP && energyFull > 0) {
                 psMaxCapacity = (int) energyFull;
+                maxKnown = true;
+            }
+            if (readings.bifDesignCap != UNKNOWN_CAP && readings.bifDesignCap > 0) {
+                psDesignCapacity = (int) readings.bifDesignCap;
             }
             if (readings.bifUnit == 0) {
                 psCapacityUnits = CapacityUnits.MWH;
@@ -181,17 +189,6 @@ public abstract class SolarisPowerSource extends AbstractPowerSource {
         }
 
         if (readings.bstValid) {
-            // estimated remaining battery capacity
-            long energyNow = readings.bstRemCap;
-            if (energyNow >= 0 && energyNow != UNKNOWN_CAP) {
-                psCurrentCapacity = (int) energyNow;
-            }
-            // power or current supplied at battery terminal
-            long powerNow = readings.bstRate;
-            if (powerNow == UNKNOWN_CAP) {
-                powerNow = 0L;
-            }
-            psPowerUsageRate = (double) powerNow;
             // Battery State:
             // bit 0 = discharging
             // bit 1 = charging
@@ -200,15 +197,61 @@ public abstract class SolarisPowerSource extends AbstractPowerSource {
             psDischarging = (bstState & 0x1) > 0;
             psCharging = (bstState & 0x2) > 0;
 
-            if (psDischarging) {
-                psTimeRemainingEstimated = powerNow > 0 ? 3600d * energyNow / powerNow : -1d;
+            // estimated remaining battery capacity
+            long energyNow = readings.bstRemCap;
+            boolean nowKnown = energyNow >= 0 && energyNow != UNKNOWN_CAP;
+            if (nowKnown) {
+                psCurrentCapacity = (int) energyNow;
+                if (maxKnown) {
+                    psRemainingCapacityPercent = Math.min(1d, (double) energyNow / psMaxCapacity);
+                }
             }
 
             long voltageNow = readings.bstVoltage;
-            if (voltageNow > 0) {
+            if (voltageNow > 0 && voltageNow != UNKNOWN_CAP) {
                 psVoltage = voltageNow / 1000d;
-                psAmperage = psPowerUsageRate * 1000d / voltageNow;
             }
+            // The rate at the battery terminal is a magnitude, in the units the capacities are in: mW for a battery
+            // measured in mWh, mA for one measured in mAh
+            long rate = readings.bstRate == UNKNOWN_CAP ? 0L : readings.bstRate;
+            if (psCapacityUnits == CapacityUnits.MAH) {
+                psAmperage = rate;
+                if (psVoltage > 0) {
+                    psPowerUsageRate = rate * psVoltage;
+                }
+            } else {
+                psPowerUsageRate = rate;
+                if (psVoltage > 0) {
+                    psAmperage = rate / psVoltage;
+                }
+            }
+            // The PowerSource contract reports discharge as negative
+            if (psDischarging) {
+                psPowerUsageRate = -psPowerUsageRate;
+                psAmperage = -psAmperage;
+            }
+
+            // Capacity and rate share units, so their ratio is hours
+            if (rate > 0 && nowKnown) {
+                if (psDischarging) {
+                    psTimeRemainingInstant = 3600d * energyNow / rate;
+                } else if (psCharging && maxKnown && psMaxCapacity >= energyNow) {
+                    psTimeRemainingInstant = 3600d * (psMaxCapacity - energyNow) / rate;
+                }
+            }
+        }
+
+        if ("AC".equals(readings.systemPower)) {
+            psPowerOnLine = true;
+        } else if (!"battery".equals(readings.systemPower)) {
+            // No power kstat: a charging battery is plugged in
+            psPowerOnLine = psCharging;
+        }
+        // The estimate follows the other platforms: unlimited on external power
+        if (psDischarging) {
+            psTimeRemainingEstimated = psTimeRemainingInstant;
+        } else if (psPowerOnLine) {
+            psTimeRemainingEstimated = -2d;
         }
 
         return Arrays.asList(factory.create(psName, psDeviceName, psRemainingCapacityPercent, psTimeRemainingEstimated,
