@@ -81,6 +81,9 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
 
     // Matches addr= or mountaddr= in NFS mount options; captures up to the next comma
     // so IPv6 addresses (e.g. addr=2001:db8::1) are not truncated at the first colon.
+    private static final Pattern LSBLK_LABEL_PATTERN = Pattern
+            .compile("NAME=\"(.*)\" MOUNTPOINT=\"(.*)\" LABEL=\"(.+)\"");
+
     private static final Pattern NFS_ADDR_PATTERN = Pattern.compile("(?:^|,)(?:mount)?addr=([^,]+)");
 
     // Maximum number of concurrent NFS reachability-probe threads. Hardcoded: probes are
@@ -235,7 +238,7 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
                 String host = parseNfsAddr(options);
                 if (host != null && Boolean.FALSE.equals(nfsHostReachable.get(host))) {
                     description = "Network Disk [unreachable]";
-                    fsList.add(new LinuxOSFileStore(name, volume, labelMap.getOrDefault(path, name), path, options,
+                    fsList.add(new LinuxOSFileStore(name, volume, labelOf(labelMap, path, volume, name), path, options,
                             uuid, isLocal, logicalVolume, description, type, 0L, 0L, 0L, 0L, 0L, this, true));
                     continue;
                 }
@@ -257,7 +260,7 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
                 freeSpace = tmpFile.getFreeSpace();
             }
 
-            fsList.add(new LinuxOSFileStore(name, volume, labelMap.getOrDefault(path, name), path, options, uuid,
+            fsList.add(new LinuxOSFileStore(name, volume, labelOf(labelMap, path, volume, name), path, options, uuid,
                     isLocal, logicalVolume, description, type, freeSpace, usableSpace, totalSpace, freeInodes,
                     totalInodes, this));
         }
@@ -387,14 +390,30 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
     }
 
     private static Map<String, String> queryLabelMap() {
+        return parseLabelMap(ExecutingCommand.runNative("lsblk -P -p -o name,mountpoint,label"));
+    }
+
+    /**
+     * Maps labels by mount point and by device path. {@code lsblk} gives one mount point per device, but a file system
+     * can be mounted several times, such as the subvolumes of btrfs.
+     *
+     * @param lsblk The output of {@code lsblk -P -p -o name,mountpoint,label}
+     * @return A map of labels, with both mount points and device paths as keys
+     */
+    static Map<String, String> parseLabelMap(List<String> lsblk) {
         Map<String, String> labelMap = new HashMap<>();
-        for (String line : ExecutingCommand.runNative("lsblk -o mountpoint,label")) {
-            String[] split = ParseUtil.whitespaces.split(line, 2);
-            if (split.length == 2) {
-                labelMap.put(split[0], split[1]);
+        for (String line : lsblk) {
+            Matcher m = LSBLK_LABEL_PATTERN.matcher(line);
+            if (m.matches()) {
+                labelMap.put(m.group(1), m.group(3));
+                labelMap.put(m.group(2), m.group(3));
             }
         }
         return labelMap;
+    }
+
+    private static String labelOf(Map<String, String> labelMap, String path, String volume, String name) {
+        return labelMap.getOrDefault(path, labelMap.getOrDefault(volume, name));
     }
 
     @Override

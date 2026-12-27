@@ -5,6 +5,7 @@
 package oshi.software.common.os.linux;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.emptyString;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -248,6 +250,26 @@ class LinuxFileSystemTest {
         assertThat(spaced.getLabel(), is("/dev/sdb1"));
         assertThat(spaced.getUUID(), is(""));
         assertThat(spaced.getDescription(), is("Local Disk"));
+    }
+
+    @Test
+    void testParseFileStoresLabelsEveryMountOfAFileSystem() {
+        FixtureLinuxFileSystem fs = new FixtureLinuxFileSystem(new long[] { 1L, 1L, 1L, 1L, 1L }, false);
+        Map<String, String> labels = LinuxFileSystem.parseLabelMap(List.of( //
+                "NAME=\"/dev/sda1\" MOUNTPOINT=\"/boot\" LABEL=\"\"", //
+                "NAME=\"/dev/sda2\" MOUNTPOINT=\"/home\" LABEL=\"my disk\"", //
+                "NAME=\"/dev/sda3\" MOUNTPOINT=\"/mnt/a b\" LABEL=\"data\""));
+        List<String> mounts = List.of( //
+                "/dev/sda1 /boot ext4 rw 0 0", //
+                "/dev/sda2 /home btrfs rw,subvol=/home 0 0", //
+                "/dev/sda2 /srv btrfs rw,subvol=/srv 0 0", //
+                "/dev/sda3 /mnt/a\\040b ext4 rw 0 0");
+
+        List<OSFileStore> stores = fs.parseFileStores(mounts, null, Collections.emptyMap(), labels,
+                Collections.emptyMap(), false);
+
+        assertThat(stores.stream().map(OSFileStore::getLabel).collect(Collectors.toList()),
+                contains("/dev/sda1", "my disk", "my disk", "data"));
     }
 
     @Test
