@@ -283,22 +283,21 @@ public class LinuxPowerSource extends AbstractPowerSource {
         double psPowerUsageRate = 0d;
         double psAmperage = 0d;
         // From Physics we know P = IV so I = P/V
-        // Linux always reports POWER_NOW and CURRENT_NOW as non-negative; sign is
-        // conveyed by STATUS. Negate when discharging to match the PowerSource contract
-        // (positive = charging, negative = discharging).
-        double sign = psDischarging ? -1d : 1d;
+        // Drivers differ on whether POWER_NOW and CURRENT_NOW carry a sign, though the kernel ABI says negative means
+        // discharging. STATUS decides where it can, to match the PowerSource contract (positive = charging, negative =
+        // discharging); otherwise the reported sign stands.
         if (psVoltage > 0) {
-            double rawPower = ParseUtil.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_POWER_NOW), -1d);
-            double rawCurrent = ParseUtil.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_CURRENT_NOW), -1d);
-            if (rawPower >= 0) {
-                psPowerUsageRate = sign * rawPower / 1000d;
+            double rawPower = ParseUtil.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_POWER_NOW), Double.NaN);
+            double rawCurrent = ParseUtil.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_CURRENT_NOW), Double.NaN);
+            if (!Double.isNaN(rawPower)) {
+                psPowerUsageRate = signedByStatus(rawPower, psCharging, psDischarging) / 1000d;
             }
-            if (rawCurrent >= 0) {
-                psAmperage = sign * rawCurrent / 1000d;
+            if (!Double.isNaN(rawCurrent)) {
+                psAmperage = signedByStatus(rawCurrent, psCharging, psDischarging) / 1000d;
             }
-            if (rawPower < 0 && rawCurrent >= 0) {
+            if (Double.isNaN(rawPower) && !Double.isNaN(rawCurrent)) {
                 psPowerUsageRate = psAmperage * psVoltage;
-            } else if (rawCurrent < 0 && rawPower >= 0) {
+            } else if (Double.isNaN(rawCurrent) && !Double.isNaN(rawPower)) {
                 psAmperage = psPowerUsageRate / psVoltage;
             }
         }
@@ -343,6 +342,13 @@ public class LinuxPowerSource extends AbstractPowerSource {
                 psTimeRemainingInstant, psPowerUsageRate, psVoltage, psAmperage, psPowerOnLine, psCharging,
                 psDischarging, psCapacityUnits, psCurrentCapacity, psMaxCapacity, psDesignCapacity, psCycleCount,
                 psChemistry, psManufactureDate, psManufacturer, psSerialNumber, psTemperature);
+    }
+
+    private static double signedByStatus(double value, boolean charging, boolean discharging) {
+        if (charging) {
+            return Math.abs(value);
+        }
+        return discharging ? -Math.abs(value) : value;
     }
 
     /**

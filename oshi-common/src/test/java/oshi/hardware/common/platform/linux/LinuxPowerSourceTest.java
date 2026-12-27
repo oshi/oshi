@@ -99,6 +99,23 @@ class LinuxPowerSourceTest {
     }
 
     @Test
+    void testNegativeKernelValues() {
+        // The kernel reports a negative current or power for a discharging battery
+        Map<LinuxPowerSource.Prop, String> props = sampleProps();
+        props.put(LinuxPowerSource.Prop.POWER_SUPPLY_POWER_NOW, "-9361000");
+        props.put(LinuxPowerSource.Prop.POWER_SUPPLY_CURRENT_NOW, "-1200000");
+        LinuxPowerSource ps = LinuxPowerSource.buildPowerSource("BAT0", props, false);
+        assertThat(ps.getPowerUsageRate(), closeTo(-9361d, 0.001));
+        assertThat(ps.getAmperage(), closeTo(-1200d, 0.001));
+
+        // Without a charging or discharging status the reported sign is all there is
+        props.put(LinuxPowerSource.Prop.POWER_SUPPLY_STATUS, "Unknown");
+        ps = LinuxPowerSource.buildPowerSource("BAT0", props, false);
+        assertThat(ps.getPowerUsageRate(), closeTo(-9361d, 0.001));
+        assertThat(ps.getAmperage(), closeTo(-1200d, 0.001));
+    }
+
+    @Test
     void testChargeNowFallback() {
         // No ENERGY_* keys → should fall back to CHARGE_* and use MAH units
         Map<LinuxPowerSource.Prop, String> props = new EnumMap<>(LinuxPowerSource.Prop.class);
