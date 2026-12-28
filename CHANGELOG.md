@@ -8,7 +8,7 @@
 * [#4064](https://github.com/oshi/oshi/pull/4064): Fixed `getInstalledApplications()` listing removed but not purged packages on dpkg systems - [@naslouby-salahe](https://github.com/naslouby-salahe).
 * [#4066](https://github.com/oshi/oshi/pull/4066),
   [#4067](https://github.com/oshi/oshi/pull/4067): Fixed battery `getPowerUsageRate()` and `getAmperage()`: negative readings are kept on Linux, discharge is negative and the units are right on OpenBSD and Solaris, and an unknown rate reads 0 on Windows. OpenBSD and Solaris also report external power, charging and time remaining correctly - [@naslouby-salahe](https://github.com/naslouby-salahe), [@dbwiddis](https://github.com/dbwiddis).
-* [#4070](https://github.com/oshi/oshi/pull/4070): Fixed `OSFileStore.getLabel()` on Linux for file systems mounted more than once, such as btrfs subvolumes - [@glime32](https://github.com/glime32).
+* [#4071](https://github.com/oshi/oshi/pull/4071): Fixed `OSFileStore.getLabel()` on Linux for file systems mounted more than once, such as btrfs subvolumes - [@glime32](https://github.com/glime32).
 * [#4074](https://github.com/oshi/oshi/pull/4074): Fixed `TcpStats` on macOS: `getConnectionsEstablished()` could read 0 on macOS 27, and `getInErrors()` could read about 4 billion without elevated permissions - [@mansur-akhmadi](https://github.com/mansur-akhmadi).
 * [#4076](https://github.com/oshi/oshi/pull/4076): Fixed `SoundCard.getName()` on Linux returning another card's name when card IDs share a prefix - [@naslouby-salahe](https://github.com/naslouby-salahe).
 * [#4080](https://github.com/oshi/oshi/pull/4080): Fixed `ParseUtil.parseDecimalMemorySizeToBinary()` for padded and blank inputs - [@xujiantop-crypto](https://github.com/xujiantop-crypto).
