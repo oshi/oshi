@@ -1077,6 +1077,24 @@ class ParseUtilTest {
     }
 
     @Test
+    void testUnescapeHex() {
+        assertThat(ParseUtil.unescapeHex("my\\x22disk"), is("my\"disk"));
+        assertThat(ParseUtil.unescapeHex("\\x5c\\x60\\x24"), is("\\`$"));
+        // Two, three and four bytes in UTF-8
+        assertThat(ParseUtil.unescapeHex("Donn\\xc3\\xa9es"), is("Données"));
+        assertThat(ParseUtil.unescapeHex("\\xe6\\x97\\xa5 \\xf0\\x9f\\x92\\xbe"), is("日 💾"));
+        assertThat(ParseUtil.unescapeHex("\\xC3\\xA9 é"), is("é é"));
+        assertThat(ParseUtil.unescapeHex("plain"), is("plain"));
+        assertThat(ParseUtil.unescapeHex(""), is(""));
+        // A decoded backslash doesn't start another escape
+        assertThat(ParseUtil.unescapeHex("\\x5cx22"), is("\\x22"));
+        // A backslash not followed by x and two hexadecimal digits is kept
+        assertThat(ParseUtil.unescapeHex("a\\x2"), is("a\\x2"));
+        assertThat(ParseUtil.unescapeHex("a\\x2gb"), is("a\\x2gb"));
+        assertThat(ParseUtil.unescapeHex("a\\"), is("a\\"));
+    }
+
+    @Test
     void testGetTextAfterString() {
         assertThat(ParseUtil.getTextAfterString("Serial Number: ABC123", "Serial Number:"), is(" ABC123"));
         // Marker at the start, as the startsWith-guarded call sites have it

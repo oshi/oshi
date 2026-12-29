@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2026 The OSHI Project Contributors
+ * Copyright 2016-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.software.common.os.linux;
@@ -79,11 +79,12 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
 
     private static final boolean CHECK_NFS = GlobalConfig.get(GlobalConfig.OSHI_OS_LINUX_FILESYSTEM_CHECKNFS, true);
 
+    // Matches the devices that have a label in the output of lsblk -P, which escapes the quotes inside a value.
+    private static final Pattern LSBLK_LABEL_PATTERN = Pattern
+            .compile("NAME=\"([^\"]*+)\" MOUNTPOINT=\"([^\"]*+)\" LABEL=\"([^\"]++)\"");
+
     // Matches addr= or mountaddr= in NFS mount options; captures up to the next comma
     // so IPv6 addresses (e.g. addr=2001:db8::1) are not truncated at the first colon.
-    private static final Pattern LSBLK_LABEL_PATTERN = Pattern
-            .compile("NAME=\"(.*)\" MOUNTPOINT=\"(.*)\" LABEL=\"(.+)\"");
-
     private static final Pattern NFS_ADDR_PATTERN = Pattern.compile("(?:^|,)(?:mount)?addr=([^,]+)");
 
     // Maximum number of concurrent NFS reachability-probe threads. Hardcoded: probes are
@@ -390,7 +391,29 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
     }
 
     private static Map<String, String> queryLabelMap() {
-        return parseLabelMap(ExecutingCommand.runNative("lsblk -P -p -o name,mountpoint,label"));
+        List<String> lsblk = ExecutingCommand.runNative("lsblk -P -p -o name,mountpoint,label");
+        if (lsblk.isEmpty()) {
+            // The -p option needs util-linux 2.23
+            return parseMountLabelMap(ExecutingCommand.runNative("lsblk -o mountpoint,label"));
+        }
+        return parseLabelMap(lsblk);
+    }
+
+    /**
+     * Maps labels by mount point only, for a version of {@code lsblk} that can't print device paths.
+     *
+     * @param lsblk The output of {@code lsblk -o mountpoint,label}
+     * @return A map of labels, with mount points as keys
+     */
+    static Map<String, String> parseMountLabelMap(List<String> lsblk) {
+        Map<String, String> labelMap = new HashMap<>();
+        for (String line : lsblk) {
+            String[] split = ParseUtil.whitespaces.split(line, 2);
+            if (split.length == 2) {
+                labelMap.put(split[0], split[1]);
+            }
+        }
+        return labelMap;
     }
 
     /**
@@ -405,8 +428,12 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
         for (String line : lsblk) {
             Matcher m = LSBLK_LABEL_PATTERN.matcher(line);
             if (m.matches()) {
-                labelMap.put(m.group(1), m.group(3));
-                labelMap.put(m.group(2), m.group(3));
+                String label = ParseUtil.unescapeHex(m.group(3));
+                labelMap.put(ParseUtil.unescapeHex(m.group(1)), label);
+                String mountPoint = ParseUtil.unescapeHex(m.group(2));
+                if (!mountPoint.isEmpty()) {
+                    labelMap.put(mountPoint, label);
+                }
             }
         }
         return labelMap;

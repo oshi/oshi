@@ -81,6 +81,9 @@ public final class ParseUtil {
      */
     private static final Pattern VALID_HEX = Pattern.compile("[0-9a-fA-F]+");
 
+    // One or more \xHH escapes in a row, as a multi-byte character has one for each of its bytes
+    private static final Pattern HEX_ESCAPES = Pattern.compile("(?:\\\\x[0-9a-fA-F]{2})++");
+
     // MM-DD-YYYY or MM/DD/YYYY, the same separator both times
     private static final Pattern MM_DD_YYYY = Pattern.compile("\\d{2}([-/])\\d{2}\\1\\d{4}");
     private static final Pattern YYYYMMDD = Pattern.compile("\\d{8}");
@@ -1056,6 +1059,26 @@ public final class ParseUtil {
 
     private static boolean isOctalDigit(char c) {
         return c >= '0' && c <= '7';
+    }
+
+    /**
+     * Decodes the {@code \xHH} escapes with which {@code lsblk -P}, {@code blkid -o export} and the {@code *_ENC}
+     * properties of udev write quotes, backslashes and non-printable bytes. The bytes are read as UTF-8. A backslash
+     * not followed by an {@code x} and two hexadecimal digits is kept as it is.
+     *
+     * @param s the text to decode
+     * @return the decoded text
+     */
+    public static String unescapeHex(String s) {
+        Matcher m = HEX_ESCAPES.matcher(s);
+        StringBuilder sb = new StringBuilder(s.length());
+        int end = 0;
+        while (m.find()) {
+            byte[] bytes = hexStringToByteArray(m.group().replace("\\x", ""));
+            sb.append(s, end, m.start()).append(new String(bytes, StandardCharsets.UTF_8));
+            end = m.end();
+        }
+        return sb.append(s, end, s.length()).toString();
     }
 
     /**
