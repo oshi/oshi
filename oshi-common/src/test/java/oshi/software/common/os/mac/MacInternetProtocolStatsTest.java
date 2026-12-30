@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.is;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,11 @@ class MacInternetProtocolStatsTest {
         @Override
         protected byte[] queryPcbList(String name) {
             return new byte[0];
+        }
+
+        @Override
+        public List<IPConnection> getConnections() {
+            return Collections.emptyList();
         }
 
         @Override
@@ -114,7 +120,7 @@ class MacInternetProtocolStatsTest {
     }
 
     @Test
-    void testNoEstablishedConnectionsWithoutTheKernelTable() {
+    void testNoEstablishedConnectionsWithoutTheKernelTableOrDescriptors() {
         assertThat(new Unprivileged().getTCPv4Stats().getConnectionsEstablished(), is(0L));
         assertThat(new Unprivileged().getTCPv6Stats().getConnectionsEstablished(), is(0L));
     }
@@ -122,8 +128,13 @@ class MacInternetProtocolStatsTest {
     @Test
     void testEstablishedConnectionsAreCountedFromTheDescriptorsWhenTheKernelWithholdsTheTable() {
         // macOS 27 can give only the header and the trailer, or those and the records of our own sockets
-        for (byte[] table : new byte[][] { tcpTable(), tcpTable(0x1, 4, 0x1, 4) }) {
+        byte[] headerOnly = tcpTable();
+        byte[] ownOnly = tcpTable(0x1, 4, 0x1, 4);
+        for (byte[] table : new byte[][] { headerOnly, ownOnly }) {
             ByteBuffer.wrap(table).order(ByteOrder.nativeOrder()).putInt(4, 401);
+        }
+        // An empty table is one that could not be read
+        for (byte[] table : new byte[][] { headerOnly, ownOnly, new byte[0] }) {
             MacInternetProtocolStats stats = new Unprivileged() {
                 @Override
                 protected byte[] queryPcbList(String name) {

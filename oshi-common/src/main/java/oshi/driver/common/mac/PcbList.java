@@ -107,17 +107,21 @@ public final class PcbList {
     }
 
     /**
-     * Tests whether the kernel left most of the connections out of a table. Starting with macOS 27, it gives some
-     * callers only the records of their own sockets, or none, without an error. The header still counts all of them.
+     * Tests whether a table could not be read, or the kernel left most of the connections out of it. Starting with
+     * macOS 27, it gives some callers only the records of their own sockets, or none, without an error. The header
+     * still counts all of them.
      *
      * @param table  the contents of {@link #TCP_PCBLIST} or {@link #UDP_PCBLIST}, empty if it could not be read
      * @param parsed the number of connections {@link #parse} found in it
-     * @return whether fewer than half of the connections the header counts are in the table. A complete table can be a
-     *         few short of that count.
+     * @return whether there is no table, or fewer than half of the connections its header counts are in it. A complete
+     *         table can be a few short of that count.
      */
     public static boolean isWithheld(byte[] table, int parsed) {
-        return table.length >= XINPGEN_SIZE
-                && 2L * parsed < ByteBuffer.wrap(table).order(ByteOrder.nativeOrder()).getInt(XIG_COUNT);
+        if (table.length < XINPGEN_SIZE) {
+            // Even an empty table has a header, so this one could not be read
+            return true;
+        }
+        return 2L * parsed < ByteBuffer.wrap(table).order(ByteOrder.nativeOrder()).getInt(XIG_COUNT);
     }
 
     private static @Nullable IPConnection parseRecord(byte[] table, ByteBuffer buf, int inp, TcpState state,

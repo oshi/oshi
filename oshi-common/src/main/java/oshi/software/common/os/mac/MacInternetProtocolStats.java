@@ -106,8 +106,8 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
     }
 
     /**
-     * Counts the established connections in the kernel's TCP connection table. If macOS withholds the table from this
-     * process, counts those of the processes the caller is permitted to inspect instead.
+     * Counts the established connections in the kernel's TCP connection table. If the table cannot be read, or macOS
+     * withholds it from this process, counts those of the processes the caller is permitted to inspect instead.
      *
      * @return A pair with number of established IPv4 and IPv6 connections
      */

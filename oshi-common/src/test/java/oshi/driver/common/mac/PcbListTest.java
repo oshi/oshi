@@ -178,7 +178,7 @@ class PcbListTest {
 
         assertThat(PcbList.isWithheld(withCount(1, table()), 0), is(true));
         assertThat(PcbList.isWithheld(withCount(2, table()), 1), is(false));
-        assertThat(PcbList.isWithheld(new byte[0], 0), is(false));
+        assertThat(PcbList.isWithheld(new byte[0], 0), is(true));
     }
 
     private static byte[] withCount(int count, byte[] table) {
