@@ -73,9 +73,15 @@ class MacInternetProtocolStatsTest {
         // The counters are unsigned
         assertThat(inputErrors(-1, 1), is(4_294_967_294L));
         assertThat(inputErrors(1, -1), is(0L));
+        // Their sum can pass 2^32
+        assertThat(inputErrors(-1, 1, 1), is(4_294_967_295L));
     }
 
     private static long inputErrors(int ipBadsum, int udpBadsum) {
+        return inputErrors(ipBadsum, 0, udpBadsum);
+    }
+
+    private static long inputErrors(int ipBadsum, int ipTooshort, int udpBadsum) {
         return new Unprivileged() {
             @Override
             protected BsdUdpstat queryUdpstat() {
@@ -84,7 +90,7 @@ class MacInternetProtocolStatsTest {
 
             @Override
             protected BsdIpstat queryIpstat() {
-                return new BsdIpstat(0, ipBadsum, 0, 0, 0, 0, 0);
+                return new BsdIpstat(0, ipBadsum, ipTooshort, 0, 0, 0, 0);
             }
         }.getTCPv4Stats().getInErrors();
     }

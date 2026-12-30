@@ -121,6 +121,14 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
         return new Pair<>(tcp4, tcp6);
     }
 
+    private static long sumUnsigned(int... counters) {
+        long sum = 0L;
+        for (int counter : counters) {
+            sum += ParseUtil.unsignedIntToLong(counter);
+        }
+        return sum;
+    }
+
     @Override
     public TcpStats getTCPv4Stats() {
         BsdTcpstat tcp = tcpstat.get();
@@ -135,10 +143,9 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
         }
         BsdIpstat ip = ipstat.get();
         BsdUdpstat udp = udpstat.get();
-        // Subtracted as longs, so that the difference is negative when there are more UDP errors than IP ones
-        long ipErrors = ParseUtil
-                .unsignedIntToLong(ip.ips_badsum + ip.ips_tooshort + ip.ips_toosmall + ip.ips_badhlen + ip.ips_badlen);
-        long udpErrors = ParseUtil.unsignedIntToLong(udp.udps_hdrops + udp.udps_badsum + udp.udps_badlen);
+        // Added and subtracted as longs, so that the difference is negative when there are more UDP errors than IP ones
+        long ipErrors = sumUnsigned(ip.ips_badsum, ip.ips_tooshort, ip.ips_toosmall, ip.ips_badhlen, ip.ips_badlen);
+        long udpErrors = sumUnsigned(udp.udps_hdrops, udp.udps_badsum, udp.udps_badlen);
         return new TcpStats(establishedv4v6.get().getA(), ParseUtil.unsignedIntToLong(tcp.tcps_connattempt),
                 ParseUtil.unsignedIntToLong(tcp.tcps_accepts), ParseUtil.unsignedIntToLong(tcp.tcps_conndrops),
                 ParseUtil.unsignedIntToLong(tcp.tcps_drops),
