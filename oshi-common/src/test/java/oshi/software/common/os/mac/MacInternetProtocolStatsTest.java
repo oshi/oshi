@@ -9,10 +9,14 @@ import static org.hamcrest.Matchers.is;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 import oshi.driver.common.mac.PcbList;
+import oshi.software.os.InternetProtocolStats.IPConnection;
+import oshi.software.os.InternetProtocolStats.TcpState;
 import oshi.software.os.InternetProtocolStats.TcpStats;
 
 class MacInternetProtocolStatsTest {
@@ -113,6 +117,34 @@ class MacInternetProtocolStatsTest {
     void testNoEstablishedConnectionsWithoutTheKernelTable() {
         assertThat(new Unprivileged().getTCPv4Stats().getConnectionsEstablished(), is(0L));
         assertThat(new Unprivileged().getTCPv6Stats().getConnectionsEstablished(), is(0L));
+    }
+
+    @Test
+    void testEstablishedConnectionsAreCountedFromTheDescriptorsWhenTheKernelWithholdsTheTable() {
+        // macOS 27 can give only the header and the trailer, or those and the records of our own sockets
+        for (byte[] table : new byte[][] { tcpTable(), tcpTable(0x1, 4, 0x1, 4) }) {
+            ByteBuffer.wrap(table).order(ByteOrder.nativeOrder()).putInt(4, 401);
+            MacInternetProtocolStats stats = new Unprivileged() {
+                @Override
+                protected byte[] queryPcbList(String name) {
+                    return table;
+                }
+
+                @Override
+                public List<IPConnection> getConnections() {
+                    return Arrays.asList(connection("tcp4", TcpState.ESTABLISHED),
+                            connection("tcp46", TcpState.ESTABLISHED), connection("tcp4", TcpState.ESTABLISHED),
+                            connection("tcp4", TcpState.LISTEN), connection("tcp6", TcpState.ESTABLISHED),
+                            connection("udp4", TcpState.NONE));
+                }
+            };
+            assertThat(stats.getTCPv4Stats().getConnectionsEstablished(), is(3L));
+            assertThat(stats.getTCPv6Stats().getConnectionsEstablished(), is(1L));
+        }
+    }
+
+    private static IPConnection connection(String type, TcpState state) {
+        return new IPConnection(type, new byte[4], 0, new byte[4], 0, state, 0, 0, 1);
     }
 
     /**

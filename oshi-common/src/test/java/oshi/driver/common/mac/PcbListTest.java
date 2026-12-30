@@ -17,6 +17,7 @@ import static oshi.driver.common.mac.PcbList.INP_VFLAG;
 import static oshi.driver.common.mac.PcbList.SO_RCV;
 import static oshi.driver.common.mac.PcbList.SO_SND;
 import static oshi.driver.common.mac.PcbList.T_STATE;
+import static oshi.driver.common.mac.PcbList.XIG_COUNT;
 import static oshi.driver.common.mac.PcbList.XINPGEN_SIZE;
 import static oshi.driver.common.mac.PcbList.XI_SOCKET;
 import static oshi.driver.common.mac.PcbList.XT_INPCB;
@@ -163,5 +164,25 @@ class PcbListTest {
         List<IPConnection> conns = PcbList.parse(cut, true);
         assertThat(conns.size(), is(1));
         assertThat(conns.stream().map(IPConnection::getLocalPort).toList(), contains(1));
+    }
+
+    @Test
+    void testWithheldTable() {
+        byte[] record = tcpRecord(0x1, V4_LOCAL, V4_FOREIGN, 52396, 443, 4);
+        // As read on macOS 27: complete, with none of the records, and with those of the caller's own sockets
+        assertThat(PcbList.isWithheld(table(), 0), is(false));
+        assertThat(PcbList.isWithheld(withCount(501, table()), 492), is(false));
+        assertThat(PcbList.isWithheld(withCount(570, table()), 0), is(true));
+        byte[] ownOnly = withCount(579, table(record, record, record));
+        assertThat(PcbList.isWithheld(ownOnly, PcbList.parse(ownOnly, true).size()), is(true));
+
+        assertThat(PcbList.isWithheld(withCount(1, table()), 0), is(true));
+        assertThat(PcbList.isWithheld(withCount(2, table()), 1), is(false));
+        assertThat(PcbList.isWithheld(new byte[0], 0), is(false));
+    }
+
+    private static byte[] withCount(int count, byte[] table) {
+        ByteBuffer.wrap(table).order(ByteOrder.nativeOrder()).putInt(XIG_COUNT, count);
+        return table;
     }
 }

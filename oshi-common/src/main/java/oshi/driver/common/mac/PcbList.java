@@ -36,6 +36,8 @@ public final class PcbList {
 
     /** {@code sizeof(struct xinpgen)}: a record no longer than this is the trailer. */
     static final int XINPGEN_SIZE = 24;
+    /** The offset of {@code xig_count}, the number of sockets in the table. */
+    static final int XIG_COUNT = 4;
 
     // struct xinpcb64
     static final int INP_FPORT = 16;
@@ -102,6 +104,20 @@ public final class PcbList {
             offset += length;
         }
         return conns;
+    }
+
+    /**
+     * Tests whether the kernel left most of the connections out of a table. Starting with macOS 27, it gives some
+     * callers only the records of their own sockets, or none, without an error. The header still counts all of them.
+     *
+     * @param table  the contents of {@link #TCP_PCBLIST} or {@link #UDP_PCBLIST}, empty if it could not be read
+     * @param parsed the number of connections {@link #parse} found in it
+     * @return whether fewer than half of the connections the header counts are in the table. A complete table can be a
+     *         few short of that count.
+     */
+    public static boolean isWithheld(byte[] table, int parsed) {
+        return table.length >= XINPGEN_SIZE
+                && 2L * parsed < ByteBuffer.wrap(table).order(ByteOrder.nativeOrder()).getInt(XIG_COUNT);
     }
 
     private static @Nullable IPConnection parseRecord(byte[] table, ByteBuffer buf, int inp, TcpState state,

@@ -38,8 +38,8 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
         this.isElevated = elevated;
     }
 
-    // Counted from the kernel's table, not by running netstat, which on macOS 27 can list no TCP connections when
-    // started from the JVM
+    // Counted from the kernel's table, not by running netstat, which reads another one (pcblist_n) and on macOS 27 can
+    // list no TCP connections when started from the JVM
     private final Supplier<Pair<Long, Long>> establishedv4v6 = memoize(this::queryEstablished, defaultExpiration());
     private final Supplier<BsdTcpstat> tcpstat = memoize(this::queryTcpstat, defaultExpiration());
     private final Supplier<BsdUdpstat> udpstat = memoize(this::queryUdpstat, defaultExpiration());
@@ -102,14 +102,20 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
     }
 
     /**
-     * Counts the established connections in the kernel's TCP connection table.
+     * Counts the established connections in the kernel's TCP connection table. If macOS withholds the table from this
+     * process, counts those of the processes the caller is permitted to inspect instead.
      *
      * @return A pair with number of established IPv4 and IPv6 connections
      */
     private Pair<Long, Long> queryEstablished() {
         long tcp4 = 0L;
         long tcp6 = 0L;
-        for (IPConnection conn : PcbList.parse(queryPcbList(PcbList.TCP_PCBLIST), true)) {
+        byte[] table = queryPcbList(PcbList.TCP_PCBLIST);
+        List<IPConnection> conns = PcbList.parse(table, true);
+        if (PcbList.isWithheld(table, conns.size())) {
+            conns = getConnections();
+        }
+        for (IPConnection conn : conns) {
             if (conn.getState() == TcpState.ESTABLISHED) {
                 if (conn.getType().startsWith("tcp4")) {
                     tcp4++;
