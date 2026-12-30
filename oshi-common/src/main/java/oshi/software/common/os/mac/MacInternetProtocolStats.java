@@ -7,8 +7,12 @@ package oshi.software.common.os.mac;
 import static oshi.util.Memoizer.defaultExpiration;
 import static oshi.util.Memoizer.memoize;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import oshi.annotation.concurrent.ThreadSafe;
@@ -113,7 +117,7 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
         byte[] table = queryPcbList(PcbList.TCP_PCBLIST);
         List<IPConnection> conns = PcbList.parse(table, true);
         if (PcbList.isWithheld(table, conns.size())) {
-            conns = getConnections();
+            conns = distinctConnections(getConnections());
         }
         for (IPConnection conn : conns) {
             if (conn.getState() == TcpState.ESTABLISHED) {
@@ -125,6 +129,22 @@ public abstract class MacInternetProtocolStats extends AbstractInternetProtocolS
             }
         }
         return new Pair<>(tcp4, tcp6);
+    }
+
+    /**
+     * A connection is listed once for each descriptor that refers to its socket, and a process can duplicate a
+     * descriptor or share it with a child.
+     */
+    private static List<IPConnection> distinctConnections(List<IPConnection> conns) {
+        Set<List<Object>> seen = new HashSet<>();
+        List<IPConnection> distinct = new ArrayList<>();
+        for (IPConnection conn : conns) {
+            if (seen.add(Arrays.asList(conn.getType(), ByteBuffer.wrap(conn.getLocalAddress()), conn.getLocalPort(),
+                    ByteBuffer.wrap(conn.getForeignAddress()), conn.getForeignPort()))) {
+                distinct.add(conn);
+            }
+        }
+        return distinct;
     }
 
     private static long sumUnsigned(int... counters) {

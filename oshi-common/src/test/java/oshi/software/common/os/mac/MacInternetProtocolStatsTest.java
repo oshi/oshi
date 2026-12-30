@@ -132,10 +132,12 @@ class MacInternetProtocolStatsTest {
 
                 @Override
                 public List<IPConnection> getConnections() {
-                    return Arrays.asList(connection("tcp4", TcpState.ESTABLISHED),
-                            connection("tcp46", TcpState.ESTABLISHED), connection("tcp4", TcpState.ESTABLISHED),
-                            connection("tcp4", TcpState.LISTEN), connection("tcp6", TcpState.ESTABLISHED),
-                            connection("udp4", TcpState.NONE));
+                    // The second is the first again, inherited by a child process
+                    return Arrays.asList(connection("tcp4", 1, TcpState.ESTABLISHED, 1),
+                            connection("tcp4", 1, TcpState.ESTABLISHED, 2),
+                            connection("tcp46", 2, TcpState.ESTABLISHED, 1),
+                            connection("tcp4", 3, TcpState.ESTABLISHED, 1), connection("tcp4", 0, TcpState.LISTEN, 1),
+                            connection("tcp6", 1, TcpState.ESTABLISHED, 1), connection("udp4", 1, TcpState.NONE, 1));
                 }
             };
             assertThat(stats.getTCPv4Stats().getConnectionsEstablished(), is(3L));
@@ -143,8 +145,8 @@ class MacInternetProtocolStatsTest {
         }
     }
 
-    private static IPConnection connection(String type, TcpState state) {
-        return new IPConnection(type, new byte[4], 0, new byte[4], 0, state, 0, 0, 1);
+    private static IPConnection connection(String type, int foreignPort, TcpState state, int pid) {
+        return new IPConnection(type, new byte[4], 0, new byte[4], foreignPort, state, 0, 0, pid);
     }
 
     /**

@@ -13,6 +13,7 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.sameInstance;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -33,6 +34,7 @@ import oshi.software.os.InternetProtocolStats.IPConnection;
 import oshi.software.os.InternetProtocolStats.TcpState;
 import oshi.software.os.InternetProtocolStats.TcpStats;
 import oshi.software.os.InternetProtocolStats.UdpStats;
+import oshi.software.os.OperatingSystem;
 import oshi.util.PlatformEnum;
 
 /**
@@ -110,6 +112,14 @@ class InternetProtocolStatsTest {
                             + stats.getTCPv6Stats().getConnectionsEstablished(),
                     is(greaterThanOrEqualTo(2L)));
         }
+    }
+
+    @Test
+    @EnabledOnOs(OS.MAC)
+    void testEstablishedCountIsSharedBetweenCalls() {
+        OperatingSystem os = new SystemInfo().getOperatingSystem();
+        assertThat("The memoized counts should be shared", os.getInternetProtocolStats(),
+                is(sameInstance(os.getInternetProtocolStats())));
     }
 
     @Test
