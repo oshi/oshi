@@ -15,13 +15,17 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import oshi.SystemInfo;
 import oshi.software.os.InternetProtocolStats;
@@ -91,6 +95,21 @@ class InternetProtocolStatsTest {
 
         assertThat("IPV4 TCP stats shouldn't be null", tcp4.toString(), is(notNullValue()));
         assertThat("IPV6 TCP stats shouldn't be null", tcp6.toString(), is(notNullValue()));
+    }
+
+    @Test
+    @EnabledOnOs(OS.MAC)
+    void testEstablishedConnectionsIncludeOurOwn() throws IOException {
+        try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+                Socket client = new Socket(listener.getInetAddress(), listener.getLocalPort());
+                Socket server = listener.accept()) {
+            // A new object, as the statistics of the shared one may have been read before the sockets were connected
+            InternetProtocolStats stats = new SystemInfo().getOperatingSystem().getInternetProtocolStats();
+            assertThat("Both ends of a loopback connection should be counted",
+                    stats.getTCPv4Stats().getConnectionsEstablished()
+                            + stats.getTCPv6Stats().getConnectionsEstablished(),
+                    is(greaterThanOrEqualTo(2L)));
+        }
     }
 
     @Test

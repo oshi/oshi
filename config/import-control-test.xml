@@ -62,9 +62,11 @@
         <allow class="java.net.Socket" />
     </file>
 
-    <!-- One test holds a listening socket open, so that both macOS connection paths have one to find -->
+    <!-- Two tests hold sockets open: a listening one, so that both macOS connection paths have one to find, and a
+        connected pair to count -->
     <file name="InternetProtocolStatsTest">
         <allow class="java.net.ServerSocket" />
+        <allow class="java.net.Socket" />
     </file>
 
     <!-- Micrometer imports for metrics module tests -->
