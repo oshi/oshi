@@ -138,7 +138,7 @@ jobs:
         with: *vm-inputs
       - name: Test in Alpine
         if: matrix.vm == 'alpine'
-        uses: vmactions/alpine-vm@bbc5d76bdbe2d3497bdd8c6c7f09c94aa01c785e # v1
+        uses: vmactions/alpine-vm@8d0b945e3cacf24976897c340306f7fb23e6eb75 # v1
         with: *vm-inputs
       - name: Test in Rocky Linux
         if: matrix.vm == 'rockylinux'
