@@ -12,7 +12,7 @@
 * [#4076](https://github.com/oshi/oshi/pull/4076): Fixed `SoundCard.getName()` on Linux returning another card's name when card IDs share a prefix - [@naslouby-salahe](https://github.com/naslouby-salahe).
 * [#4080](https://github.com/oshi/oshi/pull/4080): Fixed `ParseUtil.parseDecimalMemorySizeToBinary()` for padded and blank inputs - [@xujiantop-crypto](https://github.com/xujiantop-crypto).
 * [#4081](https://github.com/oshi/oshi/pull/4081): Fixed `EdidUtil.getSerialNo()` showing serial bytes other than ASCII letters and digits as Katakana or Hangul characters rather than as hex - [@naslouby-salahe](https://github.com/naslouby-salahe).
-* [#XXXX](https://github.com/oshi/oshi/pull/XXXX): Fixed `OSProcess.getArguments()` on Linux and BSD, and `getCommandLine()` on Linux, for arguments that are empty or contain a line break - [@matrixlolz](https://github.com/matrixlolz).
+* [#4082](https://github.com/oshi/oshi/pull/4082): Fixed `OSProcess.getArguments()` on Linux and BSD, and `getCommandLine()` on Linux, for arguments that are empty or contain a line break - [@matrixlolz](https://github.com/matrixlolz).
 * [#4086](https://github.com/oshi/oshi/pull/4086): Fixed `getSystemBootTime()` on Windows returning the time of a later power event instead of the boot - [@Noamcelermajer](https://github.com/Noamcelermajer).
 
 # 7.9.0 (2026-12-13), 7.9.1 (2026-12-26)
