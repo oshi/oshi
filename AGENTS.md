@@ -419,6 +419,20 @@ preferred over `ExecutingCommand`. On other platforms a file read is an actual d
 inherent advantage over spawning a command — there, `ExecutingCommand` is a legitimate way to reach
 information the native APIs do not expose, not a last resort to be engineered around.
 
+**Regular expressions: write them so they cannot backtrack.** This is the Sonar finding that recurs
+most, as `S8786` (super-linear backtracking) or `S5843` (complexity), and because SonarCloud analyzes
+only `master`, never a pull request, it always arrives after the merge. The cause is nearly always two
+neighbouring parts that can match the same characters, such as `\s*` before `(.*)`, or `(.*)` before
+a delimiter that `.*` also matches. Three mechanical fixes cover it:
+
+- Make a quantifier possessive (`*+`, `++`) when the element after it cannot match what it consumes.
+  The match is unchanged; only the backtracking goes. `LinuxSoundCard.CARD_HEADER` is the example.
+- Match a delimited field with a negated class rather than `.*`: `"([^"]*+)"`, not `"(.*)"`.
+- Split a long pattern into named constants, as the AIX uptime pattern does.
+
+OSHI parses trusted operating-system output, so the risk is small, but the fix is cheap. Write the
+pattern this way to begin with rather than suppressing the finding.
+
 ## The JNA/FFM twin rule
 
 Nearly every class in `oshi-core` has a counterpart in `oshi-core-ffm` implementing the same
@@ -480,8 +494,10 @@ and occasionally a single logical processor. Tests must pass there *and* on real
 
 - Branch from `master`; PRs target `master`.
 - Add a `CHANGELOG.md` entry under *Next Release* **only for user-visible changes**. Pure
-  refactors, dedup, test-only changes, and CI config get no entry. See
-  [The CHANGELOG](#the-changelog) for the form it takes.
+  refactors, dedup, test-only changes, and CI config get no entry. That rule is mainly for the
+  small fixes a maintainer or regular contributor makes over time: a **first-time contributor's**
+  PR may carry an entry even when nothing a caller sees changes, because the entry is one of the
+  few places a contributor is credited. See [The CHANGELOG](#the-changelog) for the form it takes.
 - Do not add dependencies without discussion, and do not bump dependency versions by hand —
   Renovate handles that.
 - Commit messages describe what changed and why. Do not add sign-off or `Co-Authored-By` trailers
@@ -503,12 +519,13 @@ PR number first as a link, a colon, what changed in the user's terms, then ` - `
 GitHub handle as a link, then a period. Guess your PR number as the next number after the newest
 issue or PR, and correct it afterward if you guessed wrong.
 
-**The PR description is the source of truth; the entry is a scanning aid.** It exists so a reader can
-tell whether a change affects them and decide whether to follow the link, so name the API and the
-platform and stop: "Fixed `getDiskStores()` on OpenBSD" is close to sufficient. Write what a caller
-observes rather than what you did to the code, and resist explaining the whole bug and its fix — a
-per-platform specification of what a method returns belongs in the javadoc, and a config property's
-cost in `oshi.properties`. Entries do run longer than the minimum, and that is fine; what does not
+**The PR description is the source of truth; the entry is a scanning aid.** The description carries
+the complete explanation. The log serves two quick reads: a user deciding whether a release is worth
+upgrading to, and someone bisecting a regression to the release that introduced it. It is not a
+complete record of what changed. So name the API and the platform and stop: "Fixed
+`getDiskStores()` on OpenBSD" is close to sufficient. Write what a caller observes rather than what
+you did to the code, and resist explaining the whole bug and its fix — a per-platform specification
+of what a method returns belongs in the javadoc, and a config property's cost in `oshi.properties`. Entries do run longer than the minimum, and that is fine; what does not
 belong is a second copy of the PR description. Before trimming detail out of an *existing* entry,
 check that it really does exist in javadoc or `oshi.properties` — cutting the macOS and Windows port
 descriptions from #3678 exposed that `Display.getDevicePort()`'s javadoc still documented only Linux.
