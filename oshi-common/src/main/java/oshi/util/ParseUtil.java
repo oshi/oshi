@@ -1236,10 +1236,11 @@ public final class ParseUtil {
      * @return the size parsed to a long
      */
     public static long parseDecimalMemorySizeToBinary(String size) {
-        String[] mem = ParseUtil.whitespaces.split(size);
+        String trimmed = size.trim();
+        String[] mem = ParseUtil.whitespaces.split(trimmed);
         if (mem.length < 2) {
             // If no spaces, use regexp
-            Matcher matcher = BYTES_PATTERN.matcher(size.trim());
+            Matcher matcher = BYTES_PATTERN.matcher(trimmed);
             if (matcher.find() && matcher.groupCount() == 2) {
                 mem = new String[2];
                 mem[0] = matcher.group(1);

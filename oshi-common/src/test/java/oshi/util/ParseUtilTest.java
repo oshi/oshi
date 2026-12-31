@@ -787,6 +787,19 @@ class ParseUtilTest {
     }
 
     @Test
+    void testParsePaddedMemorySize() {
+        assertThat(ParseUtil.parseDecimalMemorySizeToBinary("  4096 MB  "), is(4_294_967_296L));
+        assertThat(ParseUtil.parseDecimalMemorySizeToBinary("\t32K"), is(32_768L));
+        assertThat(ParseUtil.parseDecimalMemorySizeToBinary(" 1\tGB"), is(1_073_741_824L));
+    }
+
+    @Test
+    void testParseBlankMemorySize() {
+        assertThat(ParseUtil.parseDecimalMemorySizeToBinary(""), is(0L));
+        assertThat(ParseUtil.parseDecimalMemorySizeToBinary(" \t "), is(0L));
+    }
+
+    @Test
     void testParseDecimalMemorySizeToBinary() {
         assertThat(ParseUtil.parseDecimalMemorySizeToBinary("Not a number"), is(0L));
         assertThat(ParseUtil.parseDecimalMemorySizeToBinary("1"), is(1L));
