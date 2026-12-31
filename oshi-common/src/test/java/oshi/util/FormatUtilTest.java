@@ -30,6 +30,10 @@ class FormatUtilTest {
         assertThat("format KiByte", FormatUtil.formatBytes(1024), is("1 KiB"));
         assertThat("format GiByte", FormatUtil.formatBytes(1024 * 1024 * 1024), is("1 GiB"));
         assertThat("format TiByte", FormatUtil.formatBytes(1099511627776L), is("1 TiB"));
+        // Just below the next unit, the one-decimal rounding must not print a whole unit in the lower one
+        assertThat("format bytes just below MiB", FormatUtil.formatBytes(1048575), is("1.0 MiB"));
+        assertThat("format bytes just below GiB", FormatUtil.formatBytes(1073741823), is("1.0 GiB"));
+        assertThat("format bytes below the rounding boundary", FormatUtil.formatBytes(1048524), is("1023.9 KiB"));
     }
 
     /**
@@ -101,6 +105,8 @@ class FormatUtilTest {
         assertThat("format MHertz", FormatUtil.formatHertz(1000 * 1000), is("1 MHz"));
         assertThat("format GHertz", FormatUtil.formatHertz(1000 * 1000 * 1000), is("1 GHz"));
         assertThat("format THertz", FormatUtil.formatHertz(1000L * 1000L * 1000L * 1000L), is("1 THz"));
+        assertThat("format Hertz just below MHz", FormatUtil.formatHertz(999950), is("1.0 MHz"));
+        assertThat("format Hertz below the rounding boundary", FormatUtil.formatHertz(999949), is("999.9 KHz"));
     }
 
     /**

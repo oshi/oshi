@@ -2,6 +2,8 @@
 
 ##### Bug Fixes and Improvements
 
+* [#4079](https://github.com/oshi/oshi/pull/4079): Fixed `FormatUtil.formatBytes()` and `formatValue()` printing a whole unit in the lower unit for values just below the next one, such as "1024.0 KiB" for 1048575 bytes and "1000.0 KHz" for 999950 Hz; these now read "1.0 MiB" and "1.0 MHz" - [@baimocn](https://github.com/baimocn).
+
 * [#4061](https://github.com/oshi/oshi/pull/4061): Fixed the time zone offset in `ApplicationInfo.getTimestamp()` on macOS - [@naslouby-salahe](https://github.com/naslouby-salahe).
 * [#4062](https://github.com/oshi/oshi/pull/4062),
   [#4063](https://github.com/oshi/oshi/pull/4063): Fixed RPM build times and fileset build weeks returned by `ApplicationInfo.getTimestamp()` on AIX - [@naslouby-salahe](https://github.com/naslouby-salahe).

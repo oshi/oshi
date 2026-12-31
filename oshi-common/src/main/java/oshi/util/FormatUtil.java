@@ -62,19 +62,19 @@ public final class FormatUtil {
             return String.format(Locale.ROOT, "%d byte", bytes);
         } else if (bytes < KIBI) { // bytes
             return String.format(Locale.ROOT, "%d bytes", bytes);
-        } else if (bytes < MEBI) { // KiB
-            return formatUnits(bytes, KIBI, "KiB");
-        } else if (bytes < GIBI) { // MiB
-            return formatUnits(bytes, MEBI, "MiB");
-        } else if (bytes < TEBI) { // GiB
-            return formatUnits(bytes, GIBI, "GiB");
-        } else if (bytes < PEBI) { // TiB
-            return formatUnits(bytes, TEBI, "TiB");
-        } else if (bytes < EXBI) { // PiB
-            return formatUnits(bytes, PEBI, "PiB");
-        } else { // EiB
-            return formatUnits(bytes, EXBI, "EiB");
         }
+        long[] prefixes = { KIBI, MEBI, GIBI, TEBI, PEBI, EXBI };
+        String[] units = { "KiB", "MiB", "GiB", "TiB", "PiB", "EiB" };
+        int i = 0;
+        while (i < prefixes.length - 1 && bytes >= prefixes[i + 1]) {
+            i++;
+        }
+        // A value just below the next unit rounds up to a whole unit at one decimal place (1048575 bytes
+        // would print as "1024.0 KiB"); report it in the next unit instead, as "1.0 MiB"
+        if (i < prefixes.length - 1 && Math.round((double) bytes / prefixes[i] * 10) >= 10240) {
+            i++;
+        }
+        return formatUnits(bytes, prefixes[i], units[i]);
     }
 
     /**
@@ -129,19 +129,18 @@ public final class FormatUtil {
     public static String formatValue(long value, String unit) {
         if (value < KILO) {
             return String.format(Locale.ROOT, "%d %s", value, unit).trim();
-        } else if (value < MEGA) { // K
-            return formatUnits(value, KILO, "K" + unit);
-        } else if (value < GIGA) { // M
-            return formatUnits(value, MEGA, "M" + unit);
-        } else if (value < TERA) { // G
-            return formatUnits(value, GIGA, "G" + unit);
-        } else if (value < PETA) { // T
-            return formatUnits(value, TERA, "T" + unit);
-        } else if (value < EXA) { // P
-            return formatUnits(value, PETA, "P" + unit);
-        } else { // E
-            return formatUnits(value, EXA, "E" + unit);
         }
+        long[] prefixes = { KILO, MEGA, GIGA, TERA, PETA, EXA };
+        String[] units = { "K", "M", "G", "T", "P", "E" };
+        int i = 0;
+        while (i < prefixes.length - 1 && value >= prefixes[i + 1]) {
+            i++;
+        }
+        // As in formatBytes: 999950 Hz would print as "1000.0 KHz" rather than "1.0 MHz"
+        if (i < prefixes.length - 1 && Math.round((double) value / prefixes[i] * 10) >= 10000) {
+            i++;
+        }
+        return formatUnits(value, prefixes[i], units[i] + unit);
     }
 
     /**
