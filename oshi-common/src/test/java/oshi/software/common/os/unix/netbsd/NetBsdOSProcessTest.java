@@ -44,6 +44,13 @@ class NetBsdOSProcessTest {
     }
 
     @Test
+    void testParseEnvironmentLineBreak() {
+        Map<String, String> parsed = NetBsdOSProcess.parseEnvironment("PS1=a\nb=c\0NEXT=ok\0".getBytes(UTF_8));
+        assertThat(parsed.keySet(), contains("PS1", "NEXT"));
+        assertThat(parsed, hasEntry("PS1", "a\nb=c"));
+    }
+
+    @Test
     void testParseEnvironmentEmpty() {
         assertThat(NetBsdOSProcess.parseEnvironment(new byte[0]), is(anEmptyMap()));
         assertThat(NetBsdOSProcess.parseEnvironment(new byte[] { 0, 0 }), is(anEmptyMap()));

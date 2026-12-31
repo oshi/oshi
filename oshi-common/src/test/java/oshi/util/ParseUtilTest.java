@@ -1143,13 +1143,23 @@ class ParseUtilTest {
         List<String> list = ParseUtil.parseByteArrayToStrings(bytes);
         assertThat(list, contains("foo", "bar"));
 
+        // An empty string is kept, and so are those after it
         bytes[4] = 0;
         list = ParseUtil.parseByteArrayToStrings(bytes);
-        assertThat(list, contains("foo"));
+        assertThat(list, contains("foo", "", "ar"));
 
         bytes[0] = 0;
         list = ParseUtil.parseByteArrayToStrings(bytes);
-        assertThat(list, empty());
+        assertThat(list, contains("", "oo", "", "ar"));
+
+        // A line break is part of the string
+        list = ParseUtil.parseByteArrayToStrings("sh\0-c\0a\nb\n\0c\0".getBytes(StandardCharsets.US_ASCII));
+        assertThat(list, contains("sh", "-c", "a\nb\n", "c"));
+
+        // Nulls at the end are padding
+        list = ParseUtil.parseByteArrayToStrings("title\0\0\0\0".getBytes(StandardCharsets.US_ASCII));
+        assertThat(list, contains("title"));
+        assertThat(ParseUtil.parseByteArrayToStrings(new byte[3]), empty());
 
         bytes = new byte[0];
         list = ParseUtil.parseByteArrayToStrings(bytes);
