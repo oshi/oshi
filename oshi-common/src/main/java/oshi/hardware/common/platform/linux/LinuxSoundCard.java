@@ -30,7 +30,7 @@ class LinuxSoundCard extends AbstractSoundCard {
     private static final String CARD_FOLDER = "card";
     private static final String CARDS_FILE = "cards";
     private static final String ID_FILE = "id";
-    private static final Pattern CARD_HEADER = Pattern.compile("\\s*\\d+\\s+\\[([^]]+)\\]\\s*:\\s*(.*)");
+    private static final Pattern CARD_HEADER = Pattern.compile("\\s*+\\d++\\s++\\[([^]]++)\\]\\s*+:\\s*+(.*)");
 
     /**
      * Constructor for LinuxSoundCard.

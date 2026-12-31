@@ -168,12 +168,12 @@ class PcbListTest {
 
     @Test
     void testWithheldTable() {
-        byte[] record = tcpRecord(0x1, V4_LOCAL, V4_FOREIGN, 52396, 443, 4);
+        byte[] ownSocket = tcpRecord(0x1, V4_LOCAL, V4_FOREIGN, 52396, 443, 4);
         // As read on macOS 27: complete, with none of the records, and with those of the caller's own sockets
         assertThat(PcbList.isWithheld(table(), 0), is(false));
         assertThat(PcbList.isWithheld(withCount(501, table()), 492), is(false));
         assertThat(PcbList.isWithheld(withCount(570, table()), 0), is(true));
-        byte[] ownOnly = withCount(579, table(record, record, record));
+        byte[] ownOnly = withCount(579, table(ownSocket, ownSocket, ownSocket));
         assertThat(PcbList.isWithheld(ownOnly, PcbList.parse(ownOnly, true).size()), is(true));
 
         assertThat(PcbList.isWithheld(withCount(1, table()), 0), is(true));
