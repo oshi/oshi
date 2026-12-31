@@ -11,6 +11,7 @@
 * [#4074](https://github.com/oshi/oshi/pull/4074): Fixed `TcpStats` on macOS: `getConnectionsEstablished()` could read 0 on macOS 27, and `getInErrors()` could read about 4 billion without elevated permissions - [@mansur-akhmadi](https://github.com/mansur-akhmadi).
 * [#4076](https://github.com/oshi/oshi/pull/4076): Fixed `SoundCard.getName()` on Linux returning another card's name when card IDs share a prefix - [@naslouby-salahe](https://github.com/naslouby-salahe).
 * [#4080](https://github.com/oshi/oshi/pull/4080): Fixed `ParseUtil.parseDecimalMemorySizeToBinary()` for padded and blank inputs - [@xujiantop-crypto](https://github.com/xujiantop-crypto).
+* [#4081](https://github.com/oshi/oshi/pull/4081): Fixed `EdidUtil.getSerialNo()` showing serial bytes other than ASCII letters and digits as Katakana or Hangul characters rather than as hex - [@naslouby-salahe](https://github.com/naslouby-salahe).
 
 # 7.9.0 (2026-12-13), 7.9.1 (2026-12-26)
 

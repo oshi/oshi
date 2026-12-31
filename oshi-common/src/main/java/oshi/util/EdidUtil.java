@@ -117,7 +117,11 @@ public final class EdidUtil {
     }
 
     private static String getAlphaNumericOrHex(byte b) {
-        return Character.isLetterOrDigit((char) b) ? String.valueOf((char) b) : String.format(Locale.ROOT, "%02X", b);
+        return isAsciiAlphaNumeric(b) ? String.valueOf((char) b) : String.format(Locale.ROOT, "%02X", b);
+    }
+
+    private static boolean isAsciiAlphaNumeric(byte b) {
+        return (b >= '0' && b <= '9') || (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z');
     }
 
     /**
