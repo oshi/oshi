@@ -7,7 +7,8 @@ package oshi.hardware.common.platform.linux;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -29,6 +30,7 @@ class LinuxSoundCard extends AbstractSoundCard {
     private static final String CARD_FOLDER = "card";
     private static final String CARDS_FILE = "cards";
     private static final String ID_FILE = "id";
+    private static final Pattern CARD_HEADER = Pattern.compile("\\s*\\d+\\s+\\[([^]]+)\\]\\s*:\\s*(.*)");
 
     /**
      * Constructor for LinuxSoundCard.
@@ -117,28 +119,21 @@ class LinuxSoundCard extends AbstractSoundCard {
     }
 
     /**
-     * Retrieves the name of the sound card by :
-     * <ol>
-     * <li>Reading the <b>id</b> file and comparing each id with the card id present in the <b>cards</b> file</li>
-     * <li>If the id and the card name matches , then it assigns that name to {@literal cardName}</li>
-     * </ol>
+     * Retrieves the sound card name from the header with the matching ALSA card ID.
      *
      * @param file       The sound card File.
      * @param asoundPath The path to the asound directory
      * @return The name of the sound card.
      */
     static String getCardName(File file, String asoundPath) {
-        String cardName = "Not Found..";
-        Map<String, String> cardNamePairs = FileUtil.getKeyValueMapFromFile(new File(asoundPath, CARDS_FILE).getPath(),
-                ":");
         String cardId = FileUtil.getStringFromFile(new File(file, ID_FILE).getPath());
-        for (Map.Entry<String, String> entry : cardNamePairs.entrySet()) {
-            if (entry.getKey().contains(cardId)) {
-                cardName = entry.getValue();
-                return cardName;
+        for (String line : FileUtil.readFile(new File(asoundPath, CARDS_FILE).getPath(), false)) {
+            Matcher header = CARD_HEADER.matcher(line);
+            if (header.matches() && cardId.equals(header.group(1).trim())) {
+                return header.group(2).trim();
             }
         }
-        return cardName;
+        return "Not Found..";
     }
 
     /**

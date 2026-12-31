@@ -149,12 +149,26 @@ class LinuxSoundCardTest {
     }
 
     @Test
+    void testGetCardNameUsesExactIdInCardHeader(@TempDir Path tempDir) throws IOException {
+        Path card1 = Files.createDirectories(tempDir.resolve("card1"));
+        writeFile(card1.resolve("id"), "USB");
+        writeFile(tempDir.resolve("cards"), """
+                 0 [USB_1          ]: USB-Audio - Other adapter
+                                      Other USB_1 adapter at usb-0000:00:14.0-4
+                 1 [USB            ]: USB-Audio - Desktop adapter
+                                      Desktop USB adapter at usb-0000:00:14.0-5
+                """);
+
+        assertThat(LinuxSoundCard.getCardName(card1.toFile(), tempDir.toString()), is("USB-Audio - Desktop adapter"));
+    }
+
+    @Test
     void testGetCardNameNoMatch(@TempDir Path tempDir) throws IOException {
         Path asound = tempDir.resolve("asound");
         Path card0 = asound.resolve("card0");
         Files.createDirectories(card0);
         writeFile(card0.resolve("id"), "HDMI");
-        writeFile(asound.resolve("cards"), " 0 [PCH            ]: HDA-Intel - HDA Intel PCH");
+        writeFile(asound.resolve("cards"), " 0 [HDMI_1         ]: HDA-Intel - HDA Intel HDMI");
 
         String name = LinuxSoundCard.getCardName(card0.toFile(), asound.toString());
         assertThat(name, is("Not Found.."));
