@@ -26,11 +26,13 @@ import static oshi.ffm.platform.mac.MacSystemFunctions.processor_set_default;
 import static oshi.ffm.platform.mac.MacSystemFunctions.processor_set_statistics;
 import static oshi.util.ExceptionUtil.getIntOrDefault;
 import static oshi.util.LogLevel.WARN;
+import static oshi.util.Memoizer.memoize;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -78,6 +80,11 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
         return 0L;
     }
 
+    // Shared by every call: a caller may ask once for the IPv4 statistics and again for the IPv6, and counting the
+    // connections can mean reading the descriptors of every process
+    private final Supplier<InternetProtocolStats> ipStats = memoize(
+            () -> new MacInternetProtocolStatsFFM(isElevated()));
+
     public MacOperatingSystemFFM() {
         super();
     }
@@ -89,7 +96,7 @@ public class MacOperatingSystemFFM extends MacOperatingSystem {
 
     @Override
     public InternetProtocolStats getInternetProtocolStats() {
-        return new MacInternetProtocolStatsFFM(isElevated());
+        return ipStats.get();
     }
 
     @Override

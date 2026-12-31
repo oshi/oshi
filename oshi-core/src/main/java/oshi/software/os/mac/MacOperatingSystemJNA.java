@@ -4,8 +4,11 @@
  */
 package oshi.software.os.mac;
 
+import static oshi.util.Memoizer.memoize;
+
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -41,6 +44,11 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
         BOOTTIME = bootTime > 0L ? bootTime : KernBoottime.queryBootTime();
     }
 
+    // Shared by every call: a caller may ask once for the IPv4 statistics and again for the IPv6, and counting the
+    // connections can mean reading the descriptors of every process
+    private final Supplier<InternetProtocolStats> ipStats = memoize(
+            () -> new MacInternetProtocolStatsJNA(isElevated()));
+
     public MacOperatingSystemJNA() {
         super();
     }
@@ -68,7 +76,7 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
 
     @Override
     public InternetProtocolStats getInternetProtocolStats() {
-        return new MacInternetProtocolStatsJNA(isElevated());
+        return ipStats.get();
     }
 
     @Override
