@@ -10,6 +10,7 @@
   [#4067](https://github.com/oshi/oshi/pull/4067): Fixed battery `getPowerUsageRate()` and `getAmperage()`: negative readings are kept on Linux, discharge is negative and the units are right on OpenBSD and Solaris, and an unknown rate reads 0 on Windows. OpenBSD and Solaris also report external power, charging and time remaining correctly - [@naslouby-salahe](https://github.com/naslouby-salahe), [@dbwiddis](https://github.com/dbwiddis).
 * [#4074](https://github.com/oshi/oshi/pull/4074): Fixed `TcpStats` on macOS: `getConnectionsEstablished()` could read 0 on macOS 27, and `getInErrors()` could read about 4 billion without elevated permissions - [@mansur-akhmadi](https://github.com/mansur-akhmadi).
 * [#4080](https://github.com/oshi/oshi/pull/4080): Fixed `ParseUtil.parseDecimalMemorySizeToBinary()` for padded and blank inputs - [@xujiantop-crypto](https://github.com/xujiantop-crypto).
+* [#4081](https://github.com/oshi/oshi/pull/4081): Fixed `EdidUtil.getSerialNo()` showing serial bytes other than ASCII letters and digits as Katakana or Hangul characters rather than as hex - [@naslouby-salahe](https://github.com/naslouby-salahe).
 
 # 7.9.0 (2026-12-13), 7.9.1 (2026-12-26)
 

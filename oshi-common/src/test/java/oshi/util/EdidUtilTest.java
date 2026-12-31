@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Arrays;
+import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
 
@@ -341,6 +342,29 @@ class EdidUtilTest {
         // Values outside the unsigned 32-bit range are rejected rather than truncated
         assertThrows(IllegalArgumentException.class, () -> EdidUtil.setSerialNo(edid, -1L));
         assertThrows(IllegalArgumentException.class, () -> EdidUtil.setSerialNo(edid, 0x1_0000_0000L));
+    }
+
+    @Test
+    void testSerialNoHighBytesAndAllByteValues() {
+        byte[] edid = EdidUtil.newEdidTemplate();
+        // High bytes (0x80..0xFF) must format as uppercase hex rather than sign-extending to Unicode letters
+        EdidUtil.setSerialNo(edid, 0x80818283L);
+        assertThat("high bytes Katakana range", EdidUtil.getSerialNo(edid), is("80818283"));
+        EdidUtil.setSerialNo(edid, "80818283");
+        assertThat("high bytes hex string round-trip", EdidUtil.getSerialNo(edid), is("80818283"));
+        EdidUtil.setSerialNo(edid, "C0E9AAB5");
+        assertThat("Latin-1 letter byte values format as hex", EdidUtil.getSerialNo(edid), is("C0E9AAB5"));
+        EdidUtil.setSerialNo(edid, "09Az");
+        assertThat("ASCII alphanumeric boundaries", EdidUtil.getSerialNo(edid), is("09Az"));
+
+        // Verify all 256 byte values: only ASCII 0-9, A-Z, a-z render as characters; all others render as %02X
+        for (int b = 0; b <= 0xFF; b++) {
+            long serial = ((long) b << 24);
+            EdidUtil.setSerialNo(edid, serial);
+            boolean asciiAlnum = (b >= '0' && b <= '9') || (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z');
+            String expectedLead = asciiAlnum ? String.valueOf((char) b) : String.format(Locale.ROOT, "%02X", b);
+            assertThat("byte 0x" + Integer.toHexString(b), EdidUtil.getSerialNo(edid), is(expectedLead + "000000"));
+        }
     }
 
     @Test
