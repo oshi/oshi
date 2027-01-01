@@ -97,14 +97,12 @@ class SysctlUtilJNATest {
 
     @Test
     void testSysctlDataCallFailureReturnsNull() {
+        int[] results = { 0, 1 };
         AtomicInteger calls = new AtomicInteger();
 
         try (Memory result = SysctlUtilJNA.sysctl((oldp, oldlenp) -> {
-            if (calls.getAndIncrement() == 0) {
-                oldlenp.setValue(16L);
-                return 0;
-            }
-            return 1;
+            oldlenp.setValue(16L);
+            return results[calls.getAndIncrement()];
         }, "test.data.fail", LOG, LogLevel.ERROR)) {
             assertNull(result);
             assertEquals(2, calls.get());
@@ -112,55 +110,23 @@ class SysctlUtilJNATest {
     }
 
     @Test
-    void testSysctlZeroReturnedLengthReturnsNull() {
-        AtomicInteger calls = new AtomicInteger();
-
-        try (Memory result = SysctlUtilJNA.sysctl((oldp, oldlenp) -> {
-            oldlenp.setValue(calls.getAndIncrement() == 0 ? 16L : 0L);
-            return 0;
-        }, "test.returned.zero", LOG, LogLevel.WARN)) {
-            assertNull(result);
-            assertEquals(2, calls.get());
-        }
+    void testSysctlInvalidLengthsReturnNull() {
+        assertInvalidLengthReturnsNull(16L, 0L, 2, "test.returned.zero");
+        assertInvalidLengthReturnsNull(0L, 0L, 1, "test.sizing.zero");
+        assertInvalidLengthReturnsNull(8L, 16L, 2, "test.returned.oversized");
+        assertInvalidLengthReturnsNull(8L, -1L, 2, "test.returned.negative");
     }
 
-    @Test
-    void testSysctlZeroSizingLengthReturnsNull() {
+    private static void assertInvalidLengthReturnsNull(long sized, long returned, int expectedCalls, String name) {
+        long[] sizes = { sized, returned };
         AtomicInteger calls = new AtomicInteger();
 
         try (Memory result = SysctlUtilJNA.sysctl((oldp, oldlenp) -> {
-            calls.incrementAndGet();
-            oldlenp.setValue(0L);
+            oldlenp.setValue(sizes[calls.getAndIncrement()]);
             return 0;
-        }, "test.sizing.zero", LOG, LogLevel.WARN)) {
+        }, name, LOG, LogLevel.WARN)) {
             assertNull(result);
-            assertEquals(1, calls.get());
-        }
-    }
-
-    @Test
-    void testSysctlOversizedReturnedLengthReturnsNull() {
-        AtomicInteger calls = new AtomicInteger();
-
-        try (Memory result = SysctlUtilJNA.sysctl((oldp, oldlenp) -> {
-            oldlenp.setValue(calls.getAndIncrement() == 0 ? 8L : 16L);
-            return 0;
-        }, "test.returned.oversized", LOG, LogLevel.WARN)) {
-            assertNull(result);
-            assertEquals(2, calls.get());
-        }
-    }
-
-    @Test
-    void testSysctlNegativeReturnedLengthReturnsNull() {
-        AtomicInteger calls = new AtomicInteger();
-
-        try (Memory result = SysctlUtilJNA.sysctl((oldp, oldlenp) -> {
-            oldlenp.setValue(calls.getAndIncrement() == 0 ? 8L : -1L);
-            return 0;
-        }, "test.returned.negative", LOG, LogLevel.WARN)) {
-            assertNull(result);
-            assertEquals(2, calls.get());
+            assertEquals(expectedCalls, calls.get());
         }
     }
 }

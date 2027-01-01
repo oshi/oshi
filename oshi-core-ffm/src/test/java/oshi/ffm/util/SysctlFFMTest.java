@@ -88,14 +88,12 @@ class SysctlFFMTest {
 
     @Test
     void testSysctlDataCallFailureReturnsNull() {
+        boolean[] results = { true, false };
         AtomicInteger calls = new AtomicInteger();
 
         MemorySegment result = SysctlFFM.sysctl((arena, oldp, oldlenp) -> {
-            if (calls.getAndIncrement() == 0) {
-                oldlenp.set(SysctlFFM.SIZE_T, 0, 16L);
-                return true;
-            }
-            return false;
+            oldlenp.set(SysctlFFM.SIZE_T, 0, 16L);
+            return results[calls.getAndIncrement()];
         }, LOG, "test.data.fail");
 
         assertNull(result);
@@ -103,55 +101,23 @@ class SysctlFFMTest {
     }
 
     @Test
-    void testSysctlZeroReturnedLengthReturnsNull() {
-        AtomicInteger calls = new AtomicInteger();
-
-        MemorySegment result = SysctlFFM.sysctl((arena, oldp, oldlenp) -> {
-            oldlenp.set(SysctlFFM.SIZE_T, 0, calls.getAndIncrement() == 0 ? 16L : 0L);
-            return true;
-        }, LOG, "test.returned.zero");
-
-        assertNull(result);
-        assertEquals(2, calls.get());
+    void testSysctlInvalidLengthsReturnNull() {
+        assertInvalidLengthReturnsNull(16L, 0L, 2, "test.returned.zero");
+        assertInvalidLengthReturnsNull(0L, 0L, 1, "test.sizing.zero");
+        assertInvalidLengthReturnsNull(8L, 16L, 2, "test.returned.oversized");
+        assertInvalidLengthReturnsNull(8L, -1L, 2, "test.returned.negative");
     }
 
-    @Test
-    void testSysctlZeroSizingLengthReturnsNull() {
+    private static void assertInvalidLengthReturnsNull(long sized, long returned, int expectedCalls, String name) {
+        long[] sizes = { sized, returned };
         AtomicInteger calls = new AtomicInteger();
 
         MemorySegment result = SysctlFFM.sysctl((arena, oldp, oldlenp) -> {
-            calls.incrementAndGet();
-            oldlenp.set(SysctlFFM.SIZE_T, 0, 0L);
+            oldlenp.set(SysctlFFM.SIZE_T, 0, sizes[calls.getAndIncrement()]);
             return true;
-        }, LOG, "test.sizing.zero");
+        }, LOG, name);
 
         assertNull(result);
-        assertEquals(1, calls.get());
-    }
-
-    @Test
-    void testSysctlOversizedReturnedLengthReturnsNull() {
-        AtomicInteger calls = new AtomicInteger();
-
-        MemorySegment result = SysctlFFM.sysctl((arena, oldp, oldlenp) -> {
-            oldlenp.set(SysctlFFM.SIZE_T, 0, calls.getAndIncrement() == 0 ? 8L : 16L);
-            return true;
-        }, LOG, "test.returned.oversized");
-
-        assertNull(result);
-        assertEquals(2, calls.get());
-    }
-
-    @Test
-    void testSysctlNegativeReturnedLengthReturnsNull() {
-        AtomicInteger calls = new AtomicInteger();
-
-        MemorySegment result = SysctlFFM.sysctl((arena, oldp, oldlenp) -> {
-            oldlenp.set(SysctlFFM.SIZE_T, 0, calls.getAndIncrement() == 0 ? 8L : -1L);
-            return true;
-        }, LOG, "test.returned.negative");
-
-        assertNull(result);
-        assertEquals(2, calls.get());
+        assertEquals(expectedCalls, calls.get());
     }
 }
