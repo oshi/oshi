@@ -1,5 +1,5 @@
 /*
- * Copyright 2026-2027 The OSHI Project Contributors
+ * Copyright 2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.jna.util;
@@ -25,7 +25,7 @@ import oshi.util.LogLevel;
 /**
  * Tests buffer sizing and length handling in {@link SysctlUtilJNA}.
  */
-@DisabledIfSystemProperty(named = "os.name", matches = "(?i)netbsd")
+@DisabledIfSystemProperty(named = "os.name", matches = "(?i).*netbsd.*")
 class SysctlUtilJNATest {
 
     private static final Logger LOG = LoggerFactory.getLogger(SysctlUtilJNATest.class);
