@@ -134,7 +134,7 @@ jobs:
         with: *vm-inputs
       - name: Test in openEuler
         if: matrix.vm == 'openeuler'
-        uses: vmactions/openeuler-vm@87b5f241a9f6c408a66662a31b69b7c6a0334aec # v1
+        uses: vmactions/openeuler-vm@18f210f27cc42c4db9ba9fb1c79343d4c48bf202 # v1
         with: *vm-inputs
       - name: Test in Alpine
         if: matrix.vm == 'alpine'
