@@ -81,10 +81,11 @@ public final class LogicalProcessorInformationFFM {
                 LOG.error("Failed to get logical processor information");
                 return new Triplet<>(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
             }
+            long actualLength = Integer.toUnsignedLong(returnedLength.get(ValueLayout.JAVA_INT, 0));
 
             // Parse the buffer
             long offset = 0;
-            while (offset < bufferSize) {
+            while (offset < actualLength) {
                 int relationship = buffer.get(ValueLayout.JAVA_INT, offset);
                 int size = buffer.get(ValueLayout.JAVA_INT, offset + 4L);
 
