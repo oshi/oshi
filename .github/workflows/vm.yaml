@@ -122,7 +122,7 @@ jobs:
           run: sh .github/vm/test.sh
       - name: Test in OpenBSD
         if: matrix.vm == 'openbsd'
-        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1
+        uses: vmactions/openbsd-vm@e134fcc94e49365caeaf8934e490b79381d4b1b4 # v1
         with: *vm-inputs
       - name: Test in NetBSD
         if: matrix.vm == 'netbsd'
