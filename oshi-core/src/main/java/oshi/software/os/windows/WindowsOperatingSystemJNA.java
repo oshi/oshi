@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2026 The OSHI Project Contributors
+ * Copyright 2016-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.software.os.windows;
@@ -240,7 +240,7 @@ public class WindowsOperatingSystemJNA extends WindowsOperatingSystem {
                     BootEventSelector selector = new BootEventSelector();
                     while (iter.hasNext()) {
                         EventLogRecord logRecord = iter.next();
-                        if (selector.offer(logRecord.getInstanceId(),
+                        if (selector.offer(logRecord.getSource(), logRecord.getInstanceId(),
                                 logRecord.getRecord().TimeGenerated.longValue())) {
                             break;
                         }

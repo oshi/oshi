@@ -1,5 +1,5 @@
 /*
- * Copyright 2025-2026 The OSHI Project Contributors
+ * Copyright 2025-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.ffm.util.platform.windows;
@@ -488,6 +488,7 @@ public final class Advapi32UtilFFM {
                 long offsetEventId = WinNTFFM.OFFSET_EVENTID;
                 long offsetTimeGenerated = WinNTFFM.OFFSET_TIME_GENERATED;
                 long offsetLength = WinNTFFM.OFFSET_LENGTH;
+                long offsetSourceName = WinNTFFM.EVENTLOGRECORD.byteSize();
 
                 while (Advapi32FFM.ReadEventLog(hEventLog,
                         WinNTFFM.EVENTLOG_BACKWARDS_READ | WinNTFFM.EVENTLOG_SEQUENTIAL_READ, buffer, bufSize,
@@ -497,17 +498,18 @@ public final class Advapi32UtilFFM {
                     int offset = 0;
 
                     while (offset < read) {
-                        MemorySegment eventRecord = buffer.asSlice(offset, WinNTFFM.EVENTLOGRECORD.byteSize());
-
-                        int eventId = eventRecord.get(JAVA_INT, offsetEventId);
-                        long timeGenerated = Integer.toUnsignedLong(eventRecord.get(JAVA_INT, offsetTimeGenerated));
-                        if (selector.offer(eventId, timeGenerated)) {
+                        // A record is at least as long as its fixed part, so stop on any other length
+                        int length = buffer.get(JAVA_INT, offset + offsetLength);
+                        if (length < offsetSourceName) {
                             return selector.getBootTime();
                         }
+                        MemorySegment eventRecord = buffer.asSlice(offset, length);
 
-                        // Advance to the next record; a record always has a positive length, so stop on any other
-                        int length = eventRecord.get(JAVA_INT, offsetLength);
-                        if (length <= 0) {
+                        // The null-terminated source name directly follows the fixed part
+                        String source = readWideString(eventRecord.asSlice(offsetSourceName));
+                        int eventId = eventRecord.get(JAVA_INT, offsetEventId);
+                        long timeGenerated = Integer.toUnsignedLong(eventRecord.get(JAVA_INT, offsetTimeGenerated));
+                        if (selector.offer(source, eventId, timeGenerated)) {
                             return selector.getBootTime();
                         }
                         offset += length;
