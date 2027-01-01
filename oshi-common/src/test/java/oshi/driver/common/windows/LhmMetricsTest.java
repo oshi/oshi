@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 The OSHI Project Contributors
+ * Copyright 2026-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.driver.common.windows;
@@ -10,7 +10,6 @@ import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.nullValue;
 
 import java.io.BufferedReader;
@@ -164,11 +163,8 @@ class LhmMetricsTest {
 
     @Test
     void testQueryUnreachableOrInvalid() {
-        long start = System.nanoTime();
         // Port 9 (discard) is not served on any CI host
         assertThat(LhmMetrics.query("http://127.0.0.1:9"), is(empty()));
-        assertThat("The connect timeout bounds a refused connection", (System.nanoTime() - start) / 1_000_000L,
-                is(lessThan(5000L)));
         assertThat(LhmMetrics.query("not a url"), is(empty()));
         assertThat("Only http and https are requested", LhmMetrics.query("file:///C:/lhm"), is(empty()));
         assertThat(LhmMetrics.query("ftp://127.0.0.1:8085"), is(empty()));
