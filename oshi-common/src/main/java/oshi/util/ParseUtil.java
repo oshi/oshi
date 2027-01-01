@@ -1406,10 +1406,18 @@ public final class ParseUtil {
             csvToken = csvToken.trim();
             for (String s : whitespaces.split(csvToken, -1)) {
                 if (s.contains("-")) {
-                    int first = getFirstIntValue(s);
-                    int last = getNthIntValue(s, 2);
-                    for (int i = first; i <= last; i++) {
-                        result.add(i);
+                    String[] range = s.split("-", -1);
+                    if (range.length == 2) {
+                        int first = ParseUtil.parseIntOrDefault(range[0], -1);
+                        int last = ParseUtil.parseIntOrDefault(range[1], -1);
+                        if (first >= 0 && last >= first) {
+                            for (int i = first; i <= last; i++) {
+                                result.add(i);
+                                if (i == Integer.MAX_VALUE) {
+                                    break;
+                                }
+                            }
+                        }
                     }
                 } else {
                     int only = ParseUtil.parseIntOrDefault(s, -1);

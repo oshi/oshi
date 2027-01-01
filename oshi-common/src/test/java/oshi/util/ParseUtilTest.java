@@ -927,6 +927,18 @@ class ParseUtilTest {
         assertThat(parsed, contains(0, 2, 3, 4, 5, 7, 8, 9));
         assertThat(parsed, not(hasItems(1)));
         assertThat(parsed, not(hasItems(6)));
+
+        // Single-value range and empty/malformed ranges should not fabricate 0 or parse invalid bounds
+        assertThat(ParseUtil.parseHyphenatedIntList("0-0"), contains(0));
+        assertThat(ParseUtil.parseHyphenatedIntList("5-2"), is(empty()));
+        assertThat(ParseUtil.parseHyphenatedIntList("-"), is(empty()));
+        assertThat(ParseUtil.parseHyphenatedIntList("0-"), is(empty()));
+        assertThat(ParseUtil.parseHyphenatedIntList("-0"), is(empty()));
+        assertThat(ParseUtil.parseHyphenatedIntList("-1-3"), is(empty()));
+        assertThat(ParseUtil.parseHyphenatedIntList("1-2-5"), is(empty()));
+        assertThat(ParseUtil.parseHyphenatedIntList("foo-bar"), is(empty()));
+        assertThat(ParseUtil.parseHyphenatedIntList("a1-b3"), is(empty()));
+        assertThat(ParseUtil.parseHyphenatedIntList("2 - 5"), contains(2, 5));
     }
 
     @Test
