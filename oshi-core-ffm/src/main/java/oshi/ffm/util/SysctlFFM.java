@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 The OSHI Project Contributors
+ * Copyright 2026-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.ffm.util;
@@ -155,7 +155,8 @@ public final class SysctlFFM {
      * @param op   the bound native sysctl call
      * @param log  logger for the calling class
      * @param name name of the sysctl, for logging
-     * @return an auto-arena {@link MemorySegment} containing the result on success; {@code null} otherwise
+     * @return an auto-arena {@link MemorySegment} sized to the bytes written by the data call on success; {@code null}
+     *         otherwise (including when the reported size is zero or exceeds the allocated buffer)
      */
     public static @Nullable MemorySegment sysctl(SysctlOp op, Logger log, Object name) {
         return callInArenaOrDefault(arena -> {
@@ -163,13 +164,20 @@ public final class SysctlFFM {
             if (!op.invoke(arena, MemorySegment.NULL, sizeSeg)) {
                 return null;
             }
-            long size = sizeSeg.get(SIZE_T, 0);
-            MemorySegment valueSeg = arena.allocate(size);
+            long allocated = sizeSeg.get(SIZE_T, 0);
+            if (allocated <= 0) {
+                return null;
+            }
+            MemorySegment valueSeg = arena.allocate(allocated);
             if (!op.invoke(arena, valueSeg, sizeSeg)) {
                 return null;
             }
-            MemorySegment returnSeg = Arena.ofAuto().allocate(size);
-            returnSeg.copyFrom(valueSeg);
+            long returned = sizeSeg.get(SIZE_T, 0);
+            if (returned <= 0 || returned > allocated) {
+                return null;
+            }
+            MemorySegment returnSeg = Arena.ofAuto().allocate(returned);
+            returnSeg.copyFrom(returned == allocated ? valueSeg : valueSeg.asSlice(0, returned));
             return returnSeg;
         }, null, log, LogLevel.WARN, FAILURE_MESSAGE, name);
     }

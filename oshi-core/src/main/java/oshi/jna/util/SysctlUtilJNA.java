@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 The OSHI Project Contributors
+ * Copyright 2026-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.jna.util;
@@ -160,8 +160,9 @@ public final class SysctlUtilJNA {
      * @param name  name of the sysctl, for logging
      * @param log   logger for the calling class
      * @param level level at which to log a failure
-     * @return An allocated memory buffer containing the result on success, {@code null} otherwise. Its value on failure
-     *         is undefined.
+     * @return An allocated memory buffer sized to the bytes written by the data call on success, {@code null} otherwise
+     *         (including when the reported size is zero or exceeds the allocated buffer). Its value on failure is
+     *         undefined.
      */
     public static @Nullable Memory sysctl(SysctlCall call, Object name, Logger log, LogLevel level) {
         try (CloseableSizeTByReference size = new CloseableSizeTByReference()) {
@@ -169,13 +170,31 @@ public final class SysctlUtilJNA {
                 logFailure(log, level, name);
                 return null;
             }
-            Memory m = new Memory(size.longValue());
+            long allocated = size.longValue();
+            if (allocated <= 0) {
+                return null;
+            }
+            Memory m = new Memory(allocated);
             if (0 != call.call(m, size)) {
                 logFailure(log, level, name);
                 m.close();
                 return null;
             }
-            return m;
+            long returned = size.longValue();
+            if (returned <= 0 || returned > allocated) {
+                m.close();
+                return null;
+            }
+            if (returned == allocated) {
+                return m;
+            }
+            try {
+                Memory trimmed = new Memory(returned);
+                trimmed.getByteBuffer(0, returned).put(m.getByteBuffer(0, returned));
+                return trimmed;
+            } finally {
+                m.close();
+            }
         }
     }
 
