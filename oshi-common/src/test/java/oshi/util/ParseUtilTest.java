@@ -1631,6 +1631,9 @@ class ParseUtilTest {
         assertThat(ParseUtil.parseRouteDestination("10/foo", false).getA(), is(new byte[] { 10, 0, 0, 0 }));
         assertThat(ParseUtil.parseRouteDestination("10/foo", false).getB(), is(-1));
         assertThat(ParseUtil.parseRouteDestination("10/-1", false).getB(), is(-1));
+        assertThat(ParseUtil.parseRouteDestination("10/-8", false).getB(), is(-1));
+        assertThat(ParseUtil.parseRouteDestination("10.0.0.0/-24", false).getB(), is(-1));
+        assertThat(ParseUtil.parseRouteDestination("fe80::/-64", true).getB(), is(-1));
         assertThat(ParseUtil.parseRouteDestination("192.168.122/", false).getB(), is(-1));
     }
 

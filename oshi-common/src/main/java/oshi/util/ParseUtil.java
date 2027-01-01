@@ -1674,6 +1674,9 @@ public final class ParseUtil {
         int slash = token.indexOf('/');
         if (slash >= 0) {
             prefix = parseIntOrDefault(token.substring(slash + 1), -1);
+            if (prefix < 0) {
+                prefix = -1;
+            }
             token = token.substring(0, slash);
         }
         byte[] bytes;
