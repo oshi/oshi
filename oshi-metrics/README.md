@@ -50,7 +50,7 @@ Add `oshi-metrics` alongside your OSHI implementation and a Micrometer registry:
 OshiMetrics.bindTo(registry, SystemInfoFactory.create());
 ```
 
-`SystemInfoFactory.create()` auto-selects the best available implementation (JNA, FFM, or native-free on Linux).
+`SystemInfoFactory.create()` auto-selects the best available implementation (JNA, FFM, or native-free on Linux and NetBSD).
 See the [project README](../README.md) for details on implementation choices.
 
 ### Selective registration (Builder API)
@@ -135,7 +135,7 @@ MeterRegistry otelRegistry = OpenTelemetryMeterRegistry.create(otel);
 OshiMetrics.bindTo(otelRegistry, SystemInfoFactory.create());
 ```
 
-See [Register all metrics](#register-all-metrics) for `SystemInfoFactory` options (JNA, FFM, or native-free on Linux).
+See [Register all metrics](#register-all-metrics) for `SystemInfoFactory` options (JNA, FFM, or native-free on Linux and NetBSD).
 
 #### Note on the upstream OSHI instrumentation
 

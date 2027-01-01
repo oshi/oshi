@@ -128,14 +128,14 @@ Code in the `oshi.jna.*` and `oshi.ffm.*` packages, other than the `oshi.ffm.Sys
 
 Yes. OSHI provides three named JPMS modules:
 
-- `com.github.oshi.common` — the public API interfaces and the native-free implementation (`oshi-common`). Works on JDK 8+ on the classpath; JDK 9+ on the module path. Currently supports Linux only.
+- `com.github.oshi.common` — the public API interfaces and the native-free implementation (`oshi-common`). Works on JDK 8+ on the classpath; JDK 9+ on the module path. Currently supports Linux and NetBSD only.
 - `com.github.oshi` — the JNA-based implementation (`oshi-core`). Works on JDK 8+ on the classpath; JDK 9+ on the module path.
 - `com.github.oshi.ffm` — the FFM-based implementation (`oshi-core-ffm`). Requires JDK 25+.
 
 All modules export the public API packages and declare the appropriate `requires` directives. Add the one that matches your native access preference to your `module-info.java`:
 
 ```java
-requires com.github.oshi.common; // API + native-free implementation (Linux only)
+requires com.github.oshi.common; // API + native-free implementation (Linux and NetBSD only)
 requires com.github.oshi;        // JNA
 requires com.github.oshi.ffm;    // FFM
 ```

@@ -223,9 +223,14 @@ How Can I Help?
 as a platform-independent library that did not require additional software and had a license compatible with
 both open source and commercial products. We have developed a strong core of features on major Operating Systems,
 but we would love for *you* to help by:
-* Testing!  Our CI testing is limited to a few platforms.  Download and test the program on various operating systems/versions and hardware and help identify gaps that our limited development and testing may have missed. Specific high priority testing needs include:
-  * Windows systems with over 64 logical processors
+* Testing on real hardware!  Our CI covers every desktop and server operating system OSHI supports, on a range of architectures, but almost entirely on virtual machines and servers, which lack much of the hardware OSHI reports on.  Download OSHI, run it on your own machine, and let us know if anything is missing or wrong. Specific high priority testing needs include:
+  * Displays, particularly multiple monitors and different connection types
+  * Laptop batteries and other power sources
+  * Graphics cards from different vendors
+  * Temperature, fan, and voltage sensors
+  * Sound cards, printers, and USB devices
   * Raspberry Pi
+  * Windows systems with over 64 logical processors
   * Less common Linux distributions
 * Contributing code.  See something that's not working right or could work better?  Help us fix it!  New contributors are welcome.
 * Documenting implementation.  Our Wiki is sparse and the `oshi-demo` artifact is a place to host proof-of-concept ideas.  Want to help new users follow in your footsteps?

@@ -40,6 +40,9 @@ manually deployed using `mvn clean deploy`
       changes only. 7.8.1 shipped one: an `ifconfig` launch per interface took AIX `NetworkIF` from
       ~50 µs to ~30 ms.
     * Update the [PERFORMANCE.md](PERFORMANCE.md) tables from the snapshot run if they no longer match.
+* For the first release of a calendar year, update the end year in [LICENSE](LICENSE), the `copyright` property in
+  [pom.xml](pom.xml), and `oshi-benchmark/src/main/resources/META-INF/BUNDLED-LICENSES.txt`. Spotless maintains only
+  the Java file headers.
 * Choose an appropriate [version number](https://semver.org/) for the release
     * Proactively change version numbers in the download links on [README.md](README.md).
     * Change the `oshi-demo` version in every alias in [jbang-catalog.json](jbang-catalog.json). The

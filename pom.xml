@@ -67,7 +67,7 @@
     </distributionManagement>
 
     <properties>
-        <copyright>2010 - 2026</copyright>
+        <copyright>2010 - 2027</copyright>
         <!-- Build Settings -->
         <maven.build.timestamp.format>yyyy-MM-dd HH:mm:ss</maven.build.timestamp.format>
         <!-- Maven 3.10 defaults this to 1980-02-01 in the super-POM, which the site renders as "Last Published".

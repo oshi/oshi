@@ -279,7 +279,7 @@ what decides whether a report implies a version bump.
 
 **Formatting and headers.** Spotless owns formatting and the import block, so you do not need to
 remove unused imports — but you do need to *add* the ones you use. New files get a current-year-only
-header (`Copyright 2026 The OSHI Project Contributors` / `SPDX-License-Identifier: MIT`), even when
+header (`Copyright <current year> The OSHI Project Contributors` / `SPDX-License-Identifier: MIT`), even when
 copied from an older file; spotless maintains end years on existing files.
 
 **Javadoc.** Every public and protected type and method needs javadoc. Do not use fully-qualified class names in
