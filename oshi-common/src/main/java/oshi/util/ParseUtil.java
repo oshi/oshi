@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2026 The OSHI Project Contributors
+ * Copyright 2016-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.util;
@@ -1845,28 +1845,26 @@ public final class ParseUtil {
     /**
      * Parse a null-delimited byte array to a list of strings.
      *
-     * @param bytes A byte array containing Strings delimited by null characters. Two consecutive null characters mark
-     *              the end of the list.
-     * @return A list of Strings between the nulls.
+     * @param bytes A byte array containing Strings delimited by null characters
+     * @return A list of Strings between the nulls. An empty String is included if another String follows it. Those at
+     *         the end are not, as they can't be told from the nulls that a process which changed its title leaves
+     *         there.
      */
     public static List<String> parseByteArrayToStrings(byte[] bytes) {
+        int length = bytes.length;
+        while (length > 0 && bytes[length - 1] == 0) {
+            length--;
+        }
         List<String> strList = new ArrayList<>();
         int start = 0;
-        int end = 0;
-        // Iterate characters
-        do {
-            // If we've reached a delimiter or the end of the array or new line (linux), add to list
-            if (end == bytes.length || bytes[end] == 0 || bytes[end] == '\n') {
-                // Zero length string means two nulls, we're done
-                if (start == end) {
-                    break;
-                }
-                // Otherwise add string and reset start
-                // Intentionally using platform default charset
-                strList.add(new String(bytes, start, end - start, StandardCharsets.UTF_8));
-                start = end + 1;
+        while (start < length) {
+            int end = start;
+            while (end < length && bytes[end] != 0) {
+                end++;
             }
-        } while (end++ < bytes.length);
+            strList.add(new String(bytes, start, end - start, StandardCharsets.UTF_8));
+            start = end + 1;
+        }
         return strList;
     }
 

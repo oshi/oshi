@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 The OSHI Project Contributors
+ * Copyright 2026-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.software.common.os.unix.netbsd;
@@ -41,6 +41,13 @@ class NetBsdOSProcessTest {
         Map<String, String> parsed = NetBsdOSProcess.parseEnvironment(env);
         assertThat(parsed, hasEntry("GREETING", "héllo wörld"));
         assertThat(parsed, hasEntry("NEXT", "ok"));
+    }
+
+    @Test
+    void testParseEnvironmentLineBreak() {
+        Map<String, String> parsed = NetBsdOSProcess.parseEnvironment("PS1=a\nb=c\0NEXT=ok\0".getBytes(UTF_8));
+        assertThat(parsed.keySet(), contains("PS1", "NEXT"));
+        assertThat(parsed, hasEntry("PS1", "a\nb=c"));
     }
 
     @Test
