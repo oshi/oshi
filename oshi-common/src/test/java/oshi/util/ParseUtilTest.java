@@ -1052,8 +1052,15 @@ class ParseUtilTest {
         assertThat("Parsing 830f53a0 failed", ParseUtil.hexStringToInt("830f53a0", 0), is(-2096147552));
         assertThat("Parsing pqwe failed", ParseUtil.hexStringToInt("pqwe", 0), is(0));
         assertThat("Parsing 0xff failed", ParseUtil.hexStringToInt("0xff", 0), is(255));
+        assertThat("Parsing 0Xff failed", ParseUtil.hexStringToInt("0Xff", 0), is(255));
         assertThat("Parsing 0x830f53a0 failed", ParseUtil.hexStringToInt("0x830f53a0", 0), is(-2096147552));
+        assertThat("Parsing 0X830f53a0 failed", ParseUtil.hexStringToInt("0X830f53a0", 0), is(-2096147552));
         assertThat("Parsing 0xpqwe failed", ParseUtil.hexStringToInt("0xpqwe", 0), is(0));
+        assertThat("Parsing 0Xpqwe failed", ParseUtil.hexStringToInt("0Xpqwe", 0), is(0));
+        assertThat("Parsing 0x-1 failed", ParseUtil.hexStringToInt("0x-1", 0), is(0));
+        assertThat("Parsing 0X-1 failed", ParseUtil.hexStringToInt("0X-1", 0), is(0));
+        assertThat("Parsing 0x+ff failed", ParseUtil.hexStringToInt("0x+ff", 0), is(0));
+        assertThat("Parsing 0x failed", ParseUtil.hexStringToInt("0x", 0), is(0));
     }
 
     @Test
@@ -1062,8 +1069,15 @@ class ParseUtilTest {
         assertThat("Parsing 830f53a0 failed", ParseUtil.hexStringToLong("ffffffff830f53a0", 0L), is(-2096147552L));
         assertThat("Parsing pqwe failed", ParseUtil.hexStringToLong("pqwe", 0L), is(0L));
         assertThat("Parsing 0xff failed", ParseUtil.hexStringToLong("0xff", 0L), is(255L));
+        assertThat("Parsing 0Xff failed", ParseUtil.hexStringToLong("0Xff", 0L), is(255L));
         assertThat("Parsing 0x830f53a0 failed", ParseUtil.hexStringToLong("0xffffffff830f53a0", 0L), is(-2096147552L));
+        assertThat("Parsing 0X830f53a0 failed", ParseUtil.hexStringToLong("0Xffffffff830f53a0", 0L), is(-2096147552L));
         assertThat("Parsing 0xpqwe failed", ParseUtil.hexStringToLong("0xpqwe", 0L), is(0L));
+        assertThat("Parsing 0Xpqwe failed", ParseUtil.hexStringToLong("0Xpqwe", 0L), is(0L));
+        assertThat("Parsing 0x-1 failed", ParseUtil.hexStringToLong("0x-1", 0L), is(0L));
+        assertThat("Parsing 0X-1 failed", ParseUtil.hexStringToLong("0X-1", 0L), is(0L));
+        assertThat("Parsing 0x+ff failed", ParseUtil.hexStringToLong("0x+ff", 0L), is(0L));
+        assertThat("Parsing 0x failed", ParseUtil.hexStringToLong("0x", 0L), is(0L));
     }
 
     @Test

@@ -1826,8 +1826,12 @@ public final class ParseUtil {
     public static int hexStringToInt(@Nullable String hexString, int defaultValue) {
         if (hexString != null) {
             try {
-                if (hexString.startsWith("0x")) {
-                    return new BigInteger(hexString.substring(2), 16).intValue();
+                if (hexString.startsWith("0x") || hexString.startsWith("0X")) {
+                    String digits = hexString.substring(2);
+                    if (digits.isEmpty() || digits.charAt(0) == '+' || digits.charAt(0) == '-') {
+                        return defaultValue;
+                    }
+                    return new BigInteger(digits, 16).intValue();
                 } else {
                     return new BigInteger(hexString, 16).intValue();
                 }
@@ -1849,8 +1853,12 @@ public final class ParseUtil {
     public static long hexStringToLong(@Nullable String hexString, long defaultValue) {
         if (hexString != null) {
             try {
-                if (hexString.startsWith("0x")) {
-                    return new BigInteger(hexString.substring(2), 16).longValue();
+                if (hexString.startsWith("0x") || hexString.startsWith("0X")) {
+                    String digits = hexString.substring(2);
+                    if (digits.isEmpty() || digits.charAt(0) == '+' || digits.charAt(0) == '-') {
+                        return defaultValue;
+                    }
+                    return new BigInteger(digits, 16).longValue();
                 } else {
                     return new BigInteger(hexString, 16).longValue();
                 }
