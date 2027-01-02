@@ -28,6 +28,12 @@ set +e
 # the oshi-benchmark aggregator needs JDK 25, unavailable on this SPARC box.
 # Retries once on failure, within one time budget for the whole script; see build.sh
 . .github/cfarm/build.sh
+# mvnw 3.4 pipes each property through sed with no trailing newline, and Solaris's /usr/bin/sed
+# drops such a line, leaving distributionUrl empty; the one in /usr/xpg4/bin fails on it. Put only GNU
+# sed first on the PATH: all of /usr/gnu/bin would also change the commands OSHI runs in the tests.
+mkdir -p ~/.oshi-ci-bin
+ln -sf /usr/gnu/bin/sed ~/.oshi-ci-bin/sed
+export PATH=~/.oshi-ci-bin:$PATH
 cfarm_build ./mvnw clean test -Pjna-aggregate -B "-Djunit.timeout.default=$CFARM_TEST_TIMEOUT"
 rc=$?
 # The next run's git clean wipes any crash report, so print it now
