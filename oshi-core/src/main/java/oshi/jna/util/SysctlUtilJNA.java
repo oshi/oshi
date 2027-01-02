@@ -188,12 +188,11 @@ public final class SysctlUtilJNA {
             if (returned == allocated) {
                 return m;
             }
-            try {
+            // The caller owns the trimmed copy; the oversized buffer is freed here
+            try (Memory oversized = m) {
                 Memory trimmed = new Memory(returned);
-                trimmed.getByteBuffer(0, returned).put(m.getByteBuffer(0, returned));
+                trimmed.getByteBuffer(0, returned).put(oversized.getByteBuffer(0, returned));
                 return trimmed;
-            } finally {
-                m.close();
             }
         }
     }
