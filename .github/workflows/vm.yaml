@@ -142,5 +142,5 @@ jobs:
         with: *vm-inputs
       - name: Test in Rocky Linux
         if: matrix.vm == 'rockylinux'
-        uses: vmactions/rockylinux-vm@6d7fc4bb22b1e201a913e36480c2905b2bb4e171 # v1
+        uses: vmactions/rockylinux-vm@7bae144e62459ccec02098a1429819337597f4b3 # v1
         with: *vm-inputs
