@@ -130,7 +130,7 @@ jobs:
         with: *vm-inputs
       - name: Test in Ubuntu
         if: matrix.vm == 'ubuntu'
-        uses: vmactions/ubuntu-vm@3b554fb5d71472e2d3829d9a11160de0d91f463b # v1
+        uses: vmactions/ubuntu-vm@4df0fc42ec16a2b0ab25523c35ce0481dcdee628 # v1
         with: *vm-inputs
       - name: Test in openEuler
         if: matrix.vm == 'openeuler'
