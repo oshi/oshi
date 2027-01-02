@@ -1081,6 +1081,20 @@ class ParseUtilTest {
     }
 
     @Test
+    void testStripHexPrefix() {
+        assertThat(ParseUtil.stripHexPrefix("ff"), is("ff"));
+        assertThat(ParseUtil.stripHexPrefix("-1"), is("-1"));
+        assertThat(ParseUtil.stripHexPrefix("0xff"), is("ff"));
+        assertThat(ParseUtil.stripHexPrefix("0Xff"), is("ff"));
+        assertThat(ParseUtil.stripHexPrefix("0x"), is(""));
+        assertThat(ParseUtil.stripHexPrefix("0X"), is(""));
+        assertThat(ParseUtil.stripHexPrefix("0x-1"), is(""));
+        assertThat(ParseUtil.stripHexPrefix("0X-1"), is(""));
+        assertThat(ParseUtil.stripHexPrefix("0x+ff"), is(""));
+        assertThat(ParseUtil.stripHexPrefix("0X+ff"), is(""));
+    }
+
+    @Test
     void testRemoveLeadingDots() {
         assertThat(ParseUtil.removeLeadingDots("foo"), is("foo"));
         assertThat(ParseUtil.removeLeadingDots("...bar"), is("bar"));
