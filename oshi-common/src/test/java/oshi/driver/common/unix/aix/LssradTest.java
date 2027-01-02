@@ -1,5 +1,5 @@
 /*
- * Copyright 2022-2026 The OSHI Project Contributors
+ * Copyright 2022-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.driver.common.unix.aix;
@@ -62,6 +62,21 @@ class LssradTest {
     @Test
     void testParseNodesPackagesEmpty() {
         assertThat(Lssrad.parseNodesPackages(Collections.emptyList()), is(anEmptyMap()));
+    }
+
+    @Test
+    void testParseNodesPackagesSkipsPlaceholderDash() {
+        Map<Integer, Pair<Integer, Integer>> map = Lssrad.parseNodesPackages("""
+                REF1        SRAD        MEM        CPU
+                0
+                               0       32749.12    0-1
+                               1        8192.00    -
+                """.lines().toList());
+        Pair<Integer, Integer> cpu0 = map.get(0);
+        assertNotNull(cpu0);
+        assertThat(cpu0.getA(), is(0));
+        assertThat(cpu0.getB(), is(0));
+        assertThat(map.size(), is(2));
     }
 
     @Test
