@@ -1826,11 +1826,7 @@ public final class ParseUtil {
     public static int hexStringToInt(@Nullable String hexString, int defaultValue) {
         if (hexString != null) {
             try {
-                if (hexString.startsWith("0x")) {
-                    return new BigInteger(hexString.substring(2), 16).intValue();
-                } else {
-                    return new BigInteger(hexString, 16).intValue();
-                }
+                return new BigInteger(stripHexPrefix(hexString), 16).intValue();
             } catch (NumberFormatException e) {
                 LOG.trace(DEFAULT_LOG_MSG, hexString, e);
             }
@@ -1849,17 +1845,28 @@ public final class ParseUtil {
     public static long hexStringToLong(@Nullable String hexString, long defaultValue) {
         if (hexString != null) {
             try {
-                if (hexString.startsWith("0x")) {
-                    return new BigInteger(hexString.substring(2), 16).longValue();
-                } else {
-                    return new BigInteger(hexString, 16).longValue();
-                }
+                return new BigInteger(stripHexPrefix(hexString), 16).longValue();
             } catch (NumberFormatException e) {
                 LOG.trace(DEFAULT_LOG_MSG, hexString, e);
             }
         }
         // Hex failed to parse, just return the default long
         return defaultValue;
+    }
+
+    /**
+     * Removes the {@code 0x} or {@code 0X} prefix from a hexadecimal string. Package-private for testing.
+     *
+     * @param hexString the string, with or without a prefix
+     * @return the digits after the prefix, or an empty string if a sign follows it; the string itself if it has no
+     *         prefix
+     */
+    static String stripHexPrefix(String hexString) {
+        if (!hexString.startsWith("0x") && !hexString.startsWith("0X")) {
+            return hexString;
+        }
+        String digits = hexString.substring(2);
+        return digits.startsWith("+") || digits.startsWith("-") ? "" : digits;
     }
 
     /**
