@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2026 The OSHI Project Contributors
+ * Copyright 2016-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.software.common.os.linux;
@@ -78,6 +78,10 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
             .loadAndParseFileSystemConfig(OSHI_LINUX_FS_VOLUME_INCLUDES);
 
     private static final boolean CHECK_NFS = GlobalConfig.get(GlobalConfig.OSHI_OS_LINUX_FILESYSTEM_CHECKNFS, true);
+
+    // Matches the devices that have a label in the output of lsblk -P, which escapes the quotes inside a value.
+    private static final Pattern LSBLK_LABEL_PATTERN = Pattern
+            .compile("NAME=\"([^\"]*+)\" MOUNTPOINT=\"([^\"]*+)\" LABEL=\"([^\"]++)\"");
 
     // Matches addr= or mountaddr= in NFS mount options; captures up to the next comma
     // so IPv6 addresses (e.g. addr=2001:db8::1) are not truncated at the first colon.
@@ -235,7 +239,7 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
                 String host = parseNfsAddr(options);
                 if (host != null && Boolean.FALSE.equals(nfsHostReachable.get(host))) {
                     description = "Network Disk [unreachable]";
-                    fsList.add(new LinuxOSFileStore(name, volume, labelMap.getOrDefault(path, name), path, options,
+                    fsList.add(new LinuxOSFileStore(name, volume, labelOf(labelMap, path, volume, name), path, options,
                             uuid, isLocal, logicalVolume, description, type, 0L, 0L, 0L, 0L, 0L, this, true));
                     continue;
                 }
@@ -257,7 +261,7 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
                 freeSpace = tmpFile.getFreeSpace();
             }
 
-            fsList.add(new LinuxOSFileStore(name, volume, labelMap.getOrDefault(path, name), path, options, uuid,
+            fsList.add(new LinuxOSFileStore(name, volume, labelOf(labelMap, path, volume, name), path, options, uuid,
                     isLocal, logicalVolume, description, type, freeSpace, usableSpace, totalSpace, freeInodes,
                     totalInodes, this));
         }
@@ -387,14 +391,56 @@ public abstract class LinuxFileSystem extends AbstractFileSystem {
     }
 
     private static Map<String, String> queryLabelMap() {
+        List<String> lsblk = ExecutingCommand.runNative("lsblk -P -p -o name,mountpoint,label");
+        if (lsblk.isEmpty()) {
+            // The -p option needs util-linux 2.23
+            return parseMountLabelMap(ExecutingCommand.runNative("lsblk -o mountpoint,label"));
+        }
+        return parseLabelMap(lsblk);
+    }
+
+    /**
+     * Maps labels by mount point only, for a version of {@code lsblk} that can't print device paths.
+     *
+     * @param lsblk The output of {@code lsblk -o mountpoint,label}
+     * @return A map of labels, with mount points as keys
+     */
+    static Map<String, String> parseMountLabelMap(List<String> lsblk) {
         Map<String, String> labelMap = new HashMap<>();
-        for (String line : ExecutingCommand.runNative("lsblk -o mountpoint,label")) {
+        for (String line : lsblk) {
             String[] split = ParseUtil.whitespaces.split(line, 2);
             if (split.length == 2) {
                 labelMap.put(split[0], split[1]);
             }
         }
         return labelMap;
+    }
+
+    /**
+     * Maps labels by mount point and by device path. {@code lsblk} gives one mount point per device, but a file system
+     * can be mounted several times, such as the subvolumes of btrfs.
+     *
+     * @param lsblk The output of {@code lsblk -P -p -o name,mountpoint,label}
+     * @return A map of labels, with both mount points and device paths as keys
+     */
+    static Map<String, String> parseLabelMap(List<String> lsblk) {
+        Map<String, String> labelMap = new HashMap<>();
+        for (String line : lsblk) {
+            Matcher m = LSBLK_LABEL_PATTERN.matcher(line);
+            if (m.matches()) {
+                String label = ParseUtil.unescapeHex(m.group(3));
+                labelMap.put(ParseUtil.unescapeHex(m.group(1)), label);
+                String mountPoint = ParseUtil.unescapeHex(m.group(2));
+                if (!mountPoint.isEmpty()) {
+                    labelMap.put(mountPoint, label);
+                }
+            }
+        }
+        return labelMap;
+    }
+
+    private static String labelOf(Map<String, String> labelMap, String path, String volume, String name) {
+        return labelMap.getOrDefault(path, labelMap.getOrDefault(volume, name));
     }
 
     @Override

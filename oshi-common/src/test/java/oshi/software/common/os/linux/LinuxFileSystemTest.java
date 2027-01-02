@@ -1,10 +1,11 @@
 /*
- * Copyright 2026 The OSHI Project Contributors
+ * Copyright 2026-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.software.common.os.linux;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.emptyString;
@@ -248,6 +249,50 @@ class LinuxFileSystemTest {
         assertThat(spaced.getLabel(), is("/dev/sdb1"));
         assertThat(spaced.getUUID(), is(""));
         assertThat(spaced.getDescription(), is("Local Disk"));
+    }
+
+    @Test
+    void testParseFileStoresLabelsEveryMountOfAFileSystem() {
+        FixtureLinuxFileSystem fs = new FixtureLinuxFileSystem(new long[] { 1L, 1L, 1L, 1L, 1L }, false);
+        Map<String, String> labels = LinuxFileSystem.parseLabelMap("""
+                NAME="/dev/sda1" MOUNTPOINT="/boot" LABEL=""
+                NAME="/dev/sda2" MOUNTPOINT="/home" LABEL="my disk"
+                NAME="/dev/sda3" MOUNTPOINT="/mnt/a b" LABEL="data"
+                """.lines().toList());
+        List<String> mounts = """
+                /dev/sda1 /boot ext4 rw 0 0
+                /dev/sda2 /home btrfs rw,subvol=/home 0 0
+                /dev/sda2 /srv btrfs rw,subvol=/srv 0 0
+                /dev/sda3 /mnt/a\\040b ext4 rw 0 0
+                """.lines().toList();
+
+        List<OSFileStore> stores = fs.parseFileStores(mounts, null, Collections.emptyMap(), labels,
+                Collections.emptyMap(), false);
+
+        assertThat(stores.stream().map(OSFileStore::getLabel).toList(),
+                contains("/dev/sda1", "my disk", "my disk", "data"));
+    }
+
+    @Test
+    void testParseLabelMapDecodesHexEscapes() {
+        Map<String, String> labels = LinuxFileSystem.parseLabelMap("""
+                NAME="/dev/sda1" MOUNTPOINT="/mnt/\\x24a" LABEL="my\\x22disk"
+                NAME="/dev/sda2" MOUNTPOINT="" LABEL="Donn\\xc3\\xa9es"
+                NAME="/dev/mapper/a\\x60b" MOUNTPOINT="" LABEL="data"
+                """.lines().toList());
+
+        assertThat(labels, is(Map.of("/dev/sda1", "my\"disk", "/mnt/$a", "my\"disk", "/dev/sda2", "Données",
+                "/dev/mapper/a`b", "data")));
+    }
+
+    @Test
+    void testParseMountLabelMap() {
+        Map<String, String> labels = LinuxFileSystem.parseMountLabelMap("""
+                MOUNTPOINT LABEL
+                /home      my disk
+                """.lines().toList());
+
+        assertThat(labels, is(Map.of("MOUNTPOINT", "LABEL", "/home", "my disk")));
     }
 
     @Test
