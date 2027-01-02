@@ -234,30 +234,13 @@ jobs:
           usesh: true
           envs: 'JMH_ARGS BENCHMARKS'
           # The jar bundles no NetBSD libjnidispatch, so java-jna supplies it and the JNA column measures JNA's
-          # native path, not the command-line fallback. The JDK 25 resolution matches unix.yaml's testnetbsdjna:
-          # pkgsrc openjdk25 if it exists, else its bootstrap JDK.
+          # native path, not the command-line fallback.
           prepare: |
             pkg_add curl
             pkg_add java-jna
-            if pkg_add openjdk25 2>/dev/null; then
-              echo "using pkgsrc openjdk25"
-            else
-              BS=bootstrap-jdk-1.25.0.4.7-netbsd-9-amd64-20260908.tar.xz
-              SHA=4587a19dea5edd24ccafb251221ee6177e788ae9ad6c0bf49be11ef900bbe7f75a0db77eb151edf12f8378aab8a7b9651043f31e98864317faf3ecb2533b34eb
-              URL=https://cdn.netbsd.org/pub/pkgsrc/distfiles/LOCAL_PORTS/openjdk25/$BS
-              curl -sSfLo /tmp/$BS "$URL" || { echo "FATAL: could not fetch $URL"; exit 1; }
-              [ "$(cksum -a sha512 -n /tmp/$BS | cut -d' ' -f1)" = "$SHA" ] || { echo "FATAL: checksum mismatch for $BS"; exit 1; }
-              mkdir -p /opt && tar -xJf /tmp/$BS -C /opt
-              echo "using the pkgsrc bootstrap JDK"
-            fi
+            pkg_add openjdk25
           run: |
-            if [ -d /usr/pkg/java/openjdk25 ]; then
-              export JAVA_HOME=/usr/pkg/java/openjdk25
-            else
-              export JAVA_HOME=/opt/bootstrap
-              # The bootstrap kit's RPATH points at the pkgsrc prefix it was built for
-              export LD_LIBRARY_PATH=$JAVA_HOME/lib:$JAVA_HOME/lib/server
-            fi
+            export JAVA_HOME=/usr/pkg/java/openjdk25
             export PATH=$JAVA_HOME/bin:$PATH
             mount -t procfs procfs /proc 2>/dev/null || true
             # Reaches the JMH JVM and its forks alike: points JNA at the pkgsrc libjnidispatch

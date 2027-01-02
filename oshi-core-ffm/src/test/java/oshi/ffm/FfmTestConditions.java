@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 The OSHI Project Contributors
+ * Copyright 2026-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.ffm;
@@ -22,7 +22,7 @@ public final class FfmTestConditions {
      */
     public static boolean isTestedPlatform() {
         return switch (PlatformEnum.getCurrentPlatform()) {
-            case LINUX, MACOS, WINDOWS, FREEBSD, OPENBSD, DRAGONFLYBSD, SOLARIS, AIX -> true;
+            case LINUX, MACOS, WINDOWS, FREEBSD, OPENBSD, NETBSD, DRAGONFLYBSD, SOLARIS, AIX -> true;
             default -> false;
         };
     }
