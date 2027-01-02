@@ -172,7 +172,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Audit Solaris bindings
-        uses: vmactions/openindiana-vm@b0669479e0325a25198dc7ed2a4b6089e98f91b3 # v1
+        uses: vmactions/openindiana-vm@2a1c91e17bbf79558ea94ae96e523e72ea796f0c # v1
         with:
           mem: 4096
           cpu: 2

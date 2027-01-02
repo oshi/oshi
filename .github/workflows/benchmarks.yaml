@@ -324,7 +324,7 @@ jobs:
       - name: Download benchmark jar
         run: curl --proto =https -fsSL -o oshi-benchmark.jar "$JAR_URL"
       - name: Benchmark on OpenIndiana
-        uses: vmactions/openindiana-vm@b0669479e0325a25198dc7ed2a4b6089e98f91b3 # v1
+        uses: vmactions/openindiana-vm@2a1c91e17bbf79558ea94ae96e523e72ea796f0c # v1
         with:
           # Manual runs only: a cached base image would sit in the shared 10 GB Actions cache between
           # them, and restoring one is no faster than downloading it. See unix.yaml.
