@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -133,6 +134,11 @@ class NetBsdOSProcessTest {
 
     // A process whose kernel answers come from a map keyed by kern.proc_args subtype, absent meaning no answer
     private static NetBsdOSProcess stubProcess(String args, Map<Integer, String> kernelPaths) {
+        return stubProcess(args, kernelPaths, Collections.emptyList());
+    }
+
+    private static NetBsdOSProcess stubProcess(String args, Map<Integer, String> kernelPaths,
+            List<String> procArguments) {
         Map<BsdPsKeyword, String> psMap = new EnumMap<>(BsdPsKeyword.class);
         psMap.put(BsdPsKeyword.PID, "42");
         psMap.put(BsdPsKeyword.ARGS, args);
@@ -140,6 +146,12 @@ class NetBsdOSProcessTest {
             @Override
             protected String queryProcArgsPath(int subtype) {
                 return kernelPaths.getOrDefault(subtype, "");
+            }
+
+            @Override
+            protected List<String> queryArguments() {
+                // Never the host's own /proc/42
+                return procArguments;
             }
 
             @Override
@@ -165,6 +177,19 @@ class NetBsdOSProcessTest {
         // With no answer from the kernel, as for the kernel itself, the path is argv[0], unless that is the placeholder
         assertThat(stubProcess("/usr/sbin/cron", Map.of()).getPath(), is("/usr/sbin/cron"));
         assertThat(stubProcess("(java)", Map.of()).getPath(), is(""));
+    }
+
+    @Test
+    void testPathFromArgumentsWhenPsPrintsPlaceholder() {
+        // ps read the JVM inside posix_spawn, and /proc released the arguments on a later try
+        NetBsdOSProcess proc = stubProcess("(java)", Map.of(), List.of("/opt/bootstrap/bin/java", "-Xmx64m", "Main"));
+        assertThat(proc.getPath(), is("/opt/bootstrap/bin/java"));
+        assertThat(proc.getName(), is("java"));
+        // The kernel's own answer, where a build can ask for it, still comes first
+        assertThat(
+                stubProcess("(java)", Map.of(NetBsdOSProcess.KERN_PROC_PATHNAME, "/usr/pkg/bin/java"), List.of("java"))
+                        .getPath(),
+                is("/usr/pkg/bin/java"));
     }
 
     @Test

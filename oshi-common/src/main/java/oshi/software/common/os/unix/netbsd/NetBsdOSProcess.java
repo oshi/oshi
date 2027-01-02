@@ -1,5 +1,5 @@
 /*
- * Copyright 2021-2026 The OSHI Project Contributors
+ * Copyright 2021-2027 The OSHI Project Contributors
  * SPDX-License-Identifier: MIT
  */
 package oshi.software.common.os.unix.netbsd;
@@ -159,8 +159,13 @@ public class NetBsdOSProcess extends BsdOSProcess {
         // because only the last column is left unbounded. So argv[0] is taken from the args column, which is queried
         // last and is therefore printed in full.
         String argv = parseArgv0(psMap.get(BsdPsKeyword.ARGS));
-        // The placeholder says the arguments were unavailable, so no path is known
-        return isPlaceholder(argv) ? "" : argv;
+        if (!isPlaceholder(argv)) {
+            return argv;
+        }
+        // The placeholder says ps read the process while it was inside posix_spawn, so ask again, with retries. This
+        // does not go through getArguments(), which would keep an empty answer for the life of this object.
+        List<String> arguments = queryArguments();
+        return arguments.isEmpty() ? "" : arguments.get(0);
     }
 
     @Override
@@ -250,14 +255,17 @@ public class NetBsdOSProcess extends BsdOSProcess {
         // provokes itself, by running ps while another thread spawns, and so is given the longer budget; for any other
         // process an empty read is usually genuine. The result is memoized for the life of this object, so a single
         // refusal would otherwise stick.
-        int attempts = getProcessID() == this.os.getProcessId() ? SPAWN_RETRY_ATTEMPTS_SELF
-                : SPAWN_RETRY_ATTEMPTS_OTHER;
+        // At times /proc drops the spawning process's entry altogether. This process cannot have exited, so for it a
+        // missing file is retried too, as long as /proc/1 shows that procfs is mounted.
+        boolean self = getProcessID() == this.os.getProcessId();
+        int attempts = self ? SPAWN_RETRY_ATTEMPTS_SELF : SPAWN_RETRY_ATTEMPTS_OTHER;
+        File mustExist = new File(self ? "/proc/1" : cmdline);
         for (int attempt = 1;; attempt++) {
             byte[] cmdBytes = FileUtil.readAllBytes(cmdline, false);
             if (cmdBytes.length > 0) {
                 return Collections.unmodifiableList(ParseUtil.parseByteArrayToStrings(cmdBytes));
             }
-            if (attempt >= attempts || !new File(cmdline).exists()) {
+            if (attempt >= attempts || !mustExist.exists()) {
                 return Collections.emptyList();
             }
             Util.sleep(SPAWN_RETRY_MILLIS);

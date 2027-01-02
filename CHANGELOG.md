@@ -17,6 +17,7 @@
 * [#4086](https://github.com/oshi/oshi/pull/4086): Fixed `getSystemBootTime()` on Windows returning the time of a later power event instead of the boot - [@Noamcelermajer](https://github.com/Noamcelermajer).
 * [#4089](https://github.com/oshi/oshi/pull/4089): Fixed `ParseUtil.parseHyphenatedIntList()` so malformed or placeholder range tokens no longer fabricate `0` or parse invalid bounds - [@xujiantop-crypto](https://github.com/xujiantop-crypto).
 * [#4090](https://github.com/oshi/oshi/pull/4090): Fixed `ParseUtil.parseRouteDestination()` to normalize negative prefix lengths to `-1` - [@xujiantop-crypto](https://github.com/xujiantop-crypto).
+* [#4096](https://github.com/oshi/oshi/pull/4096): Fixed `OSProcess.getPath()` and `getArguments()` on NetBSD sometimes being empty for the current process while it was starting a command - [@dbwiddis](https://github.com/dbwiddis).
 
 # 7.9.0 (2026-12-13), 7.9.1 (2026-12-26)
 
